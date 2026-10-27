@@ -5,3 +5,5 @@ dist
 *.local
 tmp
 .DS_Store
+.vercel
+.env*

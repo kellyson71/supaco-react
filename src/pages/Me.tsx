@@ -13,6 +13,7 @@ import { setVibe, useVibe } from '../lib/vibe';
 import { shareSite, SITE_URL, useInstall } from '../lib/hooks';
 import { Badge, Button, Card, Chip, CountUp, cx, EMPHASIZED, Icon, Item, Ring, SectionHeader, Segmented, Shape, Skeleton, spring, Stagger, Switch, Tap, WavyProgress } from '../components/ui';
 import { Avatar } from '../components/Avatar';
+import { usePessoalProbe } from '../lib/pessoal';
 
 const REQ_LABELS: Record<string, string> = {
   regulares_obrigatorios: 'Disciplinas obrigatórias',
@@ -94,6 +95,7 @@ export function Me() {
         <List>
           <Row to="/mensagens" icon="mail" label="Mensagens do SUAP" sub={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Caixa de entrada'}
             right={unread > 0 ? <Badge tone="error">{unread}</Badge> : <Icon name="chevron_right" />} />
+          <PessoalRow />
           <Row to="/retrospectiva" icon="auto_awesome" label="Retrospectiva do semestre" sub="Seus números, pronta para compartilhar" right={<Icon name="chevron_right" />} />
           <Row to="/servidores" icon="badge" label="Servidores do IFRN" sub="Professores e técnicos, com cargo, remuneração e viagens" right={<Icon name="chevron_right" />} />
           <Row to="/campus" icon="apartment" label="Campus" sub="Eventos, projetos e o IFRN em números" right={<Icon name="chevron_right" />} />
@@ -603,4 +605,12 @@ function ClassroomRow() {
       <Switch on={linked} onChange={toggle} label="Conectar Google Classroom" />
     </div>
   );
+}
+
+/** Só aparece para o dono do painel pessoal (a API responde 404 para qualquer outra conta). */
+function PessoalRow() {
+  const { data } = usePessoalProbe();
+  if (!data) return null;
+  const pending = 'pending' in data ? data.pending.length : 0;
+  return <Row to="/pessoal" icon="smart_toy" label="Painel de atividades" sub={pending ? `${pending} pendentes no Classroom` : 'O que o supaco fez por você'} right={<Icon name="chevron_right" />} />;
 }
