@@ -159,6 +159,16 @@ export async function get<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
+/** Como o get, mas devolve o corpo cru (arquivos do painel pessoal). */
+export async function getBlob(path: string): Promise<Blob> {
+  const url = path.startsWith('http') ? path : `${SUAP}${path}`;
+  const call = async (token: string) => fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  let res = await call(await accessToken());
+  if (res.status === 401) res = await call(await refreshAccess());
+  if (!res.ok) throw new ApiError(res.status, `respondeu ${res.status}`);
+  return res.blob();
+}
+
 type Paged<T> = { results: T[]; next: string | null };
 
 /** Segue `next` até o fim e junta todos os resultados. */

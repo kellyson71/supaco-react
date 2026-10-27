@@ -612,5 +612,5 @@ function PessoalRow() {
   const { data } = usePessoalProbe();
   if (!data) return null;
   const pending = 'pending' in data ? data.pending.length : 0;
-  return <Row to="/pessoal" icon="smart_toy" label="Painel de atividades" sub={pending ? `${pending} pendentes no Classroom` : 'O que o supaco fez por você'} right={<Icon name="chevron_right" />} />;
+  return <Row to="/atividades" icon="assignment" label="Atividades do Classroom" sub={pending ? `${pending} pendentes no Classroom` : 'O que o supaco fez por você'} right={<Icon name="chevron_right" />} />;
 }

@@ -36,7 +36,7 @@ const Campus = lazy(() => import('./pages/Campus').then((m) => ({ default: m.Cam
 const Staff = lazy(() => import('./pages/Staff').then((m) => ({ default: m.Staff })));
 const StaffDetail = lazy(() => import('./pages/StaffDetail').then((m) => ({ default: m.StaffDetail })));
 const Retrospective = lazy(() => import('./pages/Retrospective').then((m) => ({ default: m.Retrospective })));
-const Pessoal = lazy(() => import('./pages/Pessoal').then((m) => ({ default: m.Pessoal })));
+const Atividades = lazy(() => import('./pages/Atividades').then((m) => ({ default: m.Atividades })));
 
 /** As calculadoras abrem para qualquer pessoa, com ou sem login. */
 const TOOLS: Record<string, ReturnType<typeof preloadable>> = { '/calculadora': GradeTool, '/faltas': AbsenceTool };
@@ -81,7 +81,7 @@ export default function App() {
     path === '/diagnostico' ? <Diagnostics /> :
     path === '/campus' ? <Campus /> :
     path === '/retrospectiva' ? <Retrospective /> :
-    path === '/pessoal' ? <Pessoal /> :
+    path === '/atividades' || path === '/pessoal' ? <Atividades /> :
     <Today />;
 
   return (
