@@ -12,6 +12,8 @@ import { Logo } from './Logo';
 import { Avatar } from './Avatar';
 import { GlobalSearch, openSearch, SearchBar, SearchPanel, useIsWide, useSearchOpen } from './Search';
 import { ThemeButton } from './ThemeButton';
+import { isData, usePessoal, usePessoalAccess } from '../lib/pessoal';
+import { askOf, monitorHealth } from '../lib/activity-status';
 
 export { Link };
 
@@ -60,6 +62,14 @@ function NavItem({ to, label, icon, active, unread, rail }: { to: string; label:
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePath();
+  const { data: personalAccess } = usePessoalAccess();
+  const { data: personal, refresh: refreshPersonal } = usePessoal(personalAccess === true);
+  useEffect(() => {
+    if (!personalAccess) return;
+    const id = setInterval(refreshPersonal, 60_000);
+    return () => clearInterval(id);
+  }, [personalAccess, refreshPersonal]);
+  const attention = isData(personal) && (!monitorHealth(personal).ok || personal.pending.some(t => askOf(t)));
   const { data: msgs } = useMensagens();
   const unreadCount = msgs?.filter((x) => !x.registro_leitura).length ?? 0;
   const unread = unreadCount > 0;
@@ -87,6 +97,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <Link to="/" label="Início" className="mb-8 rounded-full"><Logo size={52} /></Link>
         <nav className="flex w-full flex-col gap-3">
           {NAV.map((n) => <NavItem key={n.to} to={n.to} label={n.label} icon={n.icon} active={isActive(path, n.to)} unread={n.to === '/voce' && unread} rail />)}
+          {personalAccess === true && <NavItem to="/atividades" label="Atividades" icon="assignment" active={path === "/atividades" || path === "/pessoal"} unread={attention} rail />}
         </nav>
         <div className="mt-auto flex flex-col items-center gap-2">
           <SyncButton />

@@ -5,6 +5,7 @@ import {
   activeCommand, askOf, fetchFile, isData, requestDelivery, usePessoal,
   type Command, type Delivered, type FileItem, type Pessoal, type Task,
 } from '../lib/pessoal';
+import { monitorHealth, priorityTasks } from '../lib/activity-status';
 import { back } from '../lib/router';
 import { relativeDay, timeAgo } from '../lib/dates';
 import { toneFor, TONES } from '../lib/tones';
@@ -23,7 +24,7 @@ function dueLabel(ts: number, now: number) {
   if (!ts) return 'sem prazo';
   const left = ts - now;
   const h = Math.abs(left) / 3600_000;
-  if (left < 0) return h >= 48 ? `atrasada há ${Math.floor(h / 24)} dias` : h >= 1 ? `atrasada há ${Math.floor(h)} h` : 'venceu agora';
+  if (left <= 0) return h >= 48 ? `atrasada há ${Math.floor(h / 24)} dias` : h >= 1 ? `atrasada há ${Math.floor(h)} h` : 'venceu agora';
   if (h < 1) return `em ${Math.max(1, Math.round(left / 60_000))} min`;
   if (h < 12) return `em ${Math.round(h)} h`;
   return `${relativeDay(new Date(ts))}, ${hhmm(ts)}`;
@@ -33,6 +34,7 @@ type Phase = { label: string; tone: 'neutral' | 'primary' | 'error' | 'warning' 
 
 function phaseOf(t: Task, now: number): Phase {
   const ask = askOf(t, now);
+  if (t.due && now >= t.due) return { label: t.ready ? 'atrasada · pronta para revisar' : 'atrasada · precisa de você', tone: 'error', icon: 'alarm' };
   if (ask === 'last') return { label: 'última hora', tone: 'error', icon: 'alarm' };
   if (ask === 'due') return { label: 'entregar hoje', tone: 'error', icon: 'send' };
   if (ask === 'rec') return { label: 'bom dia para entregar', tone: 'warning', icon: 'send' };
@@ -56,7 +58,7 @@ export function Atividades() {
   // Com pedido em andamento, acompanha de perto; fora isso, o relógio anda a cada minuto
   const busy = !!d?.commands?.some((c) => c.status === 'queued' || c.status === 'running');
   useEffect(() => {
-    const id = setInterval(() => { setNow(Date.now()); if (busy) refresh(); }, busy ? 5000 : 60_000);
+    const id = setInterval(() => { setNow(Date.now()); if (document.visibilityState === 'visible') refresh(); }, busy ? 5000 : 30_000);
     return () => clearInterval(id);
   }, [busy, refresh]);
 
@@ -72,6 +74,7 @@ export function Atividades() {
         right={<IconButton icon={refreshing ? 'progress_activity' : 'refresh'} label="Atualizar" onClick={refresh} />}
       />
       {loading && <div className="flex flex-col gap-4"><Skeleton className="h-28" /><Skeleton className="h-72" /></div>}
+      {error && data && <p role="status" className="mb-4 rounded-2xl bg-error-container p-4 text-on-error-container">Não foi possível atualizar: {error.message}. Exibindo o último retrato recebido.</p>}
       {error && !data && <Card className="rounded-2xl"><Empty icon="cloud_off" title="Não deu para abrir as atividades">{error.message}</Empty></Card>}
       {data === null && <Card className="rounded-2xl"><Empty icon="lock" title="Página pessoal">Este painel só existe para a conta do dono.</Empty></Card>}
       {data && !isData(data) && <Card className="rounded-2xl"><Empty icon="sync" title="Nada enviado ainda">No computador, rode <code>supaco pessoal on</code>.</Empty></Card>}
@@ -87,36 +90,36 @@ function Board({ d, now, onOpen }: { d: Pessoal; now: number; onOpen: (id: strin
   const [filter, setFilter] = useState<Filter>('pendentes');
   const [query, setQuery] = useState('');
   const delivered = d.delivered ?? [];
-  const urgent = d.pending.filter((t) => askOf(t, now) !== '').sort((a, b) => a.due - b.due);
+  const urgent = priorityTasks(d.pending.filter((t) => askOf(t, now) !== ''), now);
   const ready = d.pending.filter((t) => t.ready).length;
   const running = d.pending.filter((t) => t.run?.status === 'running').length;
   const q = query.trim().toLowerCase();
   const match = (s: { title: string; course: string }) => !q || s.title.toLowerCase().includes(q) || s.course.toLowerCase().includes(q);
-  const pending = d.pending.filter(match);
+  const pending = priorityTasks(d.pending.filter(match), now);
   const done = delivered.filter(match);
-  const monitorOk = d.monitor.daemon && !d.monitor.error && d.monitor.auth === 'ok';
+  const health = monitorHealth(d, now);
+  const monitorOk = health.ok;
 
   return (
     <Stagger className="flex flex-col gap-6">
       <Item>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat icon="send" label="Para entregar" value={urgent.length} highlight={urgent.length > 0} />
+          <Stat icon="send" label="Precisam de atenção" value={urgent.length} highlight={urgent.length > 0} />
           <Stat icon="task_alt" label="Prontas" value={ready} sub="resolvidas pela IA" />
-          <Stat icon="smart_toy" label="Resolvendo" value={running} sub={d.stats.total ? `${Math.round(d.stats.successRate)}% de acerto` : undefined} />
+          <Stat icon="smart_toy" label="Resolvendo" value={running} sub={d.stats.total ? `${Math.round(d.stats.successRate)}% de execuções concluídas` : undefined} />
           <Stat icon="inventory_2" label="Entregues" value={delivered.length} sub={d.stats.streak ? `${d.stats.streak} dias seguidos` : undefined} />
         </div>
         <p className={cx('mt-3 flex items-center gap-2 px-1 text-sm', monitorOk ? 'text-on-surface-variant' : 'text-error')}>
           <span className={cx('size-2 rounded-full', monitorOk ? 'animate-pulse bg-success' : 'bg-error')} />
-          {monitorOk ? `PC online · monitor conferiu ${timeAgo(d.monitor.lastSync)}`
-            : !d.monitor.daemon ? 'O monitor do PC está parado: a entrega rápida espera ele voltar'
-            : d.monitor.auth !== 'ok' ? 'Classroom desconectado no PC'
-            : `Monitor com erro: ${d.monitor.error}`}
+          {health.label} · última consulta {timeAgo(d.monitor.lastSync)}
         </p>
+        <p className="mt-1 px-1 text-sm text-on-surface-variant" role="status">{health.detail}</p>
       </Item>
+      <PriorityRadar tasks={d.pending} now={now} onOpen={onOpen} />
 
       {urgent.length > 0 && (
         <Item>
-          <h2 className="mb-3 flex items-center gap-2 px-1 text-[22px] leading-7 font-medium tracking-tight"><Icon name="bolt" fill className="text-primary" />Entrega rápida</h2>
+          <h2 className="mb-3 flex items-center gap-2 px-1 text-[22px] leading-7 font-medium tracking-tight"><Icon name="bolt" fill className="text-primary" />Não deixe passar</h2>
           <div className="grid gap-3 md:grid-cols-2">
             {urgent.map((t) => <QuickDeliver key={t.id} t={t} d={d} now={now} onOpen={() => onOpen(t.id)} />)}
           </div>
@@ -151,6 +154,30 @@ function Board({ d, now, onOpen }: { d: Pessoal; now: number; onOpen: (id: strin
       </Item>
     </Stagger>
   );
+}
+
+function PriorityRadar({ tasks, now, onOpen }: { tasks: Task[]; now: number; onOpen: (id: string) => void }) {
+  const ordered = priorityTasks(tasks, now);
+  const overdue = tasks.filter(t => t.due > 0 && t.due <= now).length;
+  const next = ordered[0];
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const start = new Date(now); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() + i);
+    const end = new Date(start); end.setDate(end.getDate() + 1);
+    return { start, tasks: ordered.filter(t => t.due >= start.getTime() && t.due < end.getTime()) };
+  });
+  return <Item><Card className="rounded-3xl p-5">
+    <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon name="radar" />Radar de prazos</h2>
+    <p className="mt-1 text-sm text-on-surface-variant">{overdue ? `${overdue} atrasada(s) ainda precisam de atenção. ` : ''}Sua semana e o próximo passo, sem confundir resolução com entrega.</p>
+    <div className="mt-4 grid grid-cols-7 gap-1.5" aria-label="Atividades por dia">
+      {days.map(({ start, tasks: items }) => <div key={start.toISOString()} className={cx('rounded-xl p-2 text-center', items.length ? 'bg-primary-container text-on-primary-container' : 'bg-surface-container-high')}>
+        <p className="text-xs">{start.toLocaleDateString('pt-BR', { weekday: 'short' })}</p><p className="mt-1 text-xl font-semibold">{items.length}</p>
+      </div>)}
+    </div>
+    {next && <button onClick={() => onOpen(next.id)} className="state mt-4 w-full rounded-2xl bg-surface-container-high p-4 text-left">
+      <span className="text-xs font-medium text-primary">PRÓXIMO PASSO</span><p className="font-semibold">{next.title}</p>
+      <p className="mt-1 text-sm text-on-surface-variant">{next.ready ? 'Revise os arquivos e confirme a entrega.' : next.run?.status === 'failed' ? 'Confira a falha da resolução e retome pelo PC.' : 'Leia o enunciado e prepare a resposta.'} {dueLabel(next.due, now)}</p>
+    </button>}
+  </Card></Item>;
 }
 
 function Stat({ icon, label, value, sub, highlight }: { icon: string; label: string; value: number; sub?: string; highlight?: boolean }) {
@@ -202,7 +229,7 @@ function TaskCard({ t, d, now, onOpen }: { t: Task; d: Pessoal; now: number; onO
           <Badge tone={p.tone}><Icon name={p.icon} size={14} />{p.label}</Badge>
         </div>
         <h3 className="text-lg leading-6 font-semibold tracking-tight group-hover:underline">{t.title}</h3>
-        <p className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 text-sm', t.late ? 'text-error' : 'text-on-surface-variant')}>
+        <p className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 text-sm', (t.due > 0 && t.due <= now) ? 'text-error' : 'text-on-surface-variant')}>
           <span className="inline-flex items-center gap-1"><Icon name="event" size={16} />{dueLabel(t.due, now)}</span>
           {!!t.points && <span className="inline-flex items-center gap-1 text-on-surface-variant"><Icon name="star" size={16} />{t.points} pts</span>}
           {files.length > 0 && <span className="inline-flex items-center gap-1 text-on-surface-variant"><Icon name="description" size={16} />{plural(files.length, 'arquivo', 'arquivos')}</span>}
@@ -222,18 +249,18 @@ function TaskCard({ t, d, now, onOpen }: { t: Task; d: Pessoal; now: number; onO
 function QuickDeliver({ t, d, now, onOpen }: { t: Task; d: Pessoal; now: number; onOpen: () => void }) {
   const ask = askOf(t, now);
   const cmd = activeCommand(d, t.id);
-  const hot = ask === 'due' || ask === 'last';
+  const hot = ask === 'due' || ask === 'last' || ask === 'overdue';
   return (
     <m.div layout className={cx('relative overflow-hidden rounded-3xl p-5', hot ? 'bg-error-container text-on-error-container' : 'bg-tertiary-container text-on-tertiary-container')}>
       <div className="pointer-events-none absolute -top-10 -right-10 size-40 rounded-full bg-current opacity-[0.06]" aria-hidden />
       <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase opacity-80">
-        <Icon name={hot ? 'alarm' : 'send'} size={16} fill />{hot ? `Prazo ${dueLabel(t.due, now)}` : 'Dia recomendado para entregar'}
+        <Icon name={hot ? 'alarm' : 'send'} size={16} fill />{hot ? dueLabel(t.due, now) : 'Dia recomendado para entregar'}
       </p>
       <button onClick={onOpen} className="mt-2 block text-left">
         <h3 className="text-xl leading-7 font-semibold tracking-tight">{t.title}</h3>
         <p className="mt-0.5 text-sm opacity-80">{t.course}{t.points ? ` · ${t.points} pts` : ''}</p>
       </button>
-      <div className="mt-4"><DeliverButtons t={t} cmd={cmd} /></div>
+      <div className="mt-4">{t.ready ? <DeliverButtons t={t} cmd={cmd} /> : <Button href={t.link} icon="open_in_new">Abrir atividade no Classroom</Button>}</div>
     </m.div>
   );
 }
@@ -264,22 +291,22 @@ function DeliverButtons({ t, cmd, compact }: { t: Task; cmd?: Command; compact?:
     }
   };
 
-  if (cmd) {
+  if (cmd && (cmd.status === 'queued' || cmd.status === 'running')) {
     const s = CMD_TEXT[cmd.status];
     return (
       <span className={cx('inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium',
-        cmd.status === 'failed' ? 'bg-error text-on-error' : cmd.status === 'done' ? 'bg-success text-on-success' : 'bg-primary text-on-primary')}>
+        'bg-primary text-on-primary')}>
         <Icon name={s.icon} size={18} className={cmd.status === 'running' ? 'animate-spin' : ''} />
         {cmd.detail && cmd.status !== 'queued' ? cmd.detail : s.text}
       </span>
     );
   }
   if (!confirm) {
-    return <Button icon="bolt" size={compact ? 'sm' : 'md'} onClick={() => setConfirm(true)}>Entregar agora</Button>;
+    return <div className="flex flex-col gap-2">{cmd && <p role="status" className="text-sm">{cmd.detail || CMD_TEXT[cmd.status].text}</p>}<Button icon="bolt" size={compact ? 'sm' : 'md'} onClick={() => setConfirm(true)}>{cmd?.status === 'failed' ? 'Revisar e tentar novamente' : 'Entregar agora'}</Button></div>;
   }
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm opacity-90">O PC abre a atividade no Chrome da escola, confere os arquivos e anexa.</p>
+      <p className="text-sm opacity-90">O PC precisa estar ligado e conectado. O pedido expira em 15 minutos se não for recebido. Confira o Classroom antes de repetir uma entrega não confirmada.</p>
       <div className="flex flex-wrap gap-2">
         <Button icon="send" size="sm" onClick={() => ask('send')} disabled={sending}>Entregar sozinho</Button>
         <Button icon="visibility" size="sm" variant="tonal" onClick={() => ask('review')} disabled={sending}>Abrir para revisar</Button>
@@ -375,6 +402,8 @@ function TaskSheet({ d, id, now, onClose }: { d: Pessoal; id: string; now: numbe
             : (
               <div className="h-full overflow-y-auto px-6 py-5">
                 {task?.ready && <div className="mb-6 rounded-2xl bg-surface-container p-4"><p className="mb-3 font-medium">Entrega rápida</p><DeliverButtons t={task} cmd={activeCommand(d, id)} /></div>}
+                {task?.description && <section className="mb-6"><h3 className="mb-2 font-semibold">Enunciado</h3><p className="whitespace-pre-wrap text-sm leading-6">{task.description}</p></section>}
+                {!!task?.materials?.length && <section className="mb-6"><h3 className="mb-2 font-semibold">Material do professor</h3><ul className="flex flex-col gap-2">{task.materials.filter(m => /^https?:\/\//.test(m.url)).map((m, i) => <li key={`${m.url}-${i}`}><a className="text-primary underline" href={m.url} target="_blank" rel="noreferrer">{m.title || m.url}</a></li>)}</ul></section>}
                 <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
                   {task && <Info label="Prazo" value={task.due ? `${dayMonth(task.due)}, ${hhmm(task.due)}` : 'sem prazo'} />}
                   {task?.rec && <Info label="Entrega recomendada" value={`${dayMonth(task.rec)}, ${hhmm(task.rec)}`} />}

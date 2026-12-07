@@ -1,11 +1,12 @@
 // Painel pessoal: o retrato que o supaco-cli envia para /api/pessoal (só o dono consegue ler),
 // os arquivos das atividades e os pedidos de entrega que o monitor do PC executa.
-import { ApiError, get, getBlob } from './api';
+import { onSessionChange, ApiError, get, getBlob } from './api';
 import { mutate, useResource } from './store';
+export { askOf } from './activity-status';
 
 export type Run = { status: 'running' | 'done' | 'failed'; tool: string; phase?: string; step?: string; started: number; finished?: number; error?: string; session?: boolean };
 export type Task = {
-  id: string; title: string; course: string; kind: string; kindLabel: string; auto: boolean;
+  id: string; title: string; description?: string; materials?: { title: string; url: string; kind?: string }[]; course: string; kind: string; kindLabel: string; auto: boolean;
   due: number; late: boolean; link: string; points?: number; seen: number; fresh?: boolean; run?: Run;
   ready?: boolean; rec?: number; dueAsk?: number; last?: number; snooze?: number;
 };
@@ -20,7 +21,7 @@ export type Pessoal = {
   pending: Task[]; ignored: Task[]; solved: Solved[]; grades: Grade[]; events: Event[];
   delivered?: Delivered[]; files?: Record<string, FileItem[]>; commands?: Command[];
   stats: { total: number; completed: number; failed: number; successRate: number; avgMinutes: number; streak: number };
-  monitor: { daemon: boolean; auth: string; lastSync: number; error?: string };
+  monitor: { daemon: boolean; auth: string; lastSync: number; heartbeat?: number; nextCheck?: number; error?: string };
   empty?: undefined;
 };
 
@@ -36,7 +37,12 @@ export async function fetchPessoal(): Promise<Pessoal | { empty: true } | null> 
   }
 }
 
-export const usePessoal = () => useResource('pessoal', fetchPessoal, 2);
+export const usePessoal = (enabled = true) => useResource(enabled ? 'pessoal' : null, fetchPessoal, 2);
+async function fetchAccess(): Promise<boolean> {
+  try { await get(`${API()}?op=access`); return true; }
+  catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return false; throw e; }
+}
+export const usePessoalAccess = () => useResource('pessoal:access', fetchAccess, 12 * 60);
 /** Só para saber se mostra o atalho: quem não é o dono não precisa perguntar de novo tão cedo. */
 export const usePessoalProbe = () => useResource('pessoal:probe', fetchPessoal, 12 * 60);
 
@@ -53,25 +59,16 @@ export async function requestDelivery(task: string, action: 'send' | 'review'): 
 }
 
 const fileCache = new Map<string, Promise<Blob>>();
+onSessionChange(() => fileCache.clear());
 /** Baixa um arquivo da atividade (com o token do SUAP) e guarda na memória da aba. */
 export function fetchFile(task: string, f: FileItem): Promise<Blob> {
   const key = `${task}/${f.path}@${f.mod}`;
   if (!fileCache.has(key)) {
-    const p = getBlob(`${API()}?op=file&task=${encodeURIComponent(task)}&path=${encodeURIComponent(f.path)}`);
+    const p = getBlob(`${API()}?op=file&task=${encodeURIComponent(task)}&path=${encodeURIComponent(f.path)}&v=${f.mod}`);
     p.catch(() => fileCache.delete(key));
     fileCache.set(key, p);
   }
   return fileCache.get(key)!;
-}
-
-/** Fase do pedido de entrega, igual à da Dynamic Island. */
-export function askOf(t: Task, now = Date.now()): '' | 'rec' | 'due' | 'last' {
-  if (!t.ready || !t.due || now >= t.due) return '';
-  if (t.snooze && now < t.snooze) return '';
-  if (t.last && now >= t.last) return 'last';
-  if (t.dueAsk && now >= t.dueAsk) return 'due';
-  if (t.rec && now >= t.rec) return 'rec';
-  return '';
 }
 
 export const activeCommand = (d: Pessoal, task: string) =>

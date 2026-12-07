@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "viagens": "node scripts/viagens.mjs",
-    "portal": "node scripts/portal.mjs"
+    "portal": "node scripts/portal.mjs",
+    "test:activities": "node --experimental-strip-types --experimental-test-module-mocks --test tests/*.test.mjs"
   },
   "dependencies": {
     "@material/material-color-utilities": "^0.4.0",

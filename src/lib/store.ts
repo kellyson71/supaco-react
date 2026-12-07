@@ -105,13 +105,14 @@ export function useResource<T>(key: string | null, fn: () => Promise<T>, ttlMin 
     if (key && isStale(key)) run(key);
   }, [key]);
 
+  const refresh = useCallback(() => { if (key) run(key); }, [key]);
   return {
     data: entry.value,
     error: entry.error,
     loading: !!key && entry.value === undefined && !entry.error,
     refreshing: !!entry.pending,
     updatedAt: entry.updatedAt,
-    refresh: () => { if (key) run(key); },
+    refresh,
   };
 }
 
