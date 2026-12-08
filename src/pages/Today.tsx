@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, m } from 'motion/react';
-import { useAulas, useAvaliacoes, useCalendario, useCampus, useCurrentSubjects, useEu, useFrequencia, useHolidays, useMensagens, usePeriod, useTasks, useTurma } from '../lib/data';
+import { useAulas, useAvaliacoes, useCalendario, useCampus, useCurrentSubjects, useEu, useFrequencia, useHolidays, useMensagens, useParciais, usePeriod, useTasks, useTurma } from '../lib/data';
 import { diffNews, loadSnapshot, saveSnapshot, type NewsItem } from '../lib/news';
 import { classroom } from '../lib/classroom';
 import { classesOn, formatDuration, nowMin, toMin, WEEKDAYS, WEEKDAYS_SHORT, type ClassItem } from '../lib/schedule';
-import { absenceLevel, hasPartial, outlook, overallAverage, PASS } from '../lib/grades';
+import { absenceLevel, hasPartial, outlook, overallAverage, passPlan, PASS } from '../lib/grades';
+import { stageBrief } from '../components/Partials';
 import { canSkip, currentStage, nextHoliday, type SkipVerdict } from '../lib/insights';
 import { attendanceFor, markEnded, pollLive, recheckPending, useAttendance, type AttendanceCheck } from '../lib/attendance';
 import { noRecordReason } from '../lib/noclass';
@@ -64,7 +65,7 @@ export function Today() {
       */}
       <Stagger className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
         {zueira && subjects && (
-          <Item className="order-2 md:order-none md:col-span-2 xl:col-span-12">
+          <Item className="order-3 md:order-none md:col-span-2 xl:col-span-12">
             <div id="posso-faltar" className="scroll-mt-20"><SkipHero subjects={subjects} now={now} holiday={!!holiday} /></div>
           </Item>
         )}
@@ -72,15 +73,17 @@ export function Today() {
           {subjects ? <NowCard subjects={subjects} now={now} holiday={holiday?.name} /> : <Skeleton className="h-64 md:h-80" />}
         </Item>
         {!zueira && (
-          <Item className="order-2 md:order-none md:col-span-1 xl:col-span-5">
+          <Item className="order-3 md:order-none md:col-span-1 xl:col-span-5">
             <div id="posso-faltar" className="h-full scroll-mt-20">{subjects ? <SkipCard subjects={subjects} now={now} /> : <Skeleton className="h-72" />}</div>
           </Item>
         )}
         <Item className={cx('order-6 md:order-none xl:col-span-5', zueira ? 'md:col-span-2' : 'md:col-span-1')}><Stats subjects={subjects} now={now} wide={zueira} /></Item>
+        {/* Logo depois da aula de agora no celular: quanto falta para passar em cada matéria */}
+        <Item className="order-2 md:order-none md:col-span-2 xl:col-span-12">{subjects && <PassBoard subjects={subjects} />}</Item>
         {/* No celular o dia já aparece na linha do tempo do cartão da aula */}
         <Item className="max-md:hidden xl:col-span-4">{subjects && <DayList subjects={subjects} now={now} />}</Item>
-        <Item className="order-4 md:order-none xl:col-span-4">{subjects && <Attention subjects={subjects} />}</Item>
-        <Item className="order-3 md:order-none md:col-span-2 xl:col-span-4"><Deadlines /></Item>
+        <Item className="order-5 md:order-none xl:col-span-4">{subjects && <Attention subjects={subjects} />}</Item>
+        <Item className="order-4 md:order-none md:col-span-2 xl:col-span-4"><Deadlines /></Item>
       </Stagger>
 
       {subjects && <div className="mt-6"><Highlights subjects={subjects} /></div>}
@@ -349,7 +352,7 @@ function Recap({ subjects, now }: { subjects: Subject[]; now: Date }) {
             <Tap to={`/disciplinas/${s.code}`} className="flex items-start gap-3 rounded-xl bg-surface-container-high px-3.5 py-3">
               <span className={cx('mt-1.5 size-2.5 shrink-0 rounded-full', TONES[subjectTone(s)].color)} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{s.name}</p>
+                <p className="line-clamp-2 leading-snug font-medium">{s.name}</p>
                 <p className="mt-0.5 line-clamp-3 text-sm text-on-surface-variant">{state !== 'none' ? lesson?.conteudo || 'Conteúdo não informado' : reasonFor(s, day)}</p>
               </div>
               <LessonBadge state={state} faltas={faltas} />
@@ -650,6 +653,57 @@ function DayList({ subjects, now }: { subjects: Subject[]; now: Date }) {
           })}
         </div>
       )}
+    </section>
+  );
+}
+
+// ---------- Para passar ----------
+
+/** Quanto falta para passar em cada matéria: da que pede mais para a que já está garantida. */
+function PassBoard({ subjects }: { subjects: Subject[] }) {
+  const { current } = usePeriod();
+  const { data: parciais } = useParciais(current);
+  const rows = subjects.map((s) => ({ s, plan: passPlan(s, parciais?.[s.code]) }));
+  const weight = ({ plan: { o } }: (typeof rows)[number]) =>
+    o.kind === 'final' ? 300 + (o.needed ?? 0) : o.kind === 'needs' ? (o.needed > 100 ? 250 : o.needed) : o.kind === 'empty' ? 60 : o.kind === 'secured' ? -1 : o.kind === 'failed' ? -3 : -2;
+  rows.sort((a, b) => weight(b) - weight(a));
+  if (!rows.length) return null;
+
+  return (
+    <section>
+      <SectionHeader title="Para passar" icon="target" action={<Button variant="text" size="sm" to="/disciplinas">Matérias</Button>} />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {rows.map(({ s, plan }) => {
+          const { o, etapa } = plan;
+          const t = TONES[subjectTone(s)];
+          let big: ReactNode = '–', caption = '', tone = 'text-on-surface';
+          switch (o.kind) {
+            case 'needs':
+              if (o.needed > 100) { big = <Icon name="trending_down" size={30} />; caption = 'rumo à final'; tone = 'text-error'; }
+              else { big = o.needed; caption = o.stagesLeft > 1 ? 'em cada etapa' : `na N${etapa}`; tone = o.needed > 75 ? 'text-warning' : 'text-on-surface'; }
+              break;
+            case 'final': big = o.needed ?? '–'; caption = 'na prova final'; tone = 'text-warning'; break;
+            case 'secured': big = <Icon name="verified" size={30} fill />; caption = 'garantida'; tone = 'text-success'; break;
+            case 'passed': big = Math.round(o.average); caption = 'aprovado'; tone = 'text-success'; break;
+            case 'failed': big = <Icon name="cancel" size={30} fill />; caption = 'reprovado'; tone = 'text-error'; break;
+            case 'empty': big = PASS; caption = 'em cada etapa'; break;
+          }
+          const brief = stageBrief(plan);
+          return (
+            <Tap key={s.code} to={`/disciplinas/${s.code}`} className="flex items-center gap-3 rounded-2xl bg-surface-container px-4 py-3">
+              <span className={cx('h-11 w-1 shrink-0 rounded-full', t.color)} />
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 leading-snug font-medium">{s.name}</p>
+                <p className="truncate text-xs text-on-surface-variant">{brief ?? (o.kind === 'passed' || o.kind === 'secured' ? 'nada mais a fazer nas notas' : o.kind === 'final' ? `média ${Math.round(o.average)}` : ' ')}</p>
+              </div>
+              <div className={cx('shrink-0 text-right leading-none', tone)}>
+                <p className="flex justify-end text-[30px] font-semibold tracking-tight tabular">{big}</p>
+                <p className="mt-1 text-[11px] font-medium whitespace-nowrap text-on-surface-variant">{caption}</p>
+              </div>
+            </Tap>
+          );
+        })}
+      </div>
     </section>
   );
 }

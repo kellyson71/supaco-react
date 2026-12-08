@@ -67,6 +67,21 @@ export function stageSentence(plan: PassPlan): string | null {
   return `${have} Precisa de ${st.needed} ${st.pending.length > 1 ? `em cada uma (${pend})` : `na ${pend}`}.`;
 }
 
+/** Resumo curto da etapa aberta, para caber num cartão pequeno. */
+export function stageBrief(plan: PassPlan): string | null {
+  const st = plan.stage;
+  if (!st) return null;
+  const worth = st.pending.filter((x) => x.max).map((x) => `${x.sigla} vale ${x.max}`);
+  if (st.soma) {
+    if (!st.done) return worth.length ? `nada lançado · ${list(worth)}` : 'nada lançado ainda';
+    if (!st.pending.length) return `${Math.round(st.avg ?? 0)} pontos, falta fechar`;
+    return `tem ${Math.round(st.avg ?? 0)} pts · faltam ${st.needed} em ${list(st.pending.map((x) => x.sigla))}`;
+  }
+  if (!st.done) return 'nada lançado ainda';
+  if (!st.pending.length) return `média ${Math.round(st.avg!)}, falta fechar`;
+  return `média ${Math.round(st.avg!)} (${st.done}/${st.total}) · ${st.needed! > 100 ? 'não fecha' : `${st.needed} na ${st.next}`}`;
+}
+
 /** Barra de 0 a 100 da etapa aberta, com o alvo marcado. */
 export function StageBar({ plan }: { plan: PassPlan }) {
   const st = plan.stage;
