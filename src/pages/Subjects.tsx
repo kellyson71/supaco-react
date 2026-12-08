@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { useAulas, useDisciplinas, useParciais, usePendencias, usePeriod } from '../lib/data';
 import { WEEKDAYS_SHORT } from '../lib/schedule';
-import { absenceLevel, currentAverage, gradeTone, hasPartial, outlook, stageProgress, type GradeOutlook } from '../lib/grades';
+import { absenceLevel, currentAverage, gradeTone, hasPartial, outlook, passPlan, type GradeOutlook } from '../lib/grades';
 import { aulaMatchesSubject, subjectTone, type Aula, type Parcial, type Pendencia, type Subject } from '../lib/suap';
 import { parseDay, relativeDay } from '../lib/dates';
 import { TONES } from '../lib/tones';
 import { AbsenceMeter, Card, levelColor, Chip, cx, EMPHASIZED, Empty, ErrorNote, Icon, Item, Ring, Segmented, Skeleton, Stagger, Tap, TopTitle } from '../components/ui';
 import { PeriodSelect } from '../components/PeriodSelect';
 import { Link } from '../components/Link';
+import { ParcialValue, StageChips, stageItems } from '../components/Partials';
 
 type Sort = 'nome' | 'faltas' | 'media';
 type Filter = 'todas' | 'risco' | 'final' | 'ok';
@@ -108,7 +109,7 @@ function Pending({ list }: { list: Pendencia[] }) {
   );
 }
 
-export function outlookLabel(o: GradeOutlook): { text: string; tone: string; icon: string } {
+export function outlookLabel(o: GradeOutlook, etapa?: number | null): { text: string; tone: string; icon: string } {
   switch (o.kind) {
     case 'passed': return { text: 'Aprovado', tone: 'text-success', icon: 'verified' };
     case 'failed': return { text: 'Reprovado', tone: 'text-error', icon: 'cancel' };
@@ -116,7 +117,7 @@ export function outlookLabel(o: GradeOutlook): { text: string; tone: string; ico
     case 'secured': return { text: 'Média garantida', tone: 'text-success', icon: 'verified' };
     case 'needs': return o.needed > 100
       ? { text: 'Vai para a final', tone: 'text-error', icon: 'trending_down' }
-      : { text: `Precisa de ${o.needed} ${o.stagesLeft > 1 ? 'por etapa' : 'na próxima'}`, tone: o.needed > 75 ? 'text-warning' : 'text-on-surface-variant', icon: 'target' };
+      : { text: `Precisa de ${o.needed} ${o.stagesLeft > 1 ? 'por etapa' : etapa ? `na N${etapa}` : 'na próxima'}`, tone: o.needed > 75 ? 'text-warning' : 'text-on-surface-variant', icon: 'target' };
     default: return { text: 'Sem notas ainda', tone: 'text-on-surface-variant', icon: 'hourglass_empty' };
   }
 }
@@ -126,14 +127,12 @@ function SubjectCard({ s, last, parciais }: { s: Subject; last?: Aula; parciais?
   const lastDay = parseDay(last?.data);
   const t = TONES[subjectTone(s)];
   const lvl = absenceLevel(s);
-  const o = outlook(s);
-  const stage = stageProgress(parciais);
+  const plan = passPlan(s, parciais);
   // As etapas abertas já entram em `grades` como nota até agora (marcadas em `partial`)
   const avg = currentAverage(s);
   const estimated = hasPartial(s);
-  const label = estimated && stage?.needed != null
-    ? { text: `Parcial · precisa de ${stage.needed} na ${stage.next}`, tone: stage.needed > 75 ? 'text-warning' : 'text-on-surface-variant', icon: 'target' }
-    : outlookLabel(o);
+  const label = outlookLabel(plan.o, plan.etapa);
+  const openItems = plan.etapa ? stageItems(parciais, plan.etapa) : [];
   const left = s.limit - s.absences;
   const stages = [...new Set((parciais ?? []).map((x) => x.etapa))].sort((a, b) => a - b);
   const slots = s.slots.map((sl) => `${WEEKDAYS_SHORT[sl.day]} ${sl.start}–${sl.end}`).join(' · ');
@@ -180,7 +179,7 @@ function SubjectCard({ s, last, parciais }: { s: Subject; last?: Aula; parciais?
           const part = !!s.partial?.[i];
           return (
             <div key={i} className={cx('flex-1 rounded-md py-1.5 text-center', g === null ? 'border border-dashed border-outline-variant' : 'bg-surface-container-highest')}>
-              <p className="text-[10px] font-medium text-on-surface-variant">N{i + 1}{part && stage?.etapa === i + 1 && ` · ${stage.done}/${stage.total}`}</p>
+              <p className="text-[10px] font-medium text-on-surface-variant">N{i + 1}{part && plan.stage?.etapa === i + 1 && ` · ${plan.stage.done}/${plan.stage.total}`}</p>
               <p className={cx('text-sm font-semibold tabular', gradeTone(g))}>{g === null ? '–' : part ? `~${g}` : g}</p>
             </div>
           );
@@ -192,6 +191,7 @@ function SubjectCard({ s, last, parciais }: { s: Subject; last?: Aula; parciais?
           </div>
         )}
       </div>
+      {plan.etapa && <StageChips items={openItems} etapa={plan.etapa} soma={openItems.some((x) => x.soma)} />}
       <div className="mt-auto"><AbsenceMeter used={s.absences} limit={s.limit} level={lvl} /></div>
     </Tap>
 
@@ -206,15 +206,15 @@ function SubjectCard({ s, last, parciais }: { s: Subject; last?: Aula; parciais?
           <m.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: EMPHASIZED }} className="overflow-hidden">
             <div className="flex flex-col gap-3 px-4 pb-4 text-sm">
               {stages.map((n) => {
-                const items = parciais!.filter((x) => x.etapa === n);
+                const items = stageItems(parciais, n);
                 return (
                   <div key={n}>
-                    <p className="mb-1 text-xs font-medium text-on-surface-variant">{n}ª etapa</p>
+                    <p className="mb-1 text-xs font-medium text-on-surface-variant">{n === 5 ? 'Avaliação final' : `${n}ª etapa · ${items.some((x) => x.soma) ? 'soma' : 'média'}`}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {items.map((x, i) => (
                         <span key={i} title={x.tipo} className={cx('flex items-center gap-1.5 rounded-md px-2 py-1', x.nota === null ? 'border border-dashed border-outline-variant' : 'bg-surface-container-highest')}>
-                          <span className="text-xs text-on-surface-variant">{x.sigla}</span>
-                          <span className={cx('font-semibold tabular', gradeTone(x.nota))}>{x.nota ?? '–'}</span>
+                          <span className="text-xs text-on-surface-variant">{x.sigla} {x.tipo}</span>
+                          <ParcialValue x={x} />
                         </span>
                       ))}
                     </div>

@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useAulas, useDisciplinas, useParciais, usePeriod } from '../lib/data';
-import { absenceLevel, currentAverage, FINAL_MIN, gradeTone, hasPartial, neededFinal, outlook, outlookText, PASS, weightsFor } from '../lib/grades';
+import { absenceLevel, currentAverage, FINAL_MIN, gradeTone, hasPartial, neededFinal, officialGrades, passPlan, PASS, weightsFor, type PassPlan } from '../lib/grades';
 import { WEEKDAYS } from '../lib/schedule';
 import { back } from '../lib/router';
-import { aulaMatchesSubject, subjectTone, type Aula, type Subject } from '../lib/suap';
+import { aulaMatchesSubject, subjectTone, type Aula, type Parcial, type Subject } from '../lib/suap';
 import { TONES } from '../lib/tones';
 import { parseDay } from '../lib/dates';
+import { ParcialValue, StageBar, stageItems, stageSentence } from '../components/Partials';
 import { Turma } from '../components/Turma';
 import { LessonSheet } from '../components/LessonSheet';
 import { AnimatePresence } from 'motion/react';
@@ -30,8 +31,10 @@ export function SubjectDetail({ code }: { code: string }) {
 }
 
 function Detail({ s }: { s: Subject }) {
+  const { period } = usePeriod();
+  const parciais = useParciais(period).data?.[s.code];
   const t = TONES[subjectTone(s)];
-  const o = outlook(s);
+  const plan = passPlan(s, parciais);
   const avg = currentAverage(s);
   const official = (s.finalAverage ?? s.average) !== null;
   const status = s.status && !/cursando/i.test(s.status) ? s.status : null;
@@ -49,7 +52,7 @@ function Detail({ s }: { s: Subject }) {
                 <Badge className="bg-white/50 !text-current dark:bg-black/25">{s.workload} aulas · {s.stages} {s.stages === 1 ? 'etapa' : 'etapas'}</Badge>
               </div>
               <h1 className="mt-3 text-[36px] leading-[44px] font-semibold tracking-tight md:text-[52px] md:leading-[60px]">{s.name}</h1>
-              <p className="mt-2 max-w-xl text-base opacity-90">{outlookText(o, s)}</p>
+              <PassPanel s={s} plan={plan} />
             </div>
             <Ring value={(avg ?? 0) / 100} size={132} stroke={12} color="currentColor" track="rgb(0 0 0 / .1)" className="self-start md:self-center">
               <div className="text-center leading-none">
@@ -61,43 +64,124 @@ function Detail({ s }: { s: Subject }) {
         </div>
       </Item>
 
-      <Item className="xl:col-span-7"><Grades s={s} /></Item>
+      <Item className="xl:col-span-7"><Grades s={s} parciais={parciais} /></Item>
       <Item className="xl:col-span-5"><Absences s={s} /></Item>
-      <Partials s={s} />
       <Item className="xl:col-span-12"><Turma code={s.code} /></Item>
       <Item className="xl:col-span-12"><History s={s} /></Item>
     </Stagger>
   );
 }
 
-function Grades({ s }: { s: Subject }) {
+/** O mais importante da matéria: quanto falta para passar, e como a etapa aberta está por dentro. */
+function PassPanel({ s, plan }: { s: Subject; plan: PassPlan }) {
+  const { o, etapa } = plan;
+  let big: ReactNode, caption: string, detail: string | null = stageSentence(plan);
+  switch (o.kind) {
+    case 'needs':
+      if (o.needed > 100) {
+        big = <Icon name="trending_down" size={48} />;
+        caption = 'rumo à prova final';
+        detail = `Nem com 100 ${o.stagesLeft > 1 ? 'nas etapas que faltam' : `na N${etapa}`} a média chega a ${PASS}.`;
+      } else {
+        big = o.needed;
+        caption = o.stagesLeft > 1 ? `em cada uma das ${o.stagesLeft} etapas que faltam` : `na N${etapa} para passar direto`;
+      }
+      break;
+    case 'secured':
+      big = <Icon name="verified" size={48} fill />;
+      caption = 'média garantida';
+      detail = 'Passa mesmo tirando zero no que falta.';
+      break;
+    case 'empty':
+      big = PASS;
+      caption = `de média em cada etapa para passar`;
+      detail ??= 'Nenhuma nota lançada ainda.';
+      break;
+    case 'final':
+      big = o.needed ?? '–';
+      caption = o.needed !== null ? 'na prova final' : 'prova final';
+      detail = `Média ${Math.round(o.average)}. A média final é a maior entre (média + final) ÷ 2 e a média trocando a pior etapa pela final.`;
+      break;
+    case 'passed':
+      big = <Icon name="celebration" size={48} fill />;
+      caption = `aprovado com média ${Math.round(o.average)}`;
+      detail = null;
+      break;
+    case 'failed':
+      big = <Icon name="cancel" size={48} fill />;
+      caption = o.average !== null && o.average < FINAL_MIN ? 'média abaixo de 20, sem final' : 'reprovado';
+      detail = null;
+      break;
+  }
+
+  return (
+    <div className="mt-5 flex max-w-2xl flex-col gap-3 rounded-2xl bg-white/55 p-4 sm:flex-row sm:items-center sm:gap-5 dark:bg-black/25">
+      <div className="flex shrink-0 items-center gap-3 sm:min-w-32 sm:flex-col sm:items-start sm:gap-1">
+        <span className="text-[56px] leading-none font-semibold tracking-tight tabular">{big}</span>
+        <span className="text-sm leading-tight font-medium opacity-90 sm:max-w-36">{caption}</span>
+      </div>
+      {(detail || plan.stage) && (
+        <div className="min-w-0 flex-1 sm:border-l sm:border-current/15 sm:pl-5">
+          {detail && <p className="text-sm opacity-90">{detail}</p>}
+          {plan.stage?.soma && <StageBar plan={plan} />}
+          {s.finalExam === null && o.kind === 'needs' && o.stagesLeft > 1 && etapa && <p className="mt-1 text-xs opacity-75">Se for melhor numa, pode ir pior na outra: use o simulador abaixo.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Grades({ s, parciais }: { s: Subject; parciais?: Parcial[] }) {
   const w = weightsFor(s.stages);
-  const missing = s.grades.map((g, i) => (g === null ? i : -1)).filter((i) => i >= 0);
-  const [sim, setSim] = useState<Record<number, number>>(() => Object.fromEntries(missing.map((i) => [i, 60])));
+  const official = officialGrades(s);
+  const missing = official.map((g, i) => (g === null ? i : -1)).filter((i) => i >= 0);
+  const [sim, setSim] = useState<Record<number, number>>(() => Object.fromEntries(missing.map((i) => [i, s.grades[i] ?? 60])));
   const closed = /aprovad|reprovad/i.test(s.status);
-  const grades = s.grades.map((g, i) => g ?? sim[i] ?? 0);
+  const grades = official.map((g, i) => g ?? sim[i] ?? 0);
   const simAvg = grades.reduce((a, g, i) => a + g * w[i], 0) / w.reduce((a, b) => a + b, 0);
 
   return (
     <Card variant="filled" className="h-full rounded-2xl p-5">
       <SectionHeader title="Notas" icon="grade" action={<span className="text-sm text-on-surface-variant">passa com {PASS}</span>} />
       <div className="flex gap-2">
-        {s.grades.map((g, i) => (
-          <div key={i} className={cx('flex-1 rounded-lg px-2 py-3 text-center', g === null ? 'border-2 border-dashed border-outline-variant' : 'bg-surface-container-highest')}>
-            <p className="text-xs font-medium text-on-surface-variant">N{i + 1} · peso {w[i]}</p>
-            <p className={cx('mt-1 text-[28px] leading-9 font-semibold tabular', gradeTone(g))}>{g === null ? '–' : s.partial?.[i] ? `~${g}` : g}</p>
-            {s.partial?.[i] && <p className="text-[10px] font-medium text-on-surface-variant">até agora</p>}
-          </div>
-        ))}
+        {s.grades.map((g, i) => {
+          const items = stageItems(parciais, i + 1);
+          const part = !!s.partial?.[i];
+          return (
+            <div key={i} className={cx('min-w-0 flex-1 rounded-xl px-2.5 py-3', g === null ? 'border-2 border-dashed border-outline-variant' : 'bg-surface-container-highest')}>
+              <div className="text-center">
+                <p className="text-xs font-medium text-on-surface-variant">N{i + 1} · peso {w[i]}</p>
+                <p className={cx('mt-1 text-[28px] leading-9 font-semibold tabular', gradeTone(g))}>{g === null ? '–' : part ? `~${g}` : g}</p>
+                {(part || items.length > 0) && (
+                  <p className="text-[10px] font-medium text-on-surface-variant">{part ? 'até agora · ' : ''}{items.some((x) => x.soma) ? 'soma' : 'média'} das avaliações</p>
+                )}
+              </div>
+              {items.length > 0 && (
+                <ul className="mt-2.5 flex flex-col gap-1 border-t border-outline-variant/60 pt-2.5">
+                  {items.map((x) => {
+                    const d = x.nota === null ? parseDay(x.data) : null;
+                    return (
+                      <li key={x.sigla} className="flex items-baseline gap-2 text-sm">
+                        <span className="w-6 shrink-0 font-semibold">{x.sigla}</span>
+                        <span className="min-w-0 flex-1 truncate text-xs text-on-surface-variant" title={x.tipo}>
+                          {x.tipo}{d && ` · ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')}`}
+                        </span>
+                        <ParcialValue x={x} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
         {s.finalExam !== null && (
-          <div className="flex-1 rounded-lg bg-warning-container px-2 py-3 text-center text-on-warning-container">
+          <div className="flex-1 rounded-xl bg-warning-container px-2 py-3 text-center text-on-warning-container">
             <p className="text-xs font-medium">Final</p>
             <p className="mt-1 text-[28px] leading-9 font-semibold tabular">{s.finalExam}</p>
           </div>
         )}
       </div>
-
-      <NextStep s={s} />
 
       {missing.length > 0 && !closed && (
         <div className="mt-4 rounded-xl bg-surface-container-low p-4">
@@ -122,33 +206,6 @@ function Grades({ s }: { s: Subject }) {
       )}
     </Card>
   );
-}
-
-/** Quando não há mais o que simular, mostra o próximo passo (prova final, aprovado...). */
-function NextStep({ s }: { s: Subject }) {
-  const o = outlook(s);
-  if (o.kind === 'final' && o.needed !== null) {
-    return (
-      <div className="mt-4 flex items-center gap-4 rounded-xl bg-warning-container p-4 text-on-warning-container">
-        <Ring value={o.needed / 100} size={72} stroke={7} color="currentColor" track="rgb(0 0 0 / .1)">
-          <span className="text-xl font-semibold tabular">{o.needed}</span>
-        </Ring>
-        <div>
-          <p className="font-medium">Nota mínima na prova final</p>
-          <p className="text-sm opacity-85">A média final é a maior entre (média + final) ÷ 2 e a média trocando a pior etapa pela final.</p>
-        </div>
-      </div>
-    );
-  }
-  if (o.kind === 'passed' || o.kind === 'secured') {
-    return (
-      <div className="mt-4 flex items-center gap-4 rounded-xl bg-success-container p-4 text-on-success-container">
-        <Shape shape="flower" size={56} className="text-success"><Icon name="celebration" className="text-on-success" fill /></Shape>
-        <p className="font-medium">{o.kind === 'passed' ? 'Aprovado nesta matéria.' : 'Média garantida: dá para passar mesmo tirando zero no resto.'}</p>
-      </div>
-    );
-  }
-  return null;
 }
 
 function Absences({ s }: { s: Subject }) {
@@ -192,50 +249,6 @@ function Absences({ s }: { s: Subject }) {
       )}
       <p className="mt-4 text-xs text-on-surface-variant">Frequência {Math.round(s.attendance)}% · {s.workloadDone} de {s.workload} aulas dadas</p>
     </Card>
-  );
-}
-
-/** Notas de cada avaliação por etapa (A1, A2...), que o boletim só soma quando a etapa fecha. */
-function Partials({ s }: { s: Subject }) {
-  const { period } = usePeriod();
-  const { data } = useParciais(period);
-  const list = data?.[s.code] ?? [];
-  if (!list.length) return null;
-  const stages = [...new Set(list.map((x) => x.etapa))].sort((a, b) => a - b);
-
-  return (
-    <Item className="xl:col-span-12">
-      <Card variant="filled" className="rounded-2xl p-5">
-        <SectionHeader title="Notas parciais" icon="grade" />
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {stages.map((n) => {
-            const items = list.filter((x) => x.etapa === n);
-            const done = items.map((x) => x.nota).filter((x): x is number => x !== null);
-            const avg = done.length ? done.reduce((a, b) => a + b, 0) / done.length : null;
-            return (
-              <div key={n} className="rounded-xl bg-surface-container-low p-4">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="font-medium">{n}ª etapa</p>
-                  <p className="text-sm text-on-surface-variant tabular">{avg !== null ? `média até agora ${Math.round(avg)} · ${done.length} de ${items.length}` : 'nada lançado'}</p>
-                </div>
-                <ul className="flex flex-col gap-1.5">
-                  {items.map((x, i) => {
-                    const d = parseDay(x.data);
-                    return (
-                      <li key={i} className="flex items-center gap-3 text-sm">
-                        <span className="w-9 shrink-0 font-semibold">{x.sigla}</span>
-                        <span className="min-w-0 flex-1 truncate text-on-surface-variant">{x.tipo}{d && ` · ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}`}</span>
-                        <span className={cx('font-semibold tabular', x.nota === null ? 'text-on-surface-variant' : x.nota < PASS ? 'text-error' : 'text-success')}>{x.nota ?? '–'}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-    </Item>
   );
 }
 

@@ -100,10 +100,14 @@ export type Calendario = {
 
 export type Aula = { id: number; etapa: string; conteudo: string; data: string; qtd_aulas: number; faltas: number; disciplina: string };
 
-/** Nota de uma avaliação dentro da etapa (A1, A2...), antes de a etapa fechar. */
-export type Parcial = { etapa: number; sigla: string; tipo: string; data: string | null; nota: number | null };
+/**
+ * Nota de uma avaliação dentro da etapa (A1, A2...), antes de a etapa fechar.
+ * `soma`: a etapa é a soma das avaliações (cada uma vale uma parte dos 100); senão é a média delas.
+ * `max`: quanto a avaliação vale, quando o SUAP já mostrou (só aparece nas próximas avaliações).
+ */
+export type Parcial = { etapa: number; sigla: string; tipo: string; data: string | null; nota: number | null; soma: boolean; max: number | null };
 type DisciplinaRaw = { id: number; sigla: string; descricao?: string | null };
-type EtapaRaw = { numero_etapa: number; avaliacoes?: { tipo: string; sigla: string; data?: string; nota?: string | number | null }[] | null };
+type EtapaRaw = { numero_etapa: number; avaliacoes?: { tipo: string; sigla: string; data?: string; nota?: string | number | null; forma_calculo?: string }[] | null };
 
 /** Aula do diário (diarios/{id}/aulas): traz o professor que lançou, que o minhas-aulas não tem. */
 export type AulaDiario = { data: string; etapa?: number | string; quantidade?: number; professor?: string; conteudo?: string };
@@ -231,6 +235,27 @@ export const cleanName = (raw: string) =>
   raw.replace(/^[A-Z]+\.\d+\s*-\s*/, '').replace(/\s*\((Curso\s*\d+|NCT|[^)]*)\)\s*$/i, '').trim();
 
 const siglaOf = (raw: string) => raw.match(/^([A-Z]+\.\d+)/)?.[1] ?? '';
+
+const MAX_KEY = 'supaco:notas-maximas';
+
+/**
+ * Quanto vale cada avaliação ("diário:etapa:sigla" → nota máxima). O SUAP só informa isso enquanto a avaliação
+ * está nas próximas; guardando aqui, dá para mostrar "30 de 40" depois que a nota sai.
+ */
+async function notasMaximas(): Promise<Record<string, number>> {
+  let saved: Record<string, number> = {};
+  try { saved = JSON.parse(localStorage.getItem(MAX_KEY) ?? '{}'); } catch { /* sem nada guardado */ }
+  try {
+    const list = await getAll<Avaliacao>('/api/ensino/minhas-proximas-avaliacoes/');
+    list.forEach((a) => {
+      const code = a.diario?.split(' - ')[0]?.trim();
+      const max = num(a.nota_maxima);
+      if (code && a.etapa && a.sigla && max) saved[`${code}:${a.etapa}:${a.sigla}`] = max;
+    });
+    localStorage.setItem(MAX_KEY, JSON.stringify(saved));
+  } catch { /* segue com o que já estava guardado */ }
+  return saved;
+}
 
 const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '' || v === '-') return null;
@@ -377,12 +402,16 @@ export const api = {
       try { list = await getAll<DisciplinaRaw>(`/api/ensino/disciplinas/${sem}/`); if (list.length) break; } catch { /* tenta o outro formato */ }
     }
     const out: Record<string, Parcial[]> = {};
+    const maxes = await notasMaximas();
     await Promise.all(subjects.map(async (s) => {
       const d = list.find((x) => (s.sigla && x.sigla === s.sigla) || cleanName(x.descricao ?? '').toLowerCase() === s.name.toLowerCase());
       if (!d) return;
       try {
         const etapas = await getAll<EtapaRaw>(`/api/ensino/disciplinas/${d.id}/etapas/`);
-        out[s.code] = etapas.flatMap((e) => (e.avaliacoes ?? []).map((a) => ({ etapa: e.numero_etapa, sigla: a.sigla, tipo: a.tipo, data: a.data || null, nota: num(a.nota) })));
+        out[s.code] = etapas.flatMap((e) => (e.avaliacoes ?? []).map((a) => ({
+          etapa: e.numero_etapa, sigla: a.sigla, tipo: a.tipo, data: a.data || null, nota: num(a.nota),
+          soma: /soma/i.test(a.forma_calculo ?? ''), max: maxes[`${s.code}:${e.numero_etapa}:${a.sigla}`] ?? null,
+        })));
       } catch { /* matéria sem detalhamento liberado */ }
     }));
     return out;

@@ -162,7 +162,7 @@ export function decide(target: Target, { subjects, now, aulas, cal, avaliacoes, 
 
   const facts: Facts = {
     left, after, cost, used: s.absences, limit: s.limit, progress, weeksLeft, remaining, avg, hasGrades, examIn, dayLessons, name: s.name,
-    need: stage?.needed ?? null, needSigla: stage?.next ?? 'próxima', task, start: target.item.start,
+    need: stage?.needed ?? null, needSigla: stage?.soma && stage.pending.length > 1 ? stage.pending.map((x) => x.sigla).join(' + ') : stage?.next ?? 'próxima', task, start: target.item.start,
     weekday: WEEKDAY_PLURAL[dow], weekdayPct, profDone, profExpected, streak,
   };
   const factors: Factor[] = [];
