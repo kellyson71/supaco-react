@@ -171,7 +171,7 @@ export function stageProgress(list: Parcial[] | undefined, opts: { etapa?: numbe
   if (!all.length) return null;
   const stages = [...new Set(all.map((x) => x.etapa))].sort((a, b) => a - b);
   const etapa = opts.etapa ?? stages.find((n) => all.some((x) => x.etapa === n && x.nota === null)) ?? stages[stages.length - 1];
-  const items = all.filter((x) => x.etapa === etapa);
+  const items = all.filter((x) => x.etapa === etapa).sort((a, b) => a.sigla.localeCompare(b.sigla, 'pt-BR', { numeric: true }));
   if (!items.length) return null;
   const target = opts.target ?? PASS;
   const soma = items.some((x) => x.soma);

@@ -38,6 +38,7 @@ function Detail({ s }: { s: Subject }) {
   const avg = currentAverage(s);
   const official = (s.finalAverage ?? s.average) !== null;
   const status = s.status && !/cursando/i.test(s.status) ? s.status : null;
+  const avgLabel = official ? 'média' : hasPartial(s) ? 'até agora' : 'média parcial';
 
   return (
     <Stagger className="grid grid-cols-1 gap-4 xl:grid-cols-12">
@@ -51,13 +52,22 @@ function Detail({ s }: { s: Subject }) {
                 {status && <Badge className="bg-white/50 !text-current dark:bg-black/25">{status}</Badge>}
                 <Badge className="bg-white/50 !text-current dark:bg-black/25">{s.workload} aulas · {s.stages} {s.stages === 1 ? 'etapa' : 'etapas'}</Badge>
               </div>
-              <h1 className="mt-3 text-[36px] leading-[44px] font-semibold tracking-tight md:text-[52px] md:leading-[60px]">{s.name}</h1>
+              <div className="mt-3 flex items-center gap-3">
+                <h1 className="min-w-0 flex-1 text-[30px] leading-9 font-semibold tracking-tight md:text-[52px] md:leading-[60px]">{s.name}</h1>
+                {/* No celular a média fica ao lado do nome, para o quanto falta subir */}
+                <Ring value={(avg ?? 0) / 100} size={76} stroke={7} color="currentColor" track="rgb(0 0 0 / .1)" className="shrink-0 md:hidden">
+                  <div className="text-center leading-none">
+                    <span className="flex items-baseline justify-center">{hasPartial(s) && avg !== null && <span className="text-sm opacity-70">~</span>}<CountUp value={avg !== null ? Math.round(avg) : null} className="text-2xl font-semibold" /></span>
+                    <p className="mt-0.5 text-[10px] font-medium opacity-80">média</p>
+                  </div>
+                </Ring>
+              </div>
               <PassPanel s={s} plan={plan} />
             </div>
-            <Ring value={(avg ?? 0) / 100} size={132} stroke={12} color="currentColor" track="rgb(0 0 0 / .1)" className="self-start md:self-center">
+            <Ring value={(avg ?? 0) / 100} size={132} stroke={12} color="currentColor" track="rgb(0 0 0 / .1)" className="max-md:hidden md:self-center">
               <div className="text-center leading-none">
                 <span className="flex items-baseline justify-center">{hasPartial(s) && avg !== null && <span className="text-2xl opacity-70">~</span>}<CountUp value={avg !== null ? Math.round(avg) : null} className="text-[44px] font-semibold" /></span>
-                <p className="mt-1 text-xs font-medium opacity-80">{official ? 'média' : hasPartial(s) ? 'média até agora' : 'média parcial'}</p>
+                <p className="mt-1 text-xs font-medium opacity-80">{avgLabel}</p>
               </div>
             </Ring>
           </div>
@@ -103,8 +113,8 @@ function PassPanel({ s, plan }: { s: Subject; plan: PassPlan }) {
       detail = `Média ${Math.round(o.average)}. A média final é a maior entre (média + final) ÷ 2 e a média trocando a pior etapa pela final.`;
       break;
     case 'passed':
-      big = <Icon name="celebration" size={48} fill />;
-      caption = `aprovado com média ${Math.round(o.average)}`;
+      big = Math.round(o.average);
+      caption = 'aprovado, média final';
       detail = null;
       break;
     case 'failed':

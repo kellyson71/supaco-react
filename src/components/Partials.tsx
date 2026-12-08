@@ -48,6 +48,10 @@ export function stageSentence(plan: PassPlan): string | null {
   const n = `N${st.etapa}`;
   const pend = list(st.pending.map((x) => x.sigla));
   if (st.soma) {
+    if (!st.done) {
+      const worth = st.pending.filter((x) => x.max).map((x) => `${x.sigla} vale ${x.max}`);
+      return `A ${n} é a soma de ${pend}${worth.length ? ` (${list(worth)})` : ''}. Nada lançado ainda.`;
+    }
     const have = `Na ${n} (soma das avaliações) você já tem ${Math.round(st.avg ?? 0)} ${Math.round(st.avg ?? 0) === 1 ? 'ponto' : 'pontos'}.`;
     if (!st.pending.length) return `${have} Todas lançadas${(st.avg ?? 0) >= st.target ? `, já passa dos ${st.target} que precisa` : ''}; falta o professor fechar a etapa.`;
     if (st.needed === 0) return `${have} Já bate o que precisa.`;
