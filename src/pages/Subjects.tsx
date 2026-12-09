@@ -9,7 +9,7 @@ import { TONES } from '../lib/tones';
 import { AbsenceMeter, Card, levelColor, Chip, cx, EMPHASIZED, Empty, ErrorNote, Icon, Item, Ring, Segmented, Skeleton, Stagger, Tap, TopTitle } from '../components/ui';
 import { PeriodSelect } from '../components/PeriodSelect';
 import { Link } from '../components/Link';
-import { ParcialValue, StageChips, stageItems } from '../components/Partials';
+import { ParcialValue, stageItems } from '../components/Partials';
 
 type Sort = 'nome' | 'faltas' | 'media';
 type Filter = 'todas' | 'risco' | 'final' | 'ok';
@@ -132,7 +132,6 @@ function SubjectCard({ s, last, parciais }: { s: Subject; last?: Aula; parciais?
   const avg = currentAverage(s);
   const estimated = hasPartial(s);
   const label = outlookLabel(plan.o, plan.etapa);
-  const openItems = plan.etapa ? stageItems(parciais, plan.etapa) : [];
   const left = s.limit - s.absences;
   const stages = [...new Set((parciais ?? []).map((x) => x.etapa))].sort((a, b) => a - b);
   const slots = s.slots.map((sl) => `${WEEKDAYS_SHORT[sl.day]} ${sl.start}–${sl.end}`).join(' · ');
@@ -177,10 +176,21 @@ function SubjectCard({ s, last, parciais }: { s: Subject; last?: Aula; parciais?
       <div className="flex gap-1.5">
         {s.grades.map((g, i) => {
           const part = !!s.partial?.[i];
+          const items = stageItems(parciais, i + 1);
           return (
-            <div key={i} className={cx('flex-1 rounded-md py-1.5 text-center', g === null ? 'border border-dashed border-outline-variant' : 'bg-surface-container-highest')}>
-              <p className="text-[10px] font-medium text-on-surface-variant">N{i + 1}{part && plan.stage?.etapa === i + 1 && ` · ${plan.stage.done}/${plan.stage.total}`}</p>
-              <p className={cx('text-sm font-semibold tabular', gradeTone(g))}>{g === null ? '–' : part ? `~${g}` : g}</p>
+            <div key={i} className={cx('min-w-0 flex-1 rounded-lg px-2.5 py-1.5', g === null ? 'border border-dashed border-outline-variant' : 'bg-surface-container-highest')}>
+              <p className="text-center text-[10px] font-medium text-on-surface-variant">N{i + 1}</p>
+              <p className={cx('text-center text-sm font-semibold tabular', gradeTone(g))}>{g === null ? '–' : part ? `~${g}` : g}</p>
+              {items.length > 0 && (
+                <ul className="mt-1.5 flex flex-col gap-0.5 border-t border-outline-variant/50 pt-1.5 text-xs">
+                  {items.map((x) => (
+                    <li key={x.sigla} className="flex items-baseline gap-2">
+                      <span className="min-w-0 flex-1 truncate text-on-surface-variant">{x.tipo}</span>
+                      <ParcialValue x={x} />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           );
         })}
@@ -191,7 +201,6 @@ function SubjectCard({ s, last, parciais }: { s: Subject; last?: Aula; parciais?
           </div>
         )}
       </div>
-      {plan.etapa && <StageChips items={openItems} etapa={plan.etapa} soma={openItems.some((x) => x.soma)} />}
       <div className="mt-auto"><AbsenceMeter used={s.absences} limit={s.limit} level={lvl} /></div>
     </Tap>
 

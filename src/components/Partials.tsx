@@ -23,22 +23,6 @@ export function ParcialValue({ x, className }: { x: Parcial; className?: string 
   );
 }
 
-/** Linha de avaliações da etapa em chips compactos, para os cartões da lista. */
-export function StageChips({ items, etapa, soma }: { items: Parcial[]; etapa: number; soma: boolean }) {
-  if (!items.length) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      <span className="font-medium text-on-surface-variant">N{etapa} · {soma ? 'soma' : 'média'}</span>
-      {items.map((x) => (
-        <span key={x.sigla} title={x.tipo} className={cx('flex items-center gap-1 rounded-md px-1.5 py-0.5', x.nota === null ? 'border border-dashed border-outline-variant' : 'bg-surface-container-highest')}>
-          <span className="text-on-surface-variant">{x.sigla}</span>
-          <ParcialValue x={x} />
-        </span>
-      ))}
-    </div>
-  );
-}
-
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}`);
 
 /** Frase de como a etapa aberta está por dentro e quanto falta nela. */
