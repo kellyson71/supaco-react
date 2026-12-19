@@ -36,6 +36,7 @@ const Campus = lazy(() => import('./pages/Campus').then((m) => ({ default: m.Cam
 const Staff = lazy(() => import('./pages/Staff').then((m) => ({ default: m.Staff })));
 const StaffDetail = lazy(() => import('./pages/StaffDetail').then((m) => ({ default: m.StaffDetail })));
 const Retrospective = lazy(() => import('./pages/Retrospective').then((m) => ({ default: m.Retrospective })));
+const Notificacoes = lazy(() => import('./pages/Notificacoes').then((m) => ({ default: m.Notificacoes })));
 const Connector = lazy(() => import('./pages/Connector').then((m) => ({ default: m.Connector })));
 const Atividades = lazy(() => import('./pages/Atividades').then((m) => ({ default: m.Atividades })));
 
@@ -83,6 +84,7 @@ export default function App() {
     path === '/campus' ? <Campus /> :
     path === '/retrospectiva' ? <Retrospective /> :
     path === '/conector' ? <Connector /> :
+    path === '/notificacoes' ? <Notificacoes /> :
     path === '/atividades' || path === '/pessoal' ? <Atividades /> :
     <Today />;
 

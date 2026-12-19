@@ -78,7 +78,8 @@ export function jwtTtl(token: string): number {
 
 /** Uma conexão com o SUAP em nome de uma pessoa: guarda o token e faz as chamadas. */
 export class Conta {
-  constructor(private token: string) {}
+  private token: string;
+  constructor(token: string) { this.token = token; }
 
   async get<T>(path: string): Promise<T> {
     const url = path.startsWith('http') ? path.replace(/^http:\/\//, 'https://') : `${SUAP}${path}`;

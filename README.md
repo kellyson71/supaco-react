@@ -67,6 +67,16 @@ O Classroom usa o fluxo de token do Google Identity Services (sem client secret)
 - A tela `/conector` (`src/pages/Connector.tsx`, em Você › Atalhos e no trilho lateral) mostra o endereço e o passo a passo para Claude, ChatGPT, Cursor e VS Code.
 - As datas usam o fuso de Pau dos Ferros (`America/Fortaleza`).
 
+## Notificações
+
+- **O que vira notificação** (`src/lib/novidades.ts`, a mesma regra no app e no servidor): nota nova, prova final, falta nova, "não pode mais faltar" (uma vez ao chegar no limite e outra se passar), situação final da matéria e mensagem nova do SUAP. Cada novidade tem uma chave (`nota:<diário>:<etapa>`, `limite:<diário>:zerou`…), e o banco guarda cada chave uma vez só por matrícula.
+- **Lista**: `/notificacoes`, paginada, com lida ou não lida. A página inicial mostra só uma linha com quantas há.
+- **Banco**: Postgres no Neon (plano grátis, ligado ao projeto pela integração da Vercel: `DATABASE_URL`). Tabelas em `sql/notificacoes.sql`; para criar: `vercel env pull .env.local` e `npm run migrar`.
+- **API**: `api/notificacoes.ts` (a pessoa prova quem é com o próprio token do SUAP, como em `api/pessoal.ts`).
+- **Push** (Web Push): `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` no Vercel; o service worker (`public/sw.js`) mostra o aviso e abre a tela certa. Só nota nova, prova final, situação final e falta no limite mandam push; o resto fica só na lista. No iPhone, só com o Supaco instalado na tela de início.
+- **Com o app fechado**: quem liga "Conferir com o app fechado" informa a senha do SUAP uma vez e o servidor abre uma sessão própria (lacrada com a `MCP_SECRET` em `contas.sessao`; com "não pedir a senha de novo", a senha vai junto, lacrada). `api/cron.ts` confere o SUAP e manda o push. Roda pelo cron da Vercel (uma vez por dia, limite do plano grátis) e pelo GitHub Actions (`.github/workflows/conferir-suap.yml`, a cada 2 horas das 7h às 23h), os dois com a `CRON_SECRET`.
+- **Testes**: `npm test` (com banco, SUAP e push falsos). Com `node --env-file=.env.local …` o `tests/db-integracao.test.mjs` também roda as consultas no Neon, com uma matrícula de teste que é apagada no fim.
+
 ## App instalável (PWA)
 
 - `public/sw.js` guarda o app inteiro no aparelho (a lista de arquivos e a versão são preenchidas no build pelo plugin `sw-precache` do `vite.config.ts`), então ele abre na hora e sem internet em qualquer rota. As calculadoras saem do cache com o HTML delas; as outras rotas, com o da inicial.

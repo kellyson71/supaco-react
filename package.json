@@ -9,10 +9,13 @@
     "preview": "vite preview",
     "viagens": "node scripts/viagens.mjs",
     "portal": "node scripts/portal.mjs",
+    "test": "node --experimental-test-module-mocks --import ./tests/resolver.mjs --test tests/*.test.mjs",
+    "migrar": "node --env-file=.env.local scripts/migrar.mjs",
     "test:activities": "node --experimental-strip-types --experimental-test-module-mocks --test tests/*.test.mjs"
   },
   "dependencies": {
     "@material/material-color-utilities": "^0.4.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^2.8.2",
     "canvas-confetti": "^1.9.4",
@@ -21,7 +24,8 @@
     "motion": "^13.4.4",
     "react": "^19.2.0",
     "react-activity-calendar": "^3.2.1",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -30,6 +34,7 @@
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^5.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.8.2",

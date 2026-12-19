@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { useAulas, useAvaliacoes, useCalendario, useCampus, useCurrentSubjects, useEu, useFrequencia, useHolidays, useMensagens, useParciais, usePeriod, useTasks, useTurma } from '../lib/data';
-import { diffNews, loadSnapshot, saveSnapshot, type NewsItem } from '../lib/news';
+import { loadSnapshot, saveSnapshot } from '../lib/news';
+import { detectar, type Aviso } from '../lib/novidades';
+import { registrarNovidades, useNotificacoes } from '../lib/avisos';
 import { classroom } from '../lib/classroom';
 import { classesOn, formatDuration, nowMin, toMin, WEEKDAYS, WEEKDAYS_SHORT, type ClassItem } from '../lib/schedule';
 import { absenceLevel, hasPartial, outlook, overallAverage, passPlan, PASS } from '../lib/grades';
@@ -10,7 +12,7 @@ import { canSkip, currentStage, nextHoliday, type SkipVerdict } from '../lib/ins
 import { attendanceFor, markEnded, pollLive, recheckPending, useAttendance, type AttendanceCheck } from '../lib/attendance';
 import { noRecordReason } from '../lib/noclass';
 import { buildDeadlines, type Deadline } from '../lib/agenda';
-import { daysBetween, isoDay, longDate, relativeDay, time, timeAgo } from '../lib/dates';
+import { daysBetween, isoDay, longDate, relativeDay, time } from '../lib/dates';
 import { useNow } from '../lib/hooks';
 import { aulaMatchesSubject, shortName, subjectTone, type Aula, type Subject } from '../lib/suap';
 import { TONES, toneFor, type Tone } from '../lib/tones';
@@ -743,69 +745,55 @@ function Attention({ subjects }: { subjects: Subject[] }) {
   );
 }
 
-// ---------- Desde a última visita ----------
-
-const NEWS_ICON: Record<NewsItem['kind'], { icon: string; cls: string }> = {
-  grade: { icon: 'grade', cls: 'bg-primary text-on-primary' },
-  final: { icon: 'flag', cls: 'bg-warning text-on-warning' },
-  absence: { icon: 'event_busy', cls: 'bg-error text-on-error' },
-  status: { icon: 'verified', cls: 'bg-success text-on-success' },
-  message: { icon: 'mail', cls: 'bg-tertiary text-on-tertiary' },
-};
-
-function newsText(n: NewsItem) {
-  switch (n.kind) {
-    case 'grade': return <>Saiu a <b className="font-semibold">N{n.stage}</b> de {n.subject}: <b className="font-semibold tabular">{n.value}</b></>;
-    case 'final': return <>Nota da prova final de {n.subject}: <b className="font-semibold tabular">{n.value}</b></>;
-    case 'absence': return <>+{n.delta} {n.delta === 1 ? 'falta' : 'faltas'} em {n.subject}</>;
-    case 'status': return <>{n.subject}: <b className="font-semibold">{n.status}</b></>;
-    case 'message': return <>{n.count} {n.count === 1 ? 'mensagem nova' : 'mensagens novas'}{n.from && <> de {shortName(n.from)}</>}</>;
-  }
-}
+// ---------- Novidades desde a última visita ----------
 
 let celebrated = false;
 
+/**
+ * Compara o SUAP de agora com o retrato da última abertura, manda as novidades para a lista de notificações
+ * e mostra só uma linha com quantas há: a lista completa fica em /notificacoes.
+ */
 function News({ subjects }: { subjects: Subject[] }) {
-  const { data: msgs } = useMensagens();
-  const [prev, setPrev] = useState(loadSnapshot);
-  const items = useMemo(() => (prev ? diffNews(prev, subjects, msgs) : []), [prev, subjects, msgs]);
-
-  // Primeira visita: guarda o retrato atual em silêncio, sem inventar novidades
-  useEffect(() => {
-    if (!prev && msgs) { saveSnapshot(subjects, msgs); setPrev(loadSnapshot()); }
-  }, [prev, subjects, msgs]);
+  const { data: msgs, error: msgsError } = useMensagens();
+  const { data: pagina } = useNotificacoes();
+  const [local, setLocal] = useState<Aviso[]>([]);
+  const msgsReady = msgs !== undefined || !!msgsError;
 
   useEffect(() => {
-    if (celebrated || !items.some((n) => (n.kind === 'grade' && n.value >= 90) || (n.kind === 'status' && /aprovad/i.test(n.status)))) return;
+    if (!msgsReady) return;
+    const prev = loadSnapshot();
+    saveSnapshot(subjects, msgs);
+    // Primeira visita: guarda o retrato em silêncio, sem inventar novidades
+    const found = prev ? detectar(prev, subjects, msgs) : [];
+    if (found.length) setLocal((l) => [...found, ...l.filter((a) => !found.some((f) => f.chave === a.chave))]);
+    // Também tenta de novo o que ficou na fila de uma vez sem internet
+    void registrarNovidades(found);
+  }, [subjects, msgs, msgsReady]);
+
+  useEffect(() => {
+    if (celebrated || !local.some((n) => (n.tipo === 'nota' && Number(n.corpo.replace(/\D+/g, '')) >= 90) || (n.tipo === 'situacao' && /aprovad/i.test(n.titulo)))) return;
     celebrated = true;
     import('canvas-confetti').then(({ default: confetti }) => confetti({ particleCount: 90, spread: 70, origin: { y: 0.2 }, disableForReducedMotion: true }));
-  }, [items]);
+  }, [local]);
 
-  const dismiss = () => { saveSnapshot(subjects, msgs); setPrev(loadSnapshot()); };
+  const unread = pagina ? pagina.naoLidas : local.length;
+  const first = pagina ? pagina.itens.find((n) => !n.lida)?.titulo : local[0]?.titulo;
 
   return (
     <AnimatePresence initial={false}>
-      {items.length > 0 && (
-        <m.section key="news" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.35, ease: EMPHASIZED }} className="overflow-hidden">
-          <Card variant="secondary" className="mb-4 rounded-2xl p-4 md:p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Icon name="auto_awesome" fill />
-              <h2 className="flex-1 text-lg font-medium">Desde sua última visita{prev && <span className="text-sm font-normal opacity-75"> · {timeAgo(prev.at)}</span>}</h2>
-              <Button variant="text" size="sm" icon="check" onClick={dismiss} className="!text-current">Entendi</Button>
-            </div>
-            <ul className="grid grid-cols-1 gap-1.5 md:grid-cols-2">
-              {items.map((n, i) => (
-                <m.li key={i} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05, duration: 0.3, ease: EMPHASIZED }}>
-                  <Tap to={n.kind === 'message' ? '/mensagens' : `/disciplinas/${n.code}`} className="flex items-center gap-3 rounded-lg bg-white/35 px-3 py-2.5 text-sm dark:bg-black/15">
-                    <span className={cx('flex size-8 shrink-0 items-center justify-center rounded-full', NEWS_ICON[n.kind].cls)}><Icon name={NEWS_ICON[n.kind].icon} size={18} fill /></span>
-                    <span className="min-w-0 flex-1">{newsText(n)}</span>
-                    <Icon name="chevron_right" size={20} className="opacity-60" />
-                  </Tap>
-                </m.li>
-              ))}
-            </ul>
-          </Card>
-        </m.section>
+      {unread > 0 && (
+        <m.div key="news" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3, ease: EMPHASIZED }} className="mb-4 overflow-hidden">
+          <Tap to="/notificacoes" label="Ver notificações" className="flex min-h-14 items-center gap-3 rounded-xl bg-secondary-container px-4 py-2.5 text-on-secondary-container">
+            <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-on-secondary">
+              <Icon name="notifications" size={20} fill />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[15px]">
+              <b className="font-semibold">{unread} {unread === 1 ? 'novidade' : 'novidades'}</b>
+              {first && <span> · {first}</span>}
+            </span>
+            <Icon name="chevron_right" size={20} />
+          </Tap>
+        </m.div>
       )}
     </AnimatePresence>
   );

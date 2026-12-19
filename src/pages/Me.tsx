@@ -98,6 +98,7 @@ export function Me() {
           <PessoalRow />
           <Row to="/retrospectiva" icon="auto_awesome" label="Retrospectiva do semestre" sub="Seus números, pronta para compartilhar" right={<Icon name="chevron_right" />} />
           <Row to="/servidores" icon="badge" label="Servidores do IFRN" sub="Professores e técnicos, com cargo, remuneração e viagens" right={<Icon name="chevron_right" />} />
+          <Row to="/notificacoes" icon="notifications" label="Notificações" sub="Notas novas, faltas e mensagens, e os avisos no celular" right={<Icon name="chevron_right" />} />
           <Row to="/conector" icon="cable" label="Usar no Claude, ChatGPT e outros" sub="Pergunte sobre aulas, notas e faltas no chat" right={<Icon name="chevron_right" />} />
           <Row to="/campus" icon="apartment" label="Campus" sub="Eventos, projetos e o IFRN em números" right={<Icon name="chevron_right" />} />
           <Row href={SUAP_URL} icon="open_in_new" label="Abrir o SUAP" sub="suap.ifrn.edu.br" right={<Icon name="chevron_right" />} />

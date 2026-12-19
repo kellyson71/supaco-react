@@ -1,0 +1,57 @@
+// Consultas de api/_lib/db.ts contra o Postgres de verdade. Só roda com DATABASE_URL
+// (node --env-file=.env.local ...). Usa uma matrícula de teste e apaga tudo no fim.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+const skip = !process.env.DATABASE_URL && 'sem DATABASE_URL';
+const M = `teste-${Date.now()}`;
+const db = skip ? null : await import('../api/_lib/db.ts');
+const aviso = (chave, tipo = 'nota') => ({ tipo, titulo: `T ${chave}`, corpo: 'c', link: '/x', chave, push: true });
+
+after(async () => {
+  if (!db) return;
+  const { neon } = await import('@neondatabase/serverless');
+  const sql = neon(process.env.DATABASE_URL);
+  await sql`delete from notificacoes where matricula = ${M}`;
+  await sql`delete from push_inscricoes where matricula = ${M}`;
+  await sql`delete from contas where matricula = ${M}`;
+});
+
+test('inserir ignora chave repetida e a lista pagina por id', { skip }, async () => {
+  assert.equal((await db.inserir(M, [aviso('nota:A:1'), aviso('nota:B:1'), aviso('nota:C:1')])).length, 3);
+  const de_novo = await db.inserir(M, [aviso('nota:A:1'), aviso('falta:A:2', 'falta')]);
+  assert.deepEqual(de_novo.map((a) => a.chave), ['falta:A:2']);
+  const p1 = await db.listar(M, 2);
+  assert.equal(p1.naoLidas, 4);
+  assert.deepEqual(p1.itens.map((n) => n.titulo), ['T falta:A:2', 'T nota:C:1']);
+  assert.equal(typeof p1.itens[0].id, 'number');
+  assert.equal(p1.itens[0].lida, false);
+  const p2 = await db.listar(M, 2, p1.itens[1].id);
+  assert.deepEqual(p2.itens.map((n) => n.titulo), ['T nota:B:1', 'T nota:A:1']);
+  await db.marcarLidas(M, [p1.itens[0].id]);
+  assert.equal((await db.listar(M, 10)).naoLidas, 3);
+  await db.marcarLidas(M);
+  assert.equal((await db.listar(M, 10)).naoLidas, 0);
+});
+
+test('inscrições de push e conta do servidor', { skip }, async () => {
+  await db.inscrever(M, { endpoint: `https://push/${M}`, p256dh: 'p', auth: 'a' });
+  await db.inscrever(M, { endpoint: `https://push/${M}`, p256dh: 'p2', auth: 'a2' });
+  assert.deepEqual(await db.inscricoes(M), [{ endpoint: `https://push/${M}`, p256dh: 'p2', auth: 'a2' }]);
+  await db.removerInscricao(`https://push/${M}`);
+  assert.deepEqual(await db.inscricoes(M), []);
+
+  await db.salvarConta(M, 'lacre', { at: 1, subjects: {}, msgs: [] });
+  assert.deepEqual(await db.temConta(M), { ativa: true, erro: null, conferida_em: null });
+  const c = (await db.contasParaConferir(500)).find((x) => x.matricula === M);
+  assert.deepEqual(c.retrato, { at: 1, subjects: {}, msgs: [] });
+  await db.atualizarConta(M, { erro: 'sessao' });
+  assert.equal((await db.temConta(M)).ativa, false);
+  await db.salvarConta(M, 'lacre2', null);
+  const t = await db.temConta(M);
+  assert.equal(t.ativa, true);
+  await db.atualizarConta(M, { retrato: { at: 2, subjects: {}, msgs: [9] } });
+  assert.ok((await db.temConta(M)).conferida_em);
+  await db.removerConta(M);
+  assert.equal((await db.temConta(M)).ativa, false);
+});

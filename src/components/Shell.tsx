@@ -14,6 +14,7 @@ import { GlobalSearch, openSearch, SearchBar, SearchPanel, useIsWide, useSearchO
 import { ThemeButton } from './ThemeButton';
 import { isData, usePessoal, usePessoalAccess } from '../lib/pessoal';
 import { askOf, monitorHealth } from '../lib/activity-status';
+import { useNotificacoes } from '../lib/avisos';
 
 export { Link };
 
@@ -25,6 +26,8 @@ const NAV = [
   // No celular a barra já está no limite de cinco destinos: lá os servidores ficam dentro de "Você"
   { to: '/servidores', label: 'Servidores', icon: 'badge', railOnly: true },
   { to: '/voce', label: 'Você', icon: 'person' },
+  // No celular, as notificações ficam no sino da barra de cima
+  { to: '/notificacoes', label: 'Avisos', icon: 'notifications', railOnly: true },
   // Também fica em Você › Atalhos, que é onde o celular chega nele
   { to: '/conector', label: 'Conector', icon: 'cable', railOnly: true },
 ];
@@ -75,6 +78,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { data: msgs } = useMensagens();
   const unreadCount = msgs?.filter((x) => !x.registro_leitura).length ?? 0;
   const unread = unreadCount > 0;
+  const avisos = useNotificacoes().data?.naoLidas ?? 0;
   // No app instalado, as mensagens não lidas aparecem como contador no ícone
   useEffect(() => {
     if (!msgs || !navigator.setAppBadge) return;
@@ -98,7 +102,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-24 flex-col items-center bg-surface py-5 md:flex">
         <Link to="/" label="Início" className="mb-8 rounded-full"><Logo size={52} /></Link>
         <nav className="flex w-full flex-col gap-3">
-          {NAV.map((n) => <NavItem key={n.to} to={n.to} label={n.label} icon={n.icon} active={isActive(path, n.to)} unread={n.to === '/voce' && unread} rail />)}
+          {NAV.map((n) => <NavItem key={n.to} to={n.to} label={n.label} icon={n.icon} active={isActive(path, n.to)} unread={(n.to === '/voce' && unread) || (n.to === '/notificacoes' && avisos > 0)} rail />)}
           {personalAccess === true && <NavItem to="/atividades" label="Atividades" icon="assignment" active={path === "/atividades" || path === "/pessoal"} unread={attention} rail />}
         </nav>
         <div className="mt-auto flex flex-col items-center gap-2">
@@ -118,6 +122,10 @@ export function Shell({ children }: { children: ReactNode }) {
               </Link>
               <span className="flex-1" />
               <IconButton icon="search" label="Buscar" onClick={openSearch} />
+              <Link to="/notificacoes" label={avisos ? `Notificações: ${avisos} novas` : 'Notificações'} className="state relative flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant">
+                <Icon name="notifications" size={22} fill={path === '/notificacoes'} />
+                {avisos > 0 && <span className="absolute top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] leading-none font-semibold text-on-error tabular">{avisos > 9 ? '9+' : avisos}</span>}
+              </Link>
               {/* O tema fica em Você › Aparência; aqui o lugar é dos servidores, que não cabem na barra de baixo */}
               <Link to="/servidores" label="Servidores do IFRN" className="state flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant"><Icon name="badge" size={22} fill={path.startsWith('/servidores')} /></Link>
               <SyncButton />
@@ -146,7 +154,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className="fixed inset-x-0 bottom-0 z-30 flex bg-surface-container pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.filter((n) => !n.railOnly).map((n) => (
           <NavItem key={n.to} to={n.to} label={n.label} icon={n.icon} unread={n.to === '/voce' && unread}
-            active={isActive(path, n.to) || (n.to === '/voce' && (path.startsWith('/servidores') || path === '/conector'))} />
+            active={isActive(path, n.to) || (n.to === '/voce' && (path.startsWith('/servidores') || path === '/conector' || path === '/notificacoes'))} />
         ))}
       </nav>
 

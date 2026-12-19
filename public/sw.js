@@ -97,3 +97,31 @@ self.addEventListener('fetch', (event) => {
   // O resto (ícones, memes) mantém o mesmo nome entre deploys
   event.respondWith(staleWhileRevalidate(event, RUNTIME, request));
 });
+
+// ---------- Notificações (Web Push) ----------
+// O servidor (api/_lib/push.ts) manda { title, body, url, tag } quando sai nota nova, a situação de uma
+// matéria muda ou a pessoa não pode mais faltar. Tocar na notificação abre o app na tela certa.
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
+  const title = data.title || 'Supaco';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: data.body || '',
+    tag: data.tag || undefined,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/monochrome-512.png',
+    data: { url: data.url || '/notificacoes' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/notificacoes', self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    if (win) { await win.focus(); return win.navigate(url).catch(() => win.postMessage({ type: 'navigate', url })); }
+    return self.clients.openWindow(url);
+  })());
+});

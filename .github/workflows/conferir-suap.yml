@@ -1,0 +1,21 @@
+# Confere o SUAP de quem ligou "avisar com o app fechado" (api/cron.ts) mais vezes do que o cron
+# diário do plano grátis da Vercel. Precisa do segredo CRON_SECRET no repositório (o mesmo da Vercel).
+name: Conferir SUAP
+
+on:
+  schedule:
+    # A cada 2 horas, das 7h às 23h de Pau dos Ferros (UTC-3)
+    - cron: '23 10,12,14,16,18,20,22 * * *'
+    - cron: '23 0,2 * * *'
+  workflow_dispatch:
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Chamar /api/cron
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" https://supaco.vercel.app/api/cron

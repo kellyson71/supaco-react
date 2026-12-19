@@ -160,6 +160,7 @@ function useItems(remote: Servidor[]): { items: SearchItem[]; now: SearchItem | 
       { id: 'p:campus', group: 'paginas', title: 'Campus', sub: 'Eventos e projetos', icon: 'apartment', to: '/campus', keywords: 'ifrn pesquisa extensão' },
       { id: 'p:servidores', group: 'paginas', title: 'Servidores', sub: 'Professores e técnicos do IFRN', icon: 'badge', to: '/servidores', keywords: 'professores docentes técnicos funcionários pessoas salário' },
       { id: 'p:retro', group: 'paginas', title: 'Retrospectiva', sub: 'Seu semestre em números', icon: 'auto_awesome', to: '/retrospectiva', keywords: 'resumo wrapped semestre' },
+      { id: 'p:notificacoes', group: 'paginas', title: 'Notificações', sub: 'Notas novas, faltas e mensagens', icon: 'notifications', to: '/notificacoes', keywords: 'avisos alertas push novidades sino' },
       { id: 'p:conector', group: 'paginas', title: 'Conector', sub: 'Supaco no Claude, ChatGPT, Cursor e VS Code', icon: 'cable', to: '/conector', keywords: 'mcp claude chatgpt cursor vscode copilot integração chat assistente' },
       { id: 'p:diag', group: 'paginas', title: 'Diagnóstico', sub: 'Conexão com o SUAP', icon: 'troubleshoot', to: '/diagnostico', keywords: 'erro problema status' },
       {
