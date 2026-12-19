@@ -55,6 +55,17 @@ O Classroom usa o fluxo de token do Google Identity Services (sem client secret)
 - As contas das calculadoras estão em `src/lib/calc.ts`, sobre as regras de `src/lib/grades.ts`.
 - **WebMCP** (`src/lib/webmcp.ts`): em navegador com a API (`document.modelContext`), o site registra ferramentas que o assistente do navegador chama direto, sem ler a tela. Abertas: `calcular_nota_ifrn`, `calcular_faltas_ifrn` e `abrir_tela`. Com alguém logado: `minhas_materias`, `posso_faltar`, `aulas_do_dia`, `proximos_prazos` e `buscar_servidor`, que só leem e respondem com os dados da própria pessoa (as mesmas matérias que a tela mostra, via `src/lib/agent.ts`). O código só é baixado onde a API existe.
 
+## Conector do Claude (MCP)
+
+`https://supaco.vercel.app/mcp` é um servidor MCP remoto: no Claude, em **Configurações > Conectores > Adicionar conector personalizado**, cole esse endereço e entre com a conta do SUAP. Depois dá para perguntar no chat coisas como "que aulas tenho hoje?" ou "quanto preciso em Física?".
+
+- Ferramentas (todas só leem): `aulas_do_dia`, `horario_da_semana`, `minhas_notas`, `posso_faltar`, `proximas_avaliacoes`, `calendario_academico`, `meu_curso`, `mensagens_do_suap` e `buscar_servidor`. As contas de nota e horário são as de `src/lib/grades.ts` e `src/lib/schedule.ts`.
+- Arquivos: `api/mcp.ts` (JSON-RPC sem sessão), `api/oauth/*` (descoberta, cadastro dinâmico do cliente, tela de login e tokens) e `api/_lib/*`.
+- **Sem banco.** O código de login e os tokens são o próprio conteúdo lacrado (AES-256-GCM com a `MCP_SECRET` do Vercel): o access token carrega o access do SUAP e vence junto com ele; o refresh token carrega o refresh do SUAP. Trocar a `MCP_SECRET` desconecta todo mundo.
+- **Login.** Por padrão, matrícula e senha numa página do Supaco, que vão direto para `/api/token/pair`. "Manter conectado" põe a senha, lacrada, dentro do refresh token, para entrar de novo quando a sessão do SUAP vencer; sem marcar, nada da senha fica. Com `SUAP_CLIENT_ID` e `SUAP_CLIENT_SECRET` (app OAuth do SUAP com retorno `https://supaco.vercel.app/api/oauth/suap-callback`), a página também oferece "Entrar pelo site do SUAP"; `SUAP_SCOPE` é opcional.
+- O código só volta para o Claude (`claude.ai`, `claude.com`) ou para `localhost` (Claude Code). Outros destinos entram em `MCP_REDIRECT_HOSTS`, separados por vírgula.
+- As datas usam o fuso de Pau dos Ferros (`America/Fortaleza`).
+
 ## App instalável (PWA)
 
 - `public/sw.js` guarda o app inteiro no aparelho (a lista de arquivos e a versão são preenchidas no build pelo plugin `sw-precache` do `vite.config.ts`), então ele abre na hora e sem internet em qualquer rota. As calculadoras saem do cache com o HTML delas; as outras rotas, com o da inicial.

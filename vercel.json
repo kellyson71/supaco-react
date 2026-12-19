@@ -1,5 +1,10 @@
 {
   "rewrites": [
+    { "source": "/mcp", "destination": "/api/mcp" },
+    { "source": "/.well-known/oauth-protected-resource", "destination": "/api/oauth/metadata?kind=resource" },
+    { "source": "/.well-known/oauth-protected-resource/:path*", "destination": "/api/oauth/metadata?kind=resource" },
+    { "source": "/.well-known/oauth-authorization-server", "destination": "/api/oauth/metadata?kind=server" },
+    { "source": "/.well-known/oauth-authorization-server/:path*", "destination": "/api/oauth/metadata?kind=server" },
     { "source": "/calculadora", "destination": "/calculadora/index.html" },
     { "source": "/faltas", "destination": "/faltas/index.html" },
     {
