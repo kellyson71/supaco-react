@@ -9,16 +9,23 @@ export const mcpUrl = (request: Request) => `${origin(request)}/mcp`;
 
 export const SCOPE = 'suap';
 
-/** Para onde o código de login pode voltar: o Claude (web e app) e programas na própria máquina (Claude Code). */
+/** Sites para onde o código de login pode voltar: Claude, ChatGPT e o retorno do VS Code. */
+const HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'chat.openai.com', 'vscode.dev', 'insiders.vscode.dev'];
+
+/**
+ * Para onde o código de login pode voltar: os sites acima, programas na própria máquina (Claude Code, VS Code)
+ * e o endereço próprio do Cursor (cursor://anysphere...). O PKCE garante que só quem pediu consegue trocar o código.
+ */
 export function redirectAllowed(uri: unknown): uri is string {
   if (typeof uri !== 'string' || uri.length > 500) return false;
   let u: URL;
   try { u = new URL(uri); } catch { return false; }
   if (u.username || u.password || u.hash) return false;
   if (u.protocol === 'http:') return u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+  if (u.protocol === 'cursor:') return u.hostname.startsWith('anysphere.');
   if (u.protocol !== 'https:') return false;
   const extra = (process.env.MCP_REDIRECT_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean);
-  return ['claude.ai', 'claude.com', ...extra].includes(u.hostname);
+  return [...HOSTS, ...extra].includes(u.hostname);
 }
 
 /** O client_id é longo (vem lacrado); nos tokens guardamos só o hash dele. */

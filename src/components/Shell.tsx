@@ -25,6 +25,8 @@ const NAV = [
   // No celular a barra já está no limite de cinco destinos: lá os servidores ficam dentro de "Você"
   { to: '/servidores', label: 'Servidores', icon: 'badge', railOnly: true },
   { to: '/voce', label: 'Você', icon: 'person' },
+  // Também fica em Você › Atalhos, que é onde o celular chega nele
+  { to: '/conector', label: 'Conector', icon: 'cable', railOnly: true },
 ];
 
 const isActive = (path: string, to: string) =>
@@ -144,7 +146,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className="fixed inset-x-0 bottom-0 z-30 flex bg-surface-container pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.filter((n) => !n.railOnly).map((n) => (
           <NavItem key={n.to} to={n.to} label={n.label} icon={n.icon} unread={n.to === '/voce' && unread}
-            active={isActive(path, n.to) || (n.to === '/voce' && path.startsWith('/servidores'))} />
+            active={isActive(path, n.to) || (n.to === '/voce' && (path.startsWith('/servidores') || path === '/conector'))} />
         ))}
       </nav>
 

@@ -63,7 +63,8 @@ O Classroom usa o fluxo de token do Google Identity Services (sem client secret)
 - Arquivos: `api/mcp.ts` (JSON-RPC sem sessão), `api/oauth/*` (descoberta, cadastro dinâmico do cliente, tela de login e tokens) e `api/_lib/*`.
 - **Sem banco.** O código de login e os tokens são o próprio conteúdo lacrado (AES-256-GCM com a `MCP_SECRET` do Vercel): o access token carrega o access do SUAP e vence junto com ele; o refresh token carrega o refresh do SUAP. Trocar a `MCP_SECRET` desconecta todo mundo.
 - **Login.** Por padrão, matrícula e senha numa página do Supaco, que vão direto para `/api/token/pair`. "Manter conectado" põe a senha, lacrada, dentro do refresh token, para entrar de novo quando a sessão do SUAP vencer; sem marcar, nada da senha fica. Com `SUAP_CLIENT_ID` e `SUAP_CLIENT_SECRET` (app OAuth do SUAP com retorno `https://supaco.vercel.app/api/oauth/suap-callback`), a página também oferece "Entrar pelo site do SUAP"; `SUAP_SCOPE` é opcional.
-- O código só volta para o Claude (`claude.ai`, `claude.com`) ou para `localhost` (Claude Code). Outros destinos entram em `MCP_REDIRECT_HOSTS`, separados por vírgula.
+- O código só volta para o Claude (`claude.ai`, `claude.com`), o ChatGPT (`chatgpt.com`), o VS Code (`vscode.dev` ou `127.0.0.1`), o Cursor (`cursor://anysphere…`) ou para `localhost` (Claude Code). Outros destinos entram em `MCP_REDIRECT_HOSTS`, separados por vírgula.
+- A tela `/conector` (`src/pages/Connector.tsx`, em Você › Atalhos e no trilho lateral) mostra o endereço e o passo a passo para Claude, ChatGPT, Cursor e VS Code.
 - As datas usam o fuso de Pau dos Ferros (`America/Fortaleza`).
 
 ## App instalável (PWA)
