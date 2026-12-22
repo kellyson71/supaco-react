@@ -14,8 +14,9 @@ import { useRetro } from '../lib/retro-dados';
 import { useNow } from '../lib/hooks';
 import { contarAcao } from '../lib/uso';
 import { useVoz } from '../lib/vibe';
-import type { Cena } from '../lib/retro';
+import { texto, type Cena } from '../lib/retro';
 import { Estante } from '../components/Estante';
+import { Mandavel } from '../components/retro/Mandavel';
 import { Ficha } from '../components/retro/Professores';
 import { MapaDoAno } from '../components/MapaDoAno';
 import { trofeus } from '../lib/trofeus';
@@ -137,9 +138,10 @@ function Capa() {
   const { ano, cenas, dados } = useRetro(now);
   const premios = useMemo(() => (dados && cenas ? cenas.find((c) => c.tipo === 'premios')?.trofeus ?? trofeus(dados) : []), [dados, cenas]);
   const profs = cenas?.find((c) => c.tipo === 'professores');
-  const mapa = cenas?.find((c) => c.tipo === 'mapa');
+  const mapa = cenas?.find((c) => c.tipo === 'mapa'), fim = cenas?.find((c) => c.tipo === 'fim'), zueira = v('', 'sim') === 'sim';
   // A história não muda no meio: se chegar dado novo, vale para a próxima vez
   const [tocando, setTocando] = useState<Cena[] | null>(null);
+  const [mandando, setMandando] = useState(false);
   const [pediu, setPediu] = useState(() => window.location.hash === '#assistir');
   useEffect(() => {
     if (!pediu || !cenas) return;
@@ -168,6 +170,8 @@ function Capa() {
       <section className="mt-10 rounded-2xl bg-[#f3e9d8] px-4 py-7 text-[#2b1d16] md:p-10">
         <h2 className="px-2 text-[clamp(2rem,6vw,4rem)] leading-none font-semibold tracking-[-0.04em]">{v('Professores do ano', 'professores do ano')}</h2>
         <ul className="mt-6 grid gap-2.5 md:gap-4 lg:grid-cols-2">{profs.itens.map((x, n) => <li key={x.id}><Ficha x={x} n={n} frase={v(x.serio, x.zueira)} /></li>)}</ul>
+        <button type="button" onClick={() => setMandando(true)} className="state mt-6 inline-flex h-14 items-center gap-2 rounded-full bg-[#2b1d16] px-7 text-base font-semibold text-[#f3e9d8]"><Icon name="share" size={22} />Mandar no grupo</button>
+        {mandando && fim?.tipo === 'fim' && <Mandavel c={profs} t={texto(profs, { nome, zueira, semente: `${session.user}:${ano}` })} quem={{ nome, zueira, convite: { ano, perfil: fim.resumo.perfil, dia: fim.resumo.dia, nome }, pausar: () => {} }} onClose={() => setMandando(false)} />}
       </section>
     )}
     {premios.length > 0 && <Estante ano={ano} trofeus={premios} quem={nome} />}

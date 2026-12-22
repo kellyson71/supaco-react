@@ -33,27 +33,39 @@ const MarcaSupaco = ({ cor, className }: { cor: string; className?: string }) =>
 const LADO = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' } as const;
 const furo = <span className="absolute top-[4cqw] left-1/2 z-10 h-[3.4cqw] w-[20cqw] -translate-x-1/2 rounded-full bg-[#f3e9d8] shadow-[inset_0_1px_2px_rgb(60_35_15/.35)]" />;
 
+/** A frente. Na imagem compartilhada não vai a foto, que o SUAP não deixa sair de lá: a medalha ocupa o lugar dela. */
+function Frente({ x, n, vira, imagem, nome = nomeCurto(x.nome), materia: dita }: { x: PremioDeProfessor; n: number; vira?: number; imagem?: boolean; nome?: string; materia?: string }) {
+  const [, m1 = x.onde, semestre] = x.onde.match(/^(.*), (\d{4}\.\d)$/) ?? [], materia = dita ?? m1, cor = corDoCordao(n);
+  const medalha = <MedalhaDoAno id={x.medalha} icone={x.icone} valor={x.valor} imagem={imagem} className="w-full drop-shadow-[0_6px_8px_rgb(0_0_0/.25)]" />;
+  return (
+    <>
+      {furo}
+      <div className="flex items-center gap-[3.5cqw] px-[8cqw] pt-[12cqw]">
+        {inst.id === 'ifrn' ? <><MarcaIF className="w-[11cqw] shrink-0" /><p className="text-[6.3cqw] leading-[1.08] font-bold tracking-[-0.02em]">Instituto Federal<span className="block font-normal">Rio Grande do Norte</span></p></> : <p className="text-[14cqw] leading-none font-bold tracking-[-0.04em]">{inst.sigla}</p>}
+      </div>
+      {imagem ? <div className="mx-auto mt-[4cqw] w-[48cqw]">{medalha}</div> : (
+        <div className="mt-[6cqw] flex items-center justify-between pr-[5cqw] pl-[8cqw]">
+          <FotoDoProfessor src={x.foto} className="w-[min(41cqw,6.5rem)] rounded-[3.5cqw]" />
+          <m.div initial={{ scale: 2, opacity: 0, rotate: 24 }} animate={{ scale: 1, opacity: 1, rotate: 5 }} transition={{ type: 'spring', stiffness: 260, damping: 17, delay: (vira ?? 0) + 0.75 }} className="w-[min(39cqw,8rem)]">{medalha}</m.div>
+        </div>
+      )}
+      <div className="px-[8cqw] pt-[5cqw] pb-[6cqw]">
+        <p className={cx('text-[10.5cqw] leading-[1.1] font-semibold tracking-[-0.04em]', !imagem && 'truncate')}>{nome}</p>
+        {materia && <p className="mt-[1cqw] line-clamp-2 text-[max(12px,5.8cqw)] leading-[1.2] text-[#6b5646]">{materia}</p>}
+      </div>
+      <div className="flex items-center gap-[2.5cqw] rounded-b-[8cqw] px-[8cqw] py-[3.6cqw] text-[7cqw] leading-none font-semibold tracking-tight text-white" style={{ background: cor }}><MarcaSupaco cor={cor} className="w-[9cqw]" />Supaco{semestre && <span className="ml-auto font-medium">{semestre}</span>}</div>
+    </>
+  );
+}
+
+const canto = 'rounded-[8cqw] shadow-[0_18px_40px_rgb(60_35_15/.28)]';
 /** `vira`: em quantos segundos ele se vira de frente. */
 export function Cracha({ x, n, vira, className }: { x: PremioDeProfessor; n: number; vira: number; className?: string }) {
-  const [, materia = x.onde, semestre] = x.onde.match(/^(.*), (\d{4}\.\d)$/) ?? [], cor = corDoCordao(n), canto = 'rounded-[8cqw] shadow-[0_18px_40px_rgb(60_35_15/.28)]';
+  const cor = corDoCordao(n);
   return (
     <div className={cx('@container [perspective:900px]', className)}>
       <m.div initial={{ rotateY: 180 }} animate={{ rotateY: 0 }} transition={{ type: 'spring', stiffness: 60, damping: 15.5, delay: vira }} style={{ transformStyle: 'preserve-3d' }} className="relative text-[#2b1d16]">
-        <div style={LADO} className={cx('relative bg-white', canto)}>
-          {furo}
-          <div className="flex items-center gap-[3.5cqw] px-[8cqw] pt-[12cqw]">
-            {inst.id === 'ifrn' ? <><MarcaIF className="w-[11cqw] shrink-0" /><p className="text-[6.3cqw] leading-[1.08] font-bold tracking-[-0.02em]">Instituto Federal<span className="block font-normal">Rio Grande do Norte</span></p></> : <p className="text-[14cqw] leading-none font-bold tracking-[-0.04em]">{inst.sigla}</p>}
-          </div>
-          <div className="mt-[6cqw] flex items-center justify-between pr-[5cqw] pl-[8cqw]">
-            <FotoDoProfessor src={x.foto} className="w-[min(41cqw,6.5rem)] rounded-[3.5cqw]" />
-            <m.div initial={{ scale: 2, opacity: 0, rotate: 24 }} animate={{ scale: 1, opacity: 1, rotate: 5 }} transition={{ type: 'spring', stiffness: 260, damping: 17, delay: vira + 0.75 }} className="w-[min(39cqw,8rem)]"><MedalhaDoAno id={x.medalha} icone={x.icone} valor={x.valor} className="w-full drop-shadow-[0_6px_8px_rgb(0_0_0/.25)]" /></m.div>
-          </div>
-          <div className="px-[8cqw] pt-[5cqw] pb-[6cqw]">
-            <p className="truncate text-[10.5cqw] leading-[1.1] font-semibold tracking-[-0.04em]">{nomeCurto(x.nome)}</p>
-            {materia && <p className="mt-[1cqw] line-clamp-2 text-[max(12px,5.8cqw)] leading-[1.2] text-[#6b5646]">{materia}</p>}
-          </div>
-          <div className="flex items-center gap-[2.5cqw] rounded-b-[8cqw] px-[8cqw] py-[3.6cqw] text-[7cqw] leading-none font-semibold tracking-tight text-white" style={{ background: cor }}><MarcaSupaco cor={cor} className="w-[9cqw]" />Supaco{semestre && <span className="ml-auto font-medium">{semestre}</span>}</div>
-        </div>
+        <div style={LADO} className={cx('relative bg-white', canto)}><Frente x={x} n={n} vira={vira} /></div>
         <div aria-hidden style={{ ...LADO, transform: 'rotateY(180deg)', background: cor }} className={cx('absolute inset-0 flex flex-col items-center justify-center gap-[5cqw] text-white', canto)}>
           {furo}<MarcaSupaco cor={cor} className="w-[46cqw]" /><span className="text-[15cqw] leading-none font-semibold tracking-[-0.04em]">Supaco</span>
         </div>
@@ -61,3 +73,8 @@ export function Cracha({ x, n, vira, className }: { x: PremioDeProfessor; n: num
     </div>
   );
 }
+
+/** O crachá parado, para a imagem compartilhada, onde a matéria ficaria miúda demais. `oculto` troca o nome. */
+export const CrachaImpresso = ({ x, n, oculto, className }: { x: PremioDeProfessor; n: number; oculto?: string; className?: string }) => (
+  <div className={cx('@container', className)}><div className={cx('relative bg-white text-[#2b1d16]', canto)}><Frente x={x} n={n} imagem nome={oculto} materia="" /></div></div>
+);

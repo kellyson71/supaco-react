@@ -118,19 +118,19 @@ function NotaGigante({ de, ate, vao }: { de: number; ate: number; vao: boolean }
 }
 
 /** A imagem para mandar: ele de pé no amanhecer, com a nota atrás. Leva a matéria e as notas, a não ser que a pessoa esconda. */
-function CartaoVirada({ ref, c, quem, frase, esconde, heroi }: { ref: Ref<HTMLDivElement>; c: Virada; quem: Quem; frase: string; esconde: boolean; heroi: boolean }) {
+export function CartaoVirada({ ref, fonte = '9px', c, quem, frase, esconde, heroi }: { ref: Ref<HTMLDivElement>; fonte?: string; c: Virada; quem: Quem; frase: string; esconde: boolean; heroi: boolean }) {
   const s = String(c.para).padStart(2, '0');
   return (
-    <Cartao ref={ref} perfil="virada" fonte="9px">
+    <Cartao ref={ref} perfil="virada" fonte={fonte}>
       <div className="absolute inset-0" style={{ color: AURORA.claro, background: 'radial-gradient(circle at 50% 32%, #fff0b8 0%, #ffc24d 16%, #ff8a3c 36%, #d8402f 58%, #7a1636 78%, #3a0a22 100%)' }}>
         {!esconde && <p className={cx('num absolute inset-x-0 top-[0.34em] flex justify-center text-[17em]', heroi && c.para < 100 && 'gap-[0.34em]')} style={{ color: '#7a1636' }}><span>{s.slice(0, -1)}</span><span>{s.slice(-1)}</span></p>}
         {heroi && <img src="/retro/heroi.webp" alt="" className="absolute top-[2.4em] left-1/2 h-[31em] w-auto max-w-none -translate-x-[63%]" />}
         <div className="absolute inset-x-0 bottom-0 h-[31em]" style={{ background: 'linear-gradient(transparent, #3a0a22 38%)' }} />
         <div className="absolute inset-x-0 bottom-0 p-[2.6em]">
           <p className="text-[6em] leading-[0.92] font-semibold tracking-[-0.05em]">Reviravolta acadêmica</p>
-          <p className="mt-[0.6em] text-[1.9em] leading-[1.25] font-medium">{frase}</p>
-          {!esconde && <p className="mt-[0.6em] text-[1.7em] leading-[1.2] font-semibold text-balance" style={{ color: AURORA.ouro }}>{c.nome}: de {c.de} a {c.para}</p>}
-          <p className="mt-[1.1em] flex justify-between text-[1.4em] font-semibold"><span>{quem.nome}, {inst.sigla} {quem.convite.ano}</span><span>supaco.vercel.app</span></p>
+          <p className="mt-[0.5em] text-[2.3em] leading-[1.15] font-medium text-balance">{frase}</p>
+          {!esconde && <p className="mt-[0.5em] text-[2.1em] leading-[1.15] font-semibold text-balance" style={{ color: AURORA.ouro }}>{c.nome}: de {c.de} a {c.para}</p>}
+          <p className="mt-[0.9em] flex justify-between text-[1.6em] font-semibold"><span>{quem.nome}, {inst.sigla} {quem.convite.ano}</span><span>supaco.vercel.app</span></p>
         </div>
       </div>
     </Cartao>

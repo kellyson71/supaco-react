@@ -11,16 +11,12 @@ import { memesOn, useVibe } from '../lib/vibe';
 import { cenarioEm, Tela, tempos } from './retro/Cenas';
 import { Fim, Tipo } from './retro/Final';
 import { AURORA, VIROU } from './retro/Reviravolta';
-import { Batida, em, FATO, PRONTA, tom } from './retro/tempo';
+import { cenaTemImagem, Mandavel } from './retro/Mandavel';
+import { COR } from './retro/cores';
+import { chamadaDosProfessores } from './retro/Professores';
+import { Batida, em, FATO, PRONTA } from './retro/tempo';
 import { CORES } from './Personagem';
 import { cx, Icon } from './ui';
-
-const COR: Record<Cena['tipo'], string> = {
-  abertura: 'bg-primary text-on-primary', horas: 'bg-tertiary-container text-on-tertiary-container', top: 'bg-inverse-surface text-inverse-on-surface', reprise: tom('lilac'),
-  semana: 'bg-inverse-surface text-inverse-on-surface', sequencia: 'bg-[#1d1a22] text-[#ffd15c]', emenda: tom('yellow'), faltas: 'bg-surface-container-high text-on-surface', duelo: 'bg-surface-container-high text-on-surface',
-  virada: 'bg-[#1d1a22] text-white', raspando: 'bg-error-container text-on-error-container', mapa: 'bg-[#0f3d3e] text-[#f6ecd2]', premios: 'bg-[#3b0d1b] text-[#fff1dc]', professor: tom('teal'), professores: 'bg-[#f3e9d8] text-[#2b1d16]', assunto: 'bg-surface-container text-on-surface', placar: 'bg-inverse-surface text-inverse-on-surface',
-  perfil: 'bg-[#1d1a22] text-white', fim: 'bg-primary text-on-primary',
-};
 
 /** A cena atual, a hora em que ela começou e quanto dura, em segundos do relógio. */
 type Ponto = { i: number; dir: 1 | -1; desde: number };
@@ -48,6 +44,8 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
   const [pausa, setPausa] = useState(false);
   const [p, setP] = useState<Ponto>({ i: 0, dir: 1, desde: 0 });
   const [b, setB] = useState(0);
+  /** A folha de compartilhar esta cena; nos professores, com quem está na tela. */
+  const [folha, setFolha] = useState<{ quem?: number; estava: boolean } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const segura = useRef<{ timer?: ReturnType<typeof setTimeout>; pausou: boolean }>({ pausou: false });
   const { i } = p;
@@ -119,6 +117,15 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
     return () => window.removeEventListener('keydown', tecla);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const agora = parado ? PRONTA : b;
+  // Só depois de a cena contar o que tinha para contar
+  const podeMandar = cenaTemImagem(c) && agora >= (c.tipo === 'perfil' ? 14 : c.tipo === 'virada' && c.salvou ? VIROU + 3 : FATO);
+  const abrirFolha = () => {
+    const quando = c.tipo === 'professores' ? chamadaDosProfessores(c, zueira).quando : [];
+    const n = quando.filter((q) => b >= q).length - 1;
+    setFolha({ quem: !parado && n >= 0 && n < quando.length - 1 ? n : undefined, estava: pausa });
+    setPausa(true);
+  };
   const solta = () => { clearTimeout(segura.current.timer); if (segura.current.pausou) setPausa(false); };
   return createPortal(
     <div ref={box} role="dialog" aria-modal="true" aria-label="Retrospectiva" tabIndex={-1} className={cx('fixed inset-0 z-[90] overflow-hidden outline-none select-none', COR.abertura, pausa && 'parada')}>
@@ -148,10 +155,12 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
           ))}
         </div>
         <div className="mt-2 flex justify-end gap-1">
+          {podeMandar && <button type="button" aria-label="Mandar esta parte" onClick={abrirFolha} className="state pointer-events-auto mr-1 inline-flex h-11 items-center gap-1.5 rounded-full border-2 border-current px-4 text-[15px] font-semibold"><Icon name="share" size={20} />Mandar</button>}
           {!ultima && !parado && <Botao icon={pausa ? 'play_arrow' : 'pause'} label={pausa ? 'Continuar' : 'Pausar'} onClick={() => setPausa((v) => !v)} />}
           <Botao icon="close" label="Fechar" onClick={onClose} />
         </div>
       </div>
+      {folha && cenaTemImagem(c) && <Mandavel c={c} t={t} quem={quem} professor={folha.quem} onClose={() => { setFolha(null); if (!folha.estava) setPausa(false); }} />}
       <p className="sr-only" aria-live="polite">{t.antes} {t.titulo}. {t.depois}</p>
     </div>, document.body);
 }

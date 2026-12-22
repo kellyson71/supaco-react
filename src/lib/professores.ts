@@ -126,3 +126,16 @@ export function professoresPremiados(dados: DadosRetro, trofeus: Trofeu[]): Prem
     return true;
   }).slice(0, LIMITE).map(({ peso: _, ...x }) => ({ ...x, tambem: lista.filter((y) => y.nome === x.nome && y.id !== x.id).filter((y, i, l) => l.findIndex((z) => z.id === y.id) === i).slice(0, 3).map(({ titulo, valor, medida }) => ({ titulo, valor, medida })) }));
 }
+
+/** O que a pessoa fez, sem depender do prêmio: "Ana deixou 18 de 80 aulas sem registro". É o que vai para o grupo. */
+export function feito(x: PremioDeProfessor): string {
+  const v = x.valor.replace('+', ''), n = parseInt(v, 10), [a, b] = v.split('/').map(Number), s = (um: string, mais: string) => `${v} ${n === 1 ? um : mais}`;
+  const frases: Record<string, string> = {
+    mutirao: `lançou ${v} dias de aula de uma vez só`, futuro: `lançou ${s('aula que nem tinha', 'aulas que nem tinham')} acontecido`, atraso: `demorou pelo menos ${v} dias para lançar uma aula`,
+    pontual: `lançou ${a} de ${b} aulas em dia`, fantasma: `deixou ${b - a} de ${b} aulas sem registro`, espera: `está há ${v} dias sem lançar uma nota`, reprise: `deu a mesma aula ${n} vezes`,
+    extra: `deu ${s('aula', 'aulas')} além do previsto`, domingo: `lançou ${s('aula', 'aulas')} com data de domingo`, infinita: `deu ${v} aulas num dia só`, django: `falou de Django em ${v} aulas`,
+    sabado: `deu aula em ${v} sábados`, escritor: `escreve ${v} letras por aula no diário`, poucas: `escreve só ${v} letras por aula no diário`, provas: `marcou ${v} avaliações na mesma matéria`,
+    materiais: `publicou ${v} materiais numa matéria só`, horas: `deu ${v} de aula`,
+  };
+  return frases[x.id] ?? `${x.valor} ${x.medida}`;
+}

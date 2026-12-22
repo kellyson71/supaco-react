@@ -1,9 +1,9 @@
 // Os prêmios dos professores, com um ano inventado.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { professoresPremiados } from '../src/lib/professores.ts';
+import { feito, professoresPremiados } from '../src/lib/professores.ts';
 import { lancamentos } from '../src/lib/registro.ts';
-import { roteiro, texto } from '../src/lib/retro.ts';
+import { manchete, roteiro, texto } from '../src/lib/retro.ts';
 import { TROFEUS, trofeus } from '../src/lib/trofeus.ts';
 
 let n = 0;
@@ -69,4 +69,15 @@ test('a história tem a cena dos professores no lugar da de um só, e ela fala n
   const r = roteiro(cheio()), tipos = r.map((c) => c.tipo);
   assert.ok(tipos.includes('professores') && !tipos.includes('professor') && tipos.indexOf('professores') < tipos.indexOf('perfil'), tipos.join());
   for (const zueira of [true, false]) { const t = texto(r.find((c) => c.tipo === 'professores'), { nome: 'Marina', zueira, semente: 'x' }); assert.ok(t.antes && t.titulo && t.depois); }
+});
+
+test('a frase para o grupo se entende sozinha, e o que foi escondido não vaza nela', () => {
+  const ana = premios(cheio()).find((x) => x.nome === 'Ana Souza');
+  assert.equal(feito(ana), 'deixou 20 de 80 aulas sem registro');
+  assert.ok(premios(cheio()).every((x) => !/undefined|NaN/.test(feito(x)) && !feito(x).includes(x.nome)));
+  assert.equal(feito({ ...ana, id: 'futuro', valor: '1' }), 'lançou 1 aula que nem tinha acontecido');
+  assert.equal(feito({ ...ana, id: 'atraso', valor: '94+' }), 'demorou pelo menos 94 dias para lançar uma aula');
+  const M = { nome: 'Banco de Dados', semestre: '2026.2' };
+  assert.match(manchete({ tipo: 'professor', nome: 'Ana Souza', foto: '', aulas: 9, materias: [M] }, 2026), /Ana Souza/);
+  for (const c of [{ tipo: 'professor', nome: 'Ana Souza', foto: '', aulas: 9, materias: [M] }, { tipo: 'raspando', media: 61, ...M }, { tipo: 'virada', de: 22, para: 91, salvou: true, final: null, ...M }]) assert.doesNotMatch(manchete(c, 2026, true), /Ana|Banco|61|22|91/);
 });

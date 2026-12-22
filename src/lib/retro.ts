@@ -42,6 +42,29 @@ type Base =
   | { tipo: 'professores'; itens: PremioDeProfessor[] }
   | { tipo: 'assunto'; palavras: { word: string; count: number }[] }
   | { tipo: 'placar'; a: string; b: string; rounds: Round[] };
+/** A cena dita por quem manda, numa frase que se entende sozinha: no grupo, a imagem aparece pequena. */
+export function manchete(c: Cena, ano: number, esconde = false): string {
+  switch (c.tipo) {
+    case 'horas': return `Assisti a ${c.aulas} aulas em ${ano}`;
+    case 'top': return 'Minhas matérias mais assistidas';
+    case 'reprise': return `Assisti à mesma aula ${c.vezes} vezes`;
+    case 'semana': return `${c.faltas} das minhas ${c.total} faltas foram ${c.dia === 0 || c.dia === 6 ? 'no' : 'na'} ${DIA[c.dia]}`;
+    case 'sequencia': return `Fiquei ${c.dias} dias de aula sem faltar`;
+    case 'emenda': return `Fiz um feriado virar ${c.tira.length} dias`;
+    case 'faltas': return 'De uma eu fugi, da outra não';
+    case 'duelo': return `Tirei ${c.alta.media} numa matéria e ${c.baixa.media} em outra`;
+    case 'virada': return c.salvou ? 'Minha reviravolta acadêmica' : 'Minha nota disparou';
+    case 'raspando': return 'Passei raspando';
+    case 'mapa': return `Meu ${ano} inteiro, dia por dia`;
+    case 'premios': return `Meus prêmios de ${ano}`;
+    case 'professor': return `Tive ${c.aulas} aulas com ${esconde ? 'a mesma pessoa' : primeiro(c.nome)}`;
+    case 'professores': return `Meus professores em ${ano}`;
+    case 'assunto': return `Meu ${ano} foi sobre ${c.palavras[0].word}`;
+    case 'placar': { const { a, b } = placar(c.rounds); return a === b ? `Meu ${c.a} e meu ${c.b} empataram` : `Meu ${a > b ? c.a : c.b} ganhou do ${a > b ? c.b : c.a} por ${Math.max(a, b)} a ${Math.min(a, b)}`; }
+    case 'perfil': return `Sou ${nomeDoPerfil(c.perfil, c.dia)}`;
+    default: return `Minha retrospectiva de ${ano}`;
+  }
+}
 /** O que vai para a imagem compartilhada: só o que dá orgulho ou risada. Reprovação, falta e média baixa ficam de fora. */
 export type Resumo = {
   ano: number; aulas: number; perfil: Perfil; dia: number | null; comparacao: Comparacao | null;

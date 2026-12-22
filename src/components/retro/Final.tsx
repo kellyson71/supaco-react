@@ -110,19 +110,19 @@ export const Cartao = ({ ref, perfil, fonte, children }: { ref: Ref<HTMLDivEleme
   <div style={{ fontSize: fonte }}><div ref={ref} style={cor(perfil)} className="relative flex h-[50em] w-[40em] flex-col overflow-hidden">{children}</div></div>
 );
 
-function CartaoTipo({ ref, perfil, dia, ano, nome, frase, poder, fraco }: { ref: Ref<HTMLDivElement>; perfil: Perfil; dia: number | null; ano: number; nome: string; frase: string; poder: string; fraco: string }) {
+export function CartaoTipo({ ref, fonte = '9px', perfil, dia, ano, nome, frase, poder, fraco }: { ref: Ref<HTMLDivElement>; fonte?: string; perfil: Perfil; dia: number | null; ano: number; nome: string; frase: string; poder: string; fraco: string }) {
   const titulo = nomeDoPerfil(perfil, dia);
   return (
-    <Cartao ref={ref} perfil={perfil} fonte="9px">
+    <Cartao ref={ref} perfil={perfil} fonte={fonte}>
       <div className="flex h-full flex-col p-[2.6em]">
         <p className="flex justify-between font-semibold"><span className="text-[1.7em]">{nome}, {ano}</span><span className="text-[1.7em]">{inst.sigla}</span></p>
         <Personagem tipo={perfil} className="mx-auto min-h-0 w-[26em] flex-1" />
         <p className="leading-[0.95] font-semibold tracking-[-0.045em]"><span style={{ fontSize: `${Math.min(6, 62 / Math.max(...titulo.split(' ').map((w) => w.length), titulo.length / 2)).toFixed(2)}em` }}>{titulo}</span></p>
-        <p className="mt-[0.6em] text-[1.75em] leading-[1.25] font-medium">{frase}</p>
+        <p className="mt-[0.5em] text-[2.2em] leading-[1.15] font-semibold text-balance">{frase}</p>
         <div className="mt-[1.6em] grid grid-cols-2 gap-[1.4em] border-t-[0.2em] border-current pt-[1.2em]">
-          {[['Superpoder', poder], ['Ponto fraco', fraco]].map(([k, x]) => <div key={k}><p className="text-[1.25em] font-semibold">{k}</p><p className="mt-[0.1em] text-[1.45em] leading-[1.2] font-medium">{x}</p></div>)}
+          {[['Superpoder', poder], ['Ponto fraco', fraco]].map(([k, x]) => <div key={k}><p className="text-[1.5em] font-semibold">{k}</p><p className="mt-[0.1em] text-[1.75em] leading-[1.15] font-medium">{x}</p></div>)}
         </div>
-        <p className="mt-[1.2em] text-[1.4em] font-semibold">Qual é o seu? supaco.vercel.app</p>
+        <p className="mt-[0.9em] text-[1.6em] font-semibold">Qual é o seu? supaco.vercel.app</p>
       </div>
     </Cartao>
   );

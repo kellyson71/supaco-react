@@ -11,7 +11,7 @@ import { Chamada, Conta, em, FATO, golpe, Letras, PRONTA, surge, useBatida } fro
 
 type Professores = Extract<Cena, { tipo: 'professores' }>;
 const SOLO = 3;
-const fala = (x: PremioDeProfessor, zueira: boolean) => (zueira ? x.zueira : x.serio);
+export const fala = (x: PremioDeProfessor, zueira: boolean) => (zueira ? x.zueira : x.serio);
 /** Quem tem a tela só para si e em que batida entra; a última é a do mural. */
 export function chamadaDosProfessores(c: Professores, zueira: boolean) {
   const solo = c.itens.slice(0, SOLO);
@@ -37,7 +37,7 @@ export function Professores({ c, t, zueira }: { c: Professores; t: Texto; zueira
             <m.div exit={{ opacity: 0, y: -24, transition: { duration: 0.22 } }} className="mt-auto md:mt-0 md:min-w-0 md:flex-1">
               <Letras s={x.titulo} atraso={em(2.6)} passo={0.03} className="leading-[0.96] font-semibold tracking-[-0.045em] text-balance" style={tamanho(x.titulo, 14, 8)} />
               <m.p {...surge} transition={{ ...golpe, delay: em(3.2) }} className="mt-2.5 text-[1.4rem] leading-8 font-semibold text-balance md:mt-6 md:text-4xl md:leading-[1.15]"><Valor v={x.valor} atraso={em(3.2)} /> {x.medida}</m.p>
-              {x.linha && <LinhaDoDiario pontos={x.linha} atraso={em(3.7)} className="mt-4 md:mt-8 md:max-w-[44rem]" />}
+              {x.linha && <LinhaDoDiario pontos={x.linha} atraso={em(3.7)} className="mt-4 text-sm leading-5 md:mt-8 md:max-w-[44rem] md:text-base" />}
               <m.p {...surge} transition={{ ...golpe, delay: em(x.linha ? 5.4 : 4.1) }} className="mt-3 text-lg leading-6 font-medium text-balance md:mt-6 md:text-2xl md:leading-9">{fala(x, zueira)}</m.p>
             </m.div>
           </m.div>
@@ -71,7 +71,7 @@ function Valor({ v, atraso }: { v: string; atraso: number }) {
 }
 
 /** Em cima, o dia de cada aula; embaixo, o dia em que ela entrou no diário. Em dia, a linha desce reta; o resto se vê pela inclinação. */
-export function LinhaDoDiario({ pontos, atraso = 0, className }: { pontos: Ponto[]; atraso?: number; className?: string }) {
+export function LinhaDoDiario({ pontos, atraso = 0, className, altura = 'h-[9dvh] md:h-[14dvh]' }: { pontos: Ponto[]; atraso?: number; className?: string; altura?: string }) {
   const pronta = useBatida() === PRONTA, x = (v: number) => 2 + v * 96;
   const d = (l: Ponto[], f: (p: Ponto) => string) => l.map(f).join('');
   const risco = (p: Ponto) => `M${x(p.aula)} 0V8L${x(p.diario)} 92V100`, fortes = pontos.filter((p) => p.forte), resto = pontos.filter((p) => !p.forte);
@@ -81,10 +81,10 @@ export function LinhaDoDiario({ pontos, atraso = 0, className }: { pontos: Ponto
   const abre = (de: string, delay: number, duration: number) => ({ initial: pronta ? false as const : { clipPath: de }, animate: { clipPath: 'inset(-10% -3% -10% -3%)' }, transition: { delay, duration, ease: [0.45, 0, 0.2, 1] as const } });
   const some = { initial: pronta ? false as const : { opacity: 0 }, animate: { opacity: 1 }, transition: { delay: atraso, duration: 0.3 } };
   return (
-    <figure className={cx('text-sm leading-5 font-medium text-[#6b5646] md:text-base', className)}>
+    <figure className={cx('font-medium text-[#6b5646]', className ?? 'text-sm leading-5')}>
       <figcaption className="sr-only">Quando cada aula aconteceu e quando entrou no diário</figcaption>
       <m.p aria-hidden {...some}>dia da aula</m.p>
-      <div aria-hidden className="relative my-1.5 h-[9dvh] w-full md:h-[14dvh]">
+      <div aria-hidden className={cx('relative my-1.5 w-full', altura)}>
         <m.svg {...tela} {...abre('inset(-10% 103% -10% -3%)', atraso, em(1.2))}><path d={d(resto, risco)} {...linha} stroke="#2b1d16" strokeOpacity=".2" strokeWidth="2" /></m.svg>
         <m.svg {...tela} {...abre('inset(-10% -3% 110% -3%)', atraso + em(1), em(1.6))}>
           <path d={d(fortes, risco)} {...linha} stroke="#d8432f" strokeWidth={fortes.length > 6 ? 2 : 3} />
@@ -110,7 +110,7 @@ export function Ficha({ x, n, frase }: { x: PremioDeProfessor; n: number; frase?
       <span aria-hidden className="w-1.5 shrink-0" style={{ background: corDoCordao(n) }} />
     </div>
     {frase && <p className="border-t border-[#eadfce] px-4 py-3 text-[15px] leading-5 md:px-5 md:text-base md:leading-6">{frase}{x.onde && <span className="block text-sm leading-5 text-[#6b5646]">{x.onde}</span>}</p>}
-    {frase && x.linha && <LinhaDoDiario pontos={x.linha} className="px-4 pb-3 md:px-5" />}
+    {frase && x.linha && <LinhaDoDiario pontos={x.linha} className="px-4 pb-3 text-sm leading-5 md:px-5 md:text-base" />}
     {frase && x.tambem.length > 0 && <ul className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#eadfce] px-4 py-3 text-[15px] leading-5 md:px-5">{x.tambem.map((y) => <li key={y.titulo}>{y.titulo}: <b className="font-bold text-[#b3261e]">{y.valor}</b> {y.medida}</li>)}</ul>}
     </div>
   );
