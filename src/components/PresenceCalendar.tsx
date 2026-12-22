@@ -46,7 +46,7 @@ export function PresenceCalendar({ days, from, to, aulas }: { days: DayPresence[
 
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
 
-  // Quadradinhos do tamanho que preenche a largura disponível (entre 12 e 34 px)
+  // Quadradinhos do tamanho que preenche a largura disponível (entre 12 e 40 px)
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -60,7 +60,7 @@ export function PresenceCalendar({ days, from, to, aulas }: { days: DayPresence[
   const last = parseDay(data[data.length - 1]?.date);
   const weeks = first && last ? Math.ceil((last.getTime() - first.getTime()) / (7 * 86_400_000)) + 2 : 20;
   const margin = 4;
-  const block = width ? Math.max(12, Math.min(34, Math.floor((width - 36) / weeks) - margin)) : 17;
+  const block = width ? Math.max(12, Math.min(40, Math.floor((width - 36) / weeks) - margin)) : 17;
 
   return (
     <div ref={ref} className="presence-calendar w-full overflow-x-auto">

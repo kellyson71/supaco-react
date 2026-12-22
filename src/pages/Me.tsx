@@ -10,8 +10,9 @@ import { onSessionChange, session } from '../lib/api';
 import { clearCache, refreshAll } from '../lib/store';
 import { buildVars, DEFAULT_PREFS, FAMILIES, resetTheme, SEEDS, seedHex, setCustomColor, setMode, setPref, setSeed, STYLES, swatch, useThemeState, type Mode, type Palette, type Prefs } from '../lib/theme';
 import { setVibe, useVibe } from '../lib/vibe';
-import { shareSite, SITE_URL, useInstall } from '../lib/hooks';
-import { Badge, Button, Card, Chip, CountUp, cx, EMPHASIZED, Icon, Item, Ring, SectionHeader, Segmented, Shape, Skeleton, spring, Stagger, Switch, Tap, WavyProgress } from '../components/ui';
+import { shareSite, useInstall } from '../lib/hooks';
+import { Button, Card, Chip, CountUp, cx, EMPHASIZED, Icon, Item, SectionHeader, Segmented, Skeleton, spring, Stagger, Switch, Tap } from '../components/ui';
+import { Fill } from '../components/Fill';
 import { Avatar } from '../components/Avatar';
 import { usePessoalProbe } from '../lib/pessoal';
 
@@ -34,15 +35,8 @@ const REQ_LABELS: Record<string, string> = {
 };
 
 export function Me() {
-  const { data: eu } = useEu();
-  const { data: aluno } = useAluno();
-  const { data: periodos } = usePeriodos();
   const { data: msgs } = useMensagens();
   const unread = msgs?.filter((x) => !x.registro_leitura).length ?? 0;
-  // O SUAP costuma errar periodo_referencia (fica travado desde o ingresso), então
-  // preferimos contar quantos períodos letivos o aluno já teve diário/matrícula.
-  const periodoAtual = periodos?.length || aluno?.periodo_referencia;
-  const ira = aluno ? Number(String(aluno.ira).replace(',', '.')) : null;
   const { canInstall, install, iosHint } = useInstall();
   const [shareMsg, setShareMsg] = useState('');
 
@@ -59,65 +53,116 @@ export function Me() {
   };
 
   return (
-    <Stagger className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      <Item className="lg:col-span-12">
-        <Card variant="primary" className="flex flex-col gap-5 rounded-2xl p-6 md:flex-row md:items-center">
-          <Avatar size={88} link={false} />
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[32px] leading-10 font-semibold tracking-tight">{eu?.nome_usual ?? ' '}</h1>
-            <p className="mt-1 text-sm opacity-85 tabular">{eu?.identificacao}{eu?.campus && ` · Campus ${eu.campus}`}</p>
-            {aluno && <p className="mt-2 text-base font-medium">{aluno.curso}</p>}
-            {aluno && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Badge className="bg-white/50 !text-current dark:bg-black/25">{aluno.situacao}</Badge>
-                <Badge className="bg-white/50 !text-current dark:bg-black/25">Ingresso {aluno.ingresso}</Badge>
-                <Badge className="bg-white/50 !text-current dark:bg-black/25">{periodoAtual}º período{aluno.qtd_periodos ? ` de ${aluno.qtd_periodos}` : ''}</Badge>
-              </div>
-            )}
+    <Stagger className="grid grid-cols-1 gap-x-4 gap-y-8 lg:grid-cols-12 lg:gap-y-10">
+      <Item className="lg:col-span-12"><Ticket /></Item>
+
+      <Item className="max-lg:order-2 lg:col-span-12 xl:col-span-7"><Presence /></Item>
+      <Item className="max-lg:order-3 lg:col-span-12 xl:col-span-5"><Completion /></Item>
+      <Item className="max-lg:order-4 lg:col-span-7"><Appearance /></Item>
+
+      {/* No celular os atalhos vêm logo depois do bilhete e a conta fica por último; em telas largas dividem a coluna */}
+      <div className="max-lg:contents lg:col-span-5 lg:flex lg:flex-col lg:gap-10">
+        <Item className="max-lg:order-1">
+          <SectionHeader title="Atalhos" />
+          <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-2xl">
+            <Tile to="/mensagens" icon="mail" label="Mensagens" sub={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Caixa de entrada'} alert={unread > 0} />
+            <Tile to="/notificacoes" icon="notifications" label="Notificações" sub="Notas, faltas e avisos" />
+            <Tile to="/retrospectiva" icon="auto_awesome" label="Retrospectiva" sub="Seu semestre em números" />
+            <Tile to="/campus" icon="apartment" label="Campus" sub="Eventos e projetos" />
+            <Tile to="/servidores" icon="badge" label="Servidores" sub="Cargo, remuneração e viagens" />
+            <Tile to="/conector" icon="cable" label="Conector" sub="Usar no Claude, ChatGPT e outros" />
+            <PessoalTile />
+            <Tile onClick={share} icon="share" label="Compartilhar" sub={shareMsg || 'Mande para a turma'} />
+            <Tile href={SUAP_URL} icon="open_in_new" label="Abrir o SUAP" sub="suap.ifrn.edu.br" />
+            {canInstall && <Tile onClick={install} icon="install_mobile" label="Instalar o app" sub="Direto na tela inicial" />}
+            <Tile to="/diagnostico" icon="troubleshoot" label="Diagnóstico" sub="O que o SUAP responde" />
           </div>
-          {aluno && (
-            <Ring value={(ira ?? 0) / 100} size={112} stroke={10} color="currentColor" track="rgb(0 0 0 / .1)">
-              <div className="text-center leading-none">
-                <CountUp value={ira} decimals={1} className="text-3xl font-semibold" />
-                <p className="mt-1 text-xs font-medium opacity-80">IRA</p>
-              </div>
-            </Ring>
-          )}
-        </Card>
-      </Item>
-
-      <Item className="lg:col-span-12"><Presence /></Item>
-      <Item className="lg:col-span-6"><Completion /></Item>
-      <Item className="lg:col-span-6"><Appearance /></Item>
-
-      <Item className="lg:col-span-6">
-        <SectionHeader title="Atalhos" icon="bolt" />
-        <List>
-          <Row to="/mensagens" icon="mail" label="Mensagens do SUAP" sub={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Caixa de entrada'}
-            right={unread > 0 ? <Badge tone="error">{unread}</Badge> : <Icon name="chevron_right" />} />
-          <PessoalRow />
-          <Row to="/retrospectiva" icon="auto_awesome" label="Retrospectiva do semestre" sub="Seus números, pronta para compartilhar" right={<Icon name="chevron_right" />} />
-          <Row to="/servidores" icon="badge" label="Servidores do IFRN" sub="Professores e técnicos, com cargo, remuneração e viagens" right={<Icon name="chevron_right" />} />
-          <Row to="/notificacoes" icon="notifications" label="Notificações" sub="Notas novas, faltas e mensagens, e os avisos no celular" right={<Icon name="chevron_right" />} />
-          <Row to="/conector" icon="cable" label="Usar no Claude, ChatGPT e outros" sub="Pergunte sobre aulas, notas e faltas no chat" right={<Icon name="chevron_right" />} />
-          <Row to="/campus" icon="apartment" label="Campus" sub="Eventos, projetos e o IFRN em números" right={<Icon name="chevron_right" />} />
-          <Row href={SUAP_URL} icon="open_in_new" label="Abrir o SUAP" sub="suap.ifrn.edu.br" right={<Icon name="chevron_right" />} />
-          {canInstall && <Row onClick={install} icon="install_mobile" label="Instalar o Supaco" sub="Abre como app, direto da tela inicial" right={<Icon name="download" />} />}
-          {iosHint && <InfoRow icon="ios_share" label="Instalar o Supaco" sub="No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”" />}
-          <Row onClick={share} icon="share" label="Compartilhar com a turma" sub={shareMsg || SITE_URL.replace('https://', '')} right={<Icon name="chevron_right" />} />
-          <Row to="/diagnostico" icon="troubleshoot" label="Diagnóstico" sub="Ver o que o SUAP está respondendo" right={<Icon name="chevron_right" />} />
-        </List>
-      </Item>
-
-      <Item className="lg:col-span-6">
-        <SectionHeader title="Conta" icon="manage_accounts" />
-        <List>
-          <ClassroomRow />
-          <KeepLoginRow />
-          <Row onClick={logout} icon="logout" label="Sair da conta" sub="Apaga os dados salvos neste aparelho" danger />
-        </List>
-      </Item>
+          {iosHint && <div className="mt-1 overflow-hidden rounded-2xl"><InfoRow icon="ios_share" label="Instalar o Supaco" sub="No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”" /></div>}
+        </Item>
+        <Item className="max-lg:order-5">
+          <SectionHeader title="Conta" />
+          <List>
+            <ClassroomRow />
+            <KeepLoginRow />
+            <Row onClick={logout} icon="logout" label="Sair da conta" sub="Apaga os dados salvos neste aparelho" danger />
+          </List>
+        </Item>
+      </div>
     </Stagger>
+  );
+}
+
+/**
+ * Você e o curso num bilhete: ele enche conforme a carga horária é cumprida, os períodos ficam marcados embaixo
+ * e o canhoto leva o IRA.
+ */
+function Ticket() {
+  const { data: eu } = useEu();
+  const { data: aluno } = useAluno();
+  const { data: periodos } = usePeriodos();
+  const { data: req } = useRequisitos();
+  // O SUAP costuma errar periodo_referencia (fica travado desde o ingresso), então
+  // preferimos contar quantos períodos letivos o aluno já teve diário/matrícula.
+  const atual = periodos?.length || aluno?.periodo_referencia || 0;
+  const total = Math.max(aluno?.qtd_periodos ?? 0, atual);
+  const ira = aluno ? Number(String(aluno.ira).replace(',', '.')) : null;
+  const done = req ? (Number(req.percentual_cumprida) || 0) / 100 : 0;
+  // "09404 - Tecnologia em..." vira só o nome do curso
+  const curso = aluno?.curso.replace(/^\d+\s*-\s*/, '').replace(/\s*\(.*$/, '');
+
+  return (
+    <div className="flex flex-col text-on-primary-container md:flex-row">
+      <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-primary-container p-5 md:p-8">
+        <Fill value={done} />
+        <div className="relative flex h-full flex-col gap-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
+            <Avatar size={112} link={false} />
+            <div className="min-w-0">
+              <h1 className="text-[clamp(2.25rem,5vw,4rem)] leading-[1.02] font-semibold tracking-[-0.03em] text-balance">{eu?.nome_usual ?? ' '}</h1>
+              {curso && <p className="mt-2.5 text-lg leading-6 font-medium text-balance">{curso}</p>}
+              <p className="mt-1.5 text-sm font-medium opacity-90 tabular">{[eu?.identificacao, eu?.campus && `Campus ${eu.campus}`, aluno?.situacao].filter(Boolean).join(', ')}</p>
+            </div>
+          </div>
+          {aluno && total > 0 && (
+            <div className="mt-auto">
+              <ol className="flex gap-1" aria-label={`${atual}º período de ${total}`}>
+                {Array.from({ length: total }, (_, i) => (
+                  <li key={i} className={cx('min-w-0 flex-1 border-t-[6px] pt-2 text-sm', i < atual ? 'border-current' : 'border-current/30', i + 1 === atual ? 'font-bold' : 'font-medium opacity-85')}>
+                    {i + 1}º{i + 1 === atual && <span className="max-sm:hidden"> período</span>}
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-3 flex flex-wrap justify-between gap-x-6 text-sm font-medium opacity-90">
+                <span>Entrou em {aluno.ingresso.replace('/', '.')}</span>
+                {req && <span>{Math.round(done * 100)}% do curso cumprido</span>}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+      {/* Picote entre o bilhete e o canhoto */}
+      <span aria-hidden className="mx-8 border-t-[3px] border-dotted border-primary-container md:mx-0 md:my-8 md:border-t-0 md:border-l-[3px]" />
+      <div className="flex shrink-0 items-end justify-between gap-6 rounded-2xl bg-primary-container p-5 md:w-64 md:flex-col md:items-start md:p-8">
+        <p className="text-sm leading-5 font-medium opacity-90">Índice de rendimento acadêmico</p>
+        <p>
+          <CountUp value={ira} decimals={1} className="num block text-[56px] md:text-[72px]" />
+          <span className="mt-2.5 block font-semibold max-md:text-right">IRA</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Atalho em bloco: ícone, nome e uma linha de apoio. O último sozinho na fileira ocupa as duas colunas. */
+function Tile({ icon, label, sub, alert, to, href, onClick }: { icon: string; label: string; sub: string; alert?: boolean; to?: string; href?: string; onClick?: () => void }) {
+  return (
+    <Tap to={to} href={href} onClick={onClick} className={cx('flex h-full min-h-28 flex-col justify-between gap-3 rounded-sm p-4 last:odd:col-span-2', alert ? 'bg-secondary-container text-on-secondary-container' : 'bg-surface-container')}>
+      <span className="relative w-fit"><Icon name={icon} size={26} fill={alert} className={alert ? undefined : 'text-primary'} />{alert && <span className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-error" />}</span>
+      <span className="block">
+        <span className="block font-semibold">{label}</span>
+        <span className={cx('block text-[13px] leading-[1.3]', alert ? 'font-medium' : 'text-on-surface-variant')}>{sub}</span>
+      </span>
+    </Tap>
   );
 }
 
@@ -301,7 +346,7 @@ function Appearance() {
 
   return (
     <>
-      <SectionHeader title="Aparência" icon="palette" />
+      <SectionHeader title="Aparência" />
       <Card variant="filled" className="rounded-2xl p-5">
         <BlockLabel icon={dark ? 'dark_mode' : 'light_mode'}>Modo</BlockLabel>
         <Segmented<Mode> value={mode} onChange={setMode} className="w-full"
@@ -454,50 +499,55 @@ function Completion() {
   const { data: aluno } = useAluno();
   const f = data && periodos ? graduationForecast(data, periodos, aluno) : null;
   const pct = data ? Math.round(Number(data.percentual_cumprida) || 0) : 0;
-  const pending = data ? Object.entries(data)
-    .filter(([k, v]) => REQ_LABELS[k] && typeof v === 'object' && v && (v as { ch_pendente: number }).ch_pendente > 0)
-    .map(([k, v]) => ({ label: REQ_LABELS[k], ...(v as { ch_pendente: number }) })) : [];
+  // Do que falta mais horas para o que já está completo
+  const reqs = data ? Object.entries(data)
+    .filter(([k, v]) => REQ_LABELS[k] && typeof v === 'object' && v && v.ch_esperada > 0)
+    .map(([k, v]) => ({ label: REQ_LABELS[k], ...(v as { ch_esperada: number; ch_cumprida: number; ch_pendente: number }) }))
+    .sort((a, b) => b.ch_pendente - a.ch_pendente) : [];
 
   return (
-    <>
-      <SectionHeader title="Conclusão do curso" icon="workspace_premium" />
-      <Card variant="filled" className="rounded-2xl p-5">
-        {!data ? <Skeleton className="h-32" /> : (
+    <section className="flex h-full flex-col">
+      <SectionHeader title="Conclusão do curso" />
+      <Card className="flex flex-1 flex-col rounded-2xl p-5">
+        {!data ? <Skeleton className="h-64" /> : (
           <>
             <div className="flex items-end justify-between gap-4">
-              <p className="text-[57px] leading-none font-semibold tracking-tight"><CountUp value={pct} suffix="%" /></p>
-              <p className="mb-1 text-right text-sm text-on-surface-variant">{data.totais.ch_cumprida} de {data.totais.ch_esperada} h</p>
+              <p className="num text-[72px]"><CountUp value={pct} suffix="%" /></p>
+              <p className="text-right text-sm leading-5 text-on-surface-variant tabular"><b className="font-semibold text-on-surface">{data.totais.ch_cumprida} h</b><br />de {data.totais.ch_esperada} h</p>
             </div>
-            <WavyProgress value={pct / 100} className="mt-4" />
-            {f && <ForecastBox f={f} />}
-            {pending.length > 0 && (
-              <ul className="mt-4 flex flex-col gap-1.5">
-                {pending.map((p) => (
-                  <li key={p.label} className="flex items-center justify-between gap-3 rounded-lg bg-surface-container-low px-3.5 py-2.5 text-sm">
-                    <span>{p.label}</span>
-                    <span className="shrink-0 font-medium text-tertiary">faltam {p.ch_pendente} h</span>
+            {reqs.length > 0 && (
+              <ul className="mt-7 flex flex-col gap-4">
+                {reqs.map((r, i) => (
+                  <li key={r.label}>
+                    <p className="flex items-center justify-between gap-3 text-sm">
+                      <span className="font-medium">{r.label}</span>
+                      <span className="flex shrink-0 items-center gap-1 text-on-surface-variant tabular">{r.ch_pendente > 0 ? `faltam ${r.ch_pendente} h` : <><Icon name="check" size={16} weight={700} className="text-success" />completo</>}</span>
+                    </p>
+                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-container-highest" title={`${r.ch_cumprida} de ${r.ch_esperada} h`}>
+                      <m.div className={cx('h-full rounded-full', r.ch_pendente > 0 ? 'bg-primary' : 'bg-success')} initial={{ width: 0 }} animate={{ width: `${Math.min(100, (r.ch_cumprida / r.ch_esperada) * 100)}%` }} transition={{ duration: 0.9, ease: EMPHASIZED, delay: 0.1 + i * 0.06 }} />
+                    </div>
                   </li>
                 ))}
               </ul>
             )}
+            {f && <ForecastNote f={f} />}
           </>
         )}
       </Card>
-    </>
+    </section>
   );
 }
 
-function ForecastBox({ f }: { f: Forecast }) {
+function ForecastNote({ f }: { f: Forecast }) {
   const onTime = f.lateBy === 0;
   return (
-    <div className={cx('mt-4 flex items-center gap-4 rounded-xl p-4', onTime ? 'bg-success-container text-on-success-container' : 'bg-tertiary-container text-on-tertiary-container')}>
-      <Shape shape={onTime ? 'flower' : 'clover'} size={56} className={onTime ? 'text-success' : 'text-tertiary'}>
-        <Icon name="workspace_premium" className={onTime ? 'text-on-success' : 'text-on-tertiary'} fill />
-      </Shape>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm opacity-85">Formatura prevista</p>
-        <p className="text-[28px] leading-8 font-semibold tracking-tight tabular">{f.remaining === 0 ? 'Carga completa!' : f.forecast}</p>
-        <p className="mt-1 text-sm opacity-85">
+    <div className="mt-auto pt-6">
+      <div className="border-t border-outline-variant/60 pt-4">
+        <p className="flex items-baseline justify-between gap-4">
+          <span className="font-medium">{f.remaining === 0 ? 'Carga completa' : 'Formatura prevista'}</span>
+          {f.remaining > 0 && <span className={cx('num text-[34px]', onTime ? 'text-success' : 'text-warning')}>{f.forecast}</span>}
+        </p>
+        <p className="mt-1.5 text-sm text-on-surface-variant">
           {f.remaining === 0 ? 'Todas as horas do curso já foram cumpridas.'
             : onTime ? `No seu ritmo (${f.pace} h por semestre) você fecha no prazo${f.nominal ? ` da matriz (${f.nominal})` : ''}.`
             : `No seu ritmo (${f.pace} h por semestre). ${f.nominal ? `Para terminar em ${f.nominal}, seriam ~${f.paceForNominal} h por semestre.` : ''}`}
@@ -520,47 +570,40 @@ function Presence() {
   const pct = freq?.percentual_frequencia ?? null;
 
   return (
-    <>
-      <SectionHeader title="Presença no semestre" icon="calendar_month"
-        action={<Button variant="text" size="sm" icon="auto_awesome" to="/retrospectiva">Retrospectiva</Button>} />
-      <Card variant="filled" className="rounded-2xl p-5">
-        {loading ? <Skeleton className="h-48" /> : days.length === 0 ? (
+    <section className="flex h-full flex-col">
+      <SectionHeader title="Presença" action={<Button variant="text" size="sm" to="/retrospectiva">Ver retrospectiva</Button>} />
+      <Card className="flex flex-1 flex-col rounded-2xl p-5">
+        {loading ? <Skeleton className="h-64" /> : days.length === 0 ? (
           <p className="text-sm text-on-surface-variant">Nenhuma aula lançada ainda neste semestre.</p>
         ) : (
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
-            <div className="min-w-0 flex-1"><PresenceCalendar aulas={aulas} days={days} from={start ? isoDay(start) : null} to={end ?? undefined} /></div>
-            <div className="flex flex-col gap-3 lg:w-72 lg:shrink-0 lg:border-l lg:border-outline-variant lg:pl-5">
-              {pct !== null && freq && (
-                <div className="flex items-center gap-4">
-                  <Ring value={pct / 100} size={76} stroke={8} color={pct < 75 ? 'var(--md-error)' : 'var(--c-success)'}>
-                    <span className="text-lg font-semibold tabular">{pct}%</span>
-                  </Ring>
-                  <div className="text-sm">
-                    <p className="font-medium">{pct < 75 ? 'Abaixo dos 75%' : 'Frequência em dia'}</p>
-                    <p className="text-on-surface-variant tabular">{freq.total_aulas - freq.total_faltas} de {freq.total_aulas} aulas · {freq.total_faltas} faltas</p>
-                    {weeksLeft !== null && <p className="text-on-surface-variant">{weeksLeft ? `${weeksLeft} ${weeksLeft === 1 ? 'semana' : 'semanas'} até o fim` : 'última semana'}</p>}
-                  </div>
-                </div>
+          <>
+            <div className="flex items-end gap-5">
+              <p className={cx('num text-[72px]', pct !== null && pct < 75 && 'text-error')}><CountUp value={pct} suffix="%" /></p>
+              {freq && pct !== null && (
+                <p className="text-sm leading-5 text-on-surface-variant tabular">
+                  <b className={cx('font-semibold', pct < 75 ? 'text-error' : 'text-on-surface')}>{pct < 75 ? 'Abaixo dos 75%' : 'Frequência em dia'}</b><br />
+                  {freq.total_faltas} faltas em {freq.total_aulas} aulas
+                </p>
               )}
-              <StreakPill icon="local_fire_department" value={s.current} label={s.current === 1 ? 'dia seguido sem faltar' : 'dias seguidos sem faltar'} hot={s.current >= 5} />
-              <StreakPill icon="workspace_premium" value={s.best} label="melhor sequência" />
             </div>
-          </div>
+            <div className="mt-6 mb-6"><PresenceCalendar aulas={aulas} days={days} from={start ? isoDay(start) : null} to={end ?? undefined} /></div>
+            <dl className="mt-auto grid grid-cols-3 divide-x divide-outline-variant/60 border-t border-outline-variant/60 pt-4">
+              <Mark value={s.current} label={s.current === 1 ? 'dia seguido sem faltar' : 'dias seguidos sem faltar'} />
+              <Mark value={s.best} label="dias na melhor sequência" />
+              {weeksLeft !== null && <Mark value={weeksLeft} label={weeksLeft === 1 ? 'semana até o fim' : 'semanas até o fim'} />}
+            </dl>
+          </>
         )}
       </Card>
-    </>
+    </section>
   );
 }
 
-function StreakPill({ icon, value, label, hot }: { icon: string; value: number; label: string; hot?: boolean }) {
+function Mark({ value, label }: { value: number; label: string }) {
   return (
-    <div className={cx('flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5', hot ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-surface-container-highest')}>
-      <m.span animate={hot ? { scale: [1, 1.15, 1] } : undefined} transition={{ repeat: Infinity, duration: 1.6 }}
-        className={cx('flex size-8 items-center justify-center rounded-full', hot ? 'bg-tertiary text-on-tertiary' : 'bg-secondary-container text-on-secondary-container')}>
-        <Icon name={icon} size={18} fill />
-      </m.span>
-      <span className="text-lg font-semibold tabular">{value}</span>
-      <span className="text-sm opacity-80">{label}</span>
+    <div className="flex flex-col-reverse justify-end gap-2 px-4 first:pl-0 last:pr-0">
+      <dt className="text-[13px] leading-[1.3] text-on-surface-variant">{label}</dt>
+      <dd className="num text-[32px]">{value}</dd>
     </div>
   );
 }
@@ -610,9 +653,9 @@ function ClassroomRow() {
 }
 
 /** Só aparece para o dono do painel pessoal (a API responde 404 para qualquer outra conta). */
-function PessoalRow() {
+function PessoalTile() {
   const { data } = usePessoalProbe();
   if (!data) return null;
   const pending = 'pending' in data ? data.pending.length : 0;
-  return <Row to="/atividades" icon="assignment" label="Atividades do Classroom" sub={pending ? `${pending} pendentes no Classroom` : 'O que o supaco fez por você'} right={<Icon name="chevron_right" />} />;
+  return <Tile to="/atividades" icon="assignment" label="Atividades" sub={pending ? `${pending} pendentes no Classroom` : 'O que o supaco fez por você'} />;
 }

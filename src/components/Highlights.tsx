@@ -64,7 +64,7 @@ export function Highlights({ subjects }: { subjects: Subject[] }) {
     cards.push(
       <Slide key="streak" to="/retrospectiva" tone={hot ? 'bg-warning-container text-on-warning-container' : 'bg-surface-container-highest'} shape="flower" icon="local_fire_department"
         kicker={hot ? 'Tá pegando fogo' : 'Sequência sem faltar'}>
-        <p className="flex items-baseline gap-1.5"><span className="text-[40px] leading-none font-semibold tracking-tight tabular">{s.current}</span><span className="text-sm">{s.current === 1 ? 'dia seguido' : 'dias seguidos'}</span></p>
+        <p className="flex items-baseline gap-1.5"><span className="num text-[36px]">{s.current}</span><span className="text-sm">{s.current === 1 ? 'dia seguido' : 'dias seguidos'}</span></p>
         <div className="mt-auto flex gap-1" aria-hidden>
           {days.slice(-14).map((d) => (
             <span key={d.date} className={cx('h-5 flex-1 rounded-sm', d.absences === 0 ? 'bg-success' : d.absences >= d.lessons ? 'bg-error' : 'bg-warning')} />
@@ -99,7 +99,7 @@ export function Highlights({ subjects }: { subjects: Subject[] }) {
   if (forecast && forecast.remaining > 0) {
     cards.push(
       <Slide key="grad" to="/voce" tone={forecast.lateBy === 0 ? 'bg-success-container text-on-success-container' : 'bg-surface-container-highest'} shape="sunny" icon="workspace_premium" kicker="Formatura prevista">
-        <p className="text-[40px] leading-none font-semibold tracking-tight tabular">{forecast.forecast}</p>
+        <p className="num text-[36px]">{forecast.forecast}</p>
         <p className="mt-auto text-sm opacity-80">{forecast.lateBy === 0 ? 'no prazo da matriz' : `no seu ritmo · matriz: ${forecast.nominal}`}</p>
       </Slide>,
     );
@@ -109,7 +109,7 @@ export function Highlights({ subjects }: { subjects: Subject[] }) {
 
   return (
     <section>
-    <SectionHeader title="Mais pra você" icon="auto_awesome" />
+    <SectionHeader title="Mais pra você" />
     <div className="no-scrollbar -mx-4 mb-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 md:mx-0 md:scroll-px-0 md:px-0">
       {cards.map((c, i) => (
         <m.div key={i} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05, duration: 0.4, ease: EMPHASIZED }}
@@ -124,9 +124,9 @@ export function Highlights({ subjects }: { subjects: Subject[] }) {
 
 function Slide({ to, tone, shape, icon, kicker, children }: { to: string; tone: string; shape: ShapeName; icon: string; kicker: string; children: ReactNode }) {
   return (
-    <Tap to={to} className={cx('flex h-44 flex-col gap-2 rounded-3xl p-4', tone)}>
+    <Tap to={to} className={cx('flex h-44 flex-col gap-2 rounded-2xl p-5', tone)}>
       <Shape shape={shape} size={120} className="pointer-events-none absolute -top-8 -right-8 opacity-15" />
-      <p className="relative flex items-center gap-1.5 text-xs font-medium tracking-wide uppercase opacity-80"><Icon name={icon} size={16} fill />{kicker}</p>
+      <p className="relative flex items-center gap-1.5 text-xs font-medium opacity-85"><Icon name={icon} size={18} fill />{kicker}</p>
       <div className="relative flex min-h-0 flex-1 flex-col gap-1.5">{children}</div>
     </Tap>
   );

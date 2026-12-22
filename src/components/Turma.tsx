@@ -8,7 +8,7 @@ import { parseDay } from '../lib/dates';
 import { fotoGrande as big } from '../lib/staff';
 import { PersonSheet } from './PersonSheet';
 import { Link } from './Link';
-import { Button, Card, cx, EMPHASIZED, Icon, SectionHeader, SHAPES, Skeleton, Tap, type ShapeName } from './ui';
+import { Button, cx, EMPHASIZED, Icon, SectionHeader, SHAPES, Skeleton, Tap, type ShapeName } from './ui';
 
 const STACK = 6;
 /** Mola da foto compartilhada entre a miniatura e o cartão (container transform do M3). */
@@ -16,7 +16,7 @@ const SHARED = { type: 'spring', stiffness: 380, damping: 34 } as const;
 const STACK_MOBILE = 3;
 
 const More = ({ n, className }: { n: number; className?: string }) => (
-  <span className={cx('flex size-10 items-center justify-center rounded-full bg-primary text-xs font-semibold text-on-primary ring-[3px] ring-[var(--md-surface-container-low)] tabular', className)}>
+  <span className={cx('flex size-10 items-center justify-center rounded-full bg-primary text-xs font-semibold text-on-primary ring-[3px] ring-[var(--md-surface-container)] tabular', className)}>
     +{n}
   </span>
 );
@@ -35,8 +35,8 @@ export function Turma({ code }: { code: string }) {
   if (!data || (!data.professores.length && !data.colegas.length)) return null;
 
   return (
-    <Card variant="filled" className="rounded-2xl p-5">
-      <SectionHeader title="Turma" icon="groups" action={data.colegas.length > 0 && <span className="text-sm text-on-surface-variant tabular">{data.colegas.length} alunos</span>} />
+    <section>
+      <SectionHeader title="Turma" action={data.colegas.length > 0 && <span className="text-sm text-on-surface-variant tabular">{data.colegas.length} alunos</span>} />
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {data.professores.length > 0 && (
           <div className="flex flex-col gap-3">
@@ -52,20 +52,20 @@ export function Turma({ code }: { code: string }) {
             photo={<m.div layoutId={`photo-${sel.matricula}`} transition={SHARED} className="rounded-full ring-4 ring-[var(--md-surface-container-high)]"><Face p={{ ...sel, foto: big(sel.foto) }} size={120} eager /></m.div>} />
         )}
       </AnimatePresence>
-    </Card>
+    </section>
   );
 }
 
 /** Cartão do docente: o cartão inteiro leva à página dele; no hover a foto gira e surge o "Ver detalhes". */
 function Teacher({ p }: { p: Pessoa }) {
   return (
-    <div className="group relative flex items-center gap-4 overflow-hidden rounded-xl bg-secondary-container p-4 text-on-secondary-container transition-[box-shadow,transform] duration-300 ease-emphasized hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgb(0_0_0/0.18)]">
-      <Link to={`/servidores/${p.matricula}`} label={`Ver detalhes de ${titleCase(p.nome)}`} className="absolute inset-0 rounded-xl outline-offset-[-3px]"><span /></Link>
+    <div className="group relative flex items-center gap-4 overflow-hidden rounded-2xl bg-secondary-container p-5 text-on-secondary-container transition-[box-shadow,transform] duration-300 ease-emphasized hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgb(0_0_0/0.18)]">
+      <Link to={`/servidores/${p.matricula}`} label={`Ver detalhes de ${titleCase(p.nome)}`} className="absolute inset-0 rounded-2xl outline-offset-[-3px]"><span /></Link>
       <span className="pointer-events-none shrink-0 transition-transform duration-500 ease-emphasized group-hover:scale-105 group-hover:rotate-6">
         <ShapedPhoto src={big(p.foto)} name={p.nome} shape="flower" size={76} />
       </span>
       <div className="pointer-events-none min-w-0 flex-1">
-        <p className="text-xs font-medium tracking-wide uppercase opacity-75">Docente</p>
+        <p className="text-[13px] font-medium opacity-90">Docente</p>
         <p className="mt-0.5 text-lg leading-6 font-medium">{titleCase(p.nome)}</p>
         {p.email && (
           <span className="pointer-events-auto relative inline-flex">
@@ -105,13 +105,13 @@ function Classmates({ list, openId, onOpen }: { list: Pessoa[]; openId?: string;
   }, [list, q]);
 
   return (
-    <div className="rounded-xl bg-surface-container-low p-4">
+    <div className="flex flex-col justify-center rounded-2xl bg-surface-container p-5">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center gap-4 text-left">
         <div className="flex shrink-0 -space-x-3" aria-hidden>
           {others.slice(0, STACK).map((p, i) => (
             <m.span key={p.matricula} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04, duration: 0.3, ease: EMPHASIZED }}
               className={cx(i >= STACK_MOBILE && 'max-sm:hidden')}>
-              <Face p={p} size={40} eager className="ring-[3px] ring-[var(--md-surface-container-low)]" />
+              <Face p={p} size={40} eager className="ring-[3px] ring-[var(--md-surface-container)]" />
             </m.span>
           ))}
           {others.length > STACK_MOBILE && <More n={others.length - STACK_MOBILE} className="sm:hidden" />}
@@ -147,7 +147,7 @@ function Classmates({ list, openId, onOpen }: { list: Pessoa[]; openId?: string;
                       <span className="rounded-full transition-transform group-active:scale-95" style={{ width: 56, height: 56 }}>
                         {openId !== p.matricula && (
                           <m.span layoutId={`photo-${p.matricula}`} transition={SHARED} className="block rounded-full">
-                            <Face p={p} size={56} className={isMe ? 'ring-[3px] ring-primary ring-offset-2 ring-offset-[var(--md-surface-container-low)]' : 'transition-shadow group-hover:ring-2 group-hover:ring-primary/60'} />
+                            <Face p={p} size={56} className={isMe ? 'ring-[3px] ring-primary ring-offset-2 ring-offset-[var(--md-surface-container)]' : 'transition-shadow group-hover:ring-2 group-hover:ring-primary/60'} />
                           </m.span>
                         )}
                       </span>
@@ -185,7 +185,7 @@ function Materials({ list }: { list: Material[] }) {
           const d = parseDay(mat.data);
           return (
             <li key={mat.url}>
-              <Tap href={mat.url} label={mat.descricao} className="flex items-center gap-3 rounded-lg bg-surface-container-low px-3 py-2.5">
+              <Tap href={mat.url} label={mat.descricao} className="flex items-center gap-3 rounded-xl bg-surface-container px-3 py-2.5">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-tertiary-container text-on-tertiary-container"><Icon name={icon} size={22} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block text-sm">{mat.descricao || 'Material sem título'}</span>

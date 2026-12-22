@@ -6,7 +6,7 @@ import { detectar, type Aviso } from '../lib/novidades';
 import { registrarNovidades, useNotificacoes } from '../lib/avisos';
 import { classroom } from '../lib/classroom';
 import { classesOn, formatDuration, nowMin, toMin, WEEKDAYS, WEEKDAYS_SHORT, type ClassItem } from '../lib/schedule';
-import { absenceLevel, hasPartial, outlook, overallAverage, passPlan, PASS } from '../lib/grades';
+import { absenceLevel, hasPartial, overallAverage, passPlan, PASS } from '../lib/grades';
 import { stageBrief } from '../components/Partials';
 import { canSkip, currentStage, nextHoliday, type SkipVerdict } from '../lib/insights';
 import { attendanceFor, markEnded, pollLive, recheckPending, useAttendance, type AttendanceCheck } from '../lib/attendance';
@@ -15,9 +15,10 @@ import { buildDeadlines, type Deadline } from '../lib/agenda';
 import { daysBetween, isoDay, longDate, relativeDay, time } from '../lib/dates';
 import { useNow } from '../lib/hooks';
 import { aulaMatchesSubject, shortName, subjectTone, type Aula, type Subject } from '../lib/suap';
-import { TONES, toneFor, type Tone } from '../lib/tones';
-import { AbsenceMeter, Badge, Button, Card, Chip, CountUp, cx, EMPHASIZED, Empty, ErrorNote, Icon, Item, Ring, SectionHeader, Shape, Skeleton, Stagger, Tap } from '../components/ui';
-import { Avatar } from '../components/Avatar';
+import { TONES, toneFor } from '../lib/tones';
+import { Badge, Button, Card, CountUp, cx, EMPHASIZED, Empty, ErrorNote, Icon, Item, levelColor, SectionHeader, Shape, Skeleton, spring, Stagger, Tap } from '../components/ui';
+import { Fill } from '../components/Fill';
+import { Link } from '../components/Link';
 import { Highlights } from '../components/Highlights';
 import { SkipHero, VibePrompt } from '../components/Memes';
 import { ShiftNotice } from '../components/ShiftNotice';
@@ -45,14 +46,14 @@ export function Today() {
 
   return (
     <>
-      <header className="mt-1 mb-4 flex items-center gap-4 md:mt-0 md:mb-6">
-        <div className="min-w-0 flex-1">
+      <header className="mt-1 mb-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-5 md:mt-0 md:mb-6">
+        <div className="min-w-0">
           <p className="text-sm font-medium text-on-surface-variant first-letter:uppercase">{longDate(now)}</p>
-          <h1 className="text-[26px] leading-8 font-semibold tracking-tight md:mt-1 md:text-[45px] md:leading-[52px]">
+          <h1 className="text-[28px] leading-9 font-semibold tracking-tight md:mt-1 md:text-[45px] md:leading-[52px]">
             {(zueira ? greetingZueira : greeting)(now.getHours())}{first && <>, <span className="text-primary">{first}</span></>}
           </h1>
         </div>
-        <span className="hidden md:block"><Avatar size={48} /></span>
+        <div className="max-md:hidden"><Stats subjects={subjects} now={now} /></div>
       </header>
 
       {res.error && !subjects && <div className="mb-4"><ErrorNote error={res.error} onRetry={res.refresh} /></div>}
@@ -62,33 +63,30 @@ export function Today() {
       {subjects && <News subjects={subjects} />}
 
       {/*
-        No celular a ordem é a do que importa primeiro: a aula de agora, se dá para faltar, os prazos, o que exige
-        atenção e só então os números. Em telas maiores vale a ordem do código, numa grade.
+        No celular a ordem é a do que importa primeiro: a aula de agora, quanto falta para passar, se dá para faltar,
+        os prazos e só então os números. Em telas maiores vale a ordem do código, numa grade.
       */}
-      <Stagger className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
+      <Stagger className="grid grid-cols-1 gap-x-4 gap-y-7 md:grid-cols-2 md:gap-y-9 xl:grid-cols-12">
         {zueira && subjects && (
           <Item className="order-3 md:order-none md:col-span-2 xl:col-span-12">
             <div id="posso-faltar" className="scroll-mt-20"><SkipHero subjects={subjects} now={now} holiday={!!holiday} /></div>
           </Item>
         )}
-        <Item className={cx('order-1 md:order-none md:col-span-2 xl:col-span-7', !zueira && 'xl:row-span-2')}>
-          {subjects ? <NowCard subjects={subjects} now={now} holiday={holiday?.name} /> : <Skeleton className="h-64 md:h-80" />}
+        <Item className="order-1 md:order-none md:col-span-2 xl:col-span-12">
+          {subjects ? <Day subjects={subjects} now={now} holiday={holiday?.name} /> : <Skeleton className="h-80 md:h-96" />}
         </Item>
+        {/* Logo depois da aula de agora no celular: quanto falta para passar em cada matéria */}
+        <Item className="order-2 md:order-none md:col-span-2 xl:col-span-7">{subjects && <PassBoard subjects={subjects} />}</Item>
         {!zueira && (
-          <Item className="order-3 md:order-none md:col-span-1 xl:col-span-5">
+          <Item className="order-3 md:order-none xl:col-span-5">
             <div id="posso-faltar" className="h-full scroll-mt-20">{subjects ? <SkipCard subjects={subjects} now={now} /> : <Skeleton className="h-72" />}</div>
           </Item>
         )}
-        <Item className={cx('order-6 md:order-none xl:col-span-5', zueira ? 'md:col-span-2' : 'md:col-span-1')}><Stats subjects={subjects} now={now} wide={zueira} /></Item>
-        {/* Logo depois da aula de agora no celular: quanto falta para passar em cada matéria */}
-        <Item className="order-2 md:order-none md:col-span-2 xl:col-span-12">{subjects && <PassBoard subjects={subjects} />}</Item>
-        {/* No celular o dia já aparece na linha do tempo do cartão da aula */}
-        <Item className="max-md:hidden xl:col-span-4">{subjects && <DayList subjects={subjects} now={now} />}</Item>
-        <Item className="order-5 md:order-none xl:col-span-4">{subjects && <Attention subjects={subjects} />}</Item>
-        <Item className="order-4 md:order-none md:col-span-2 xl:col-span-4"><Deadlines /></Item>
+        <Item className={cx('order-4 md:order-none', zueira ? 'md:col-span-2 xl:col-span-5' : 'xl:col-span-12')}><Deadlines wide={!zueira} /></Item>
+        <Item className="order-5 md:hidden"><Stats subjects={subjects} now={now} /></Item>
       </Stagger>
 
-      {subjects && <div className="mt-6"><Highlights subjects={subjects} /></div>}
+      {subjects && <div className="mt-8"><Highlights subjects={subjects} /></div>}
     </>
   );
 }
@@ -123,60 +121,87 @@ function nextSchoolDay(subjects: Subject[], from: Date) {
   return null;
 }
 
-function NowCard({ subjects, now, holiday }: { subjects: Subject[]; now: Date; holiday?: string }) {
+/** O dia: a aula de agora (ou a próxima) ampliada e, logo abaixo, a fita com todas as aulas de hoje. */
+function Day({ subjects, now, holiday }: { subjects: Subject[]; now: Date; holiday?: string }) {
   const byCode = useMemo(() => new Map(subjects.map((s) => [s.code, s])), [subjects]);
   const today = holiday ? [] : classesOn(subjects, now.getDay());
   const mm = nowMin(now);
   const current = today.find((c) => toMin(c.start) <= mm && mm < toMin(c.end));
   const next = today.find((c) => toMin(c.start) > mm);
-  const toneOf = (c: ClassItem): Tone => { const s = byCode.get(c.code); return s ? subjectTone(s) : toneFor(c.code); };
+  const item = current ?? next;
+  if (!item) return <Rest subjects={subjects} now={now} holiday={holiday} over={today.length > 0} />;
 
-  if (current) {
-    const p = (mm - toMin(current.start)) / (toMin(current.end) - toMin(current.start));
-    return (
-      <ClassHero item={current} tone={toneOf(current)} label="Aula agora" live>
-        <Dial progress={p} center={formatDuration(toMin(current.end) - mm)} caption="para acabar" />
-        <LiveStatus item={current} subject={byCode.get(current.code)} now={now} />
-        <History subjects={subjects} now={now} />
-        <DayRail today={today} now={now} />
-        {next && <NextUp item={next} />}
-      </ClassHero>
-    );
-  }
-  if (next) {
-    const wait = toMin(next.start) - mm;
-    const after = today.find((c) => toMin(c.start) > toMin(next.start));
-    return (
-      <ClassHero item={next} tone={toneOf(next)} label={wait <= 120 ? `Começa em ${formatDuration(wait)}` : `Próxima aula às ${next.start}`}>
-        <div className="mt-4 flex items-end gap-3 md:mt-8">
-          <span className="text-[44px] leading-none font-semibold tracking-tight tabular md:text-[64px]">{wait <= 120 ? formatDuration(wait) : next.start}</span>
-          <span className="mb-1 text-sm font-medium opacity-80 md:mb-2">{wait <= 120 ? 'até começar' : 'é a próxima'}</span>
-        </div>
-        <History subjects={subjects} now={now} />
-        <DayRail today={today} now={now} />
-        {after && <NextUp item={after} />}
-      </ClassHero>
-    );
-  }
+  const s = byCode.get(item.code);
+  const t = TONES[s ? subjectTone(s) : toneFor(item.code)];
+  const wait = toMin(item.start) - mm;
+  const left = toMin(item.end) - mm;
+  const soon = wait <= 120;
 
-  const upcoming = nextSchoolDay(subjects, now);
   return (
-    <Card variant="filled" className="relative flex h-full min-h-72 flex-col overflow-hidden rounded-2xl p-5 md:p-6">
-      <div className="flex items-center gap-4">
-        <Shape shape="flower" size={52} className="text-tertiary-container"><Icon name={holiday ? 'celebration' : 'weekend'} size={26} className="text-on-tertiary-container" fill /></Shape>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-on-surface-variant">{holiday ? 'Feriado' : today.length ? 'Por hoje é só' : 'Dia livre'}</p>
-          <p className="text-[28px] leading-9 font-semibold tracking-tight">{holiday ?? (today.length ? 'Aulas encerradas' : 'Sem aulas hoje')}</p>
+    <section aria-label="Seu dia">
+      <div className={cx('relative overflow-hidden rounded-t-2xl p-5 md:p-8', today.length > 1 ? 'rounded-b-sm' : 'rounded-b-2xl', t.container, t.onContainer)}>
+        {/* O cartão enche conforme a aula passa */}
+        {current && <Fill value={(mm - toMin(current.start)) / (toMin(current.end) - toMin(current.start))} />}
+        <div className="relative flex flex-col gap-x-10 gap-y-6 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0 md:max-w-[62%]">
+            <p className="flex items-center gap-2 text-sm font-semibold">
+              {current && <span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60" /><span className="relative size-2.5 rounded-full bg-current" /></span>}
+              {current ? 'Aula agora' : 'Próxima aula'}
+              <span className="font-medium opacity-80 tabular">{item.start} às {item.end}</span>
+            </p>
+            <Link to={`/disciplinas/${item.code}`} className="mt-2 block rounded-md">
+              <h2 className="text-[clamp(1.875rem,4.2vw,3.5rem)] leading-[1.06] font-semibold tracking-[-0.025em] text-balance">{item.subject}</h2>
+            </Link>
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px] font-medium">
+              {item.room && <span className="flex items-center gap-1.5"><Icon name="location_on" size={20} fill />{item.room}</span>}
+              <Teacher code={item.code} />
+            </div>
+          </div>
+          <Countdown value={current ? formatDuration(left) : soon ? formatDuration(wait) : item.start} caption={current ? 'para acabar' : soon ? 'para começar' : 'é a hora da próxima'} />
         </div>
+        {current && <LiveStatus item={current} subject={s} now={now} />}
       </div>
-      {upcoming && (
-        <p className="mt-3 flex items-center gap-2 text-sm text-on-surface-variant">
-          <Icon name="arrow_forward" size={18} className="text-primary" />
-          <span>Próxima: <b className="font-semibold text-on-surface">{upcoming.first.subject}</b> · {daysBetween(now, upcoming.date) === 1 ? 'amanhã' : WEEKDAYS[upcoming.date.getDay()].toLowerCase()} às {upcoming.first.start}</span>
-        </p>
-      )}
-      <Recap subjects={subjects} now={now} />
-    </Card>
+      {today.length > 1 && <DayTape today={today} main={item} subjects={subjects} now={now} />}
+    </section>
+  );
+}
+
+/** O número que a pessoa veio ver: "38 min" vira um 38 enorme com a unidade pequena ao lado. */
+function Countdown({ value, caption }: { value: string; caption: string }) {
+  const [n, unit] = value.split(' ');
+  return (
+    <p className="shrink-0 md:text-right">
+      <span className="flex items-baseline gap-2 md:justify-end">
+        <span className={cx('num', unit ? 'text-[clamp(5.5rem,11vw,9.5rem)]' : 'text-[clamp(4rem,8vw,7rem)]')}>{n}</span>
+        {unit && <span className="num text-2xl md:text-4xl">{unit}</span>}
+      </span>
+      <span className="mt-2 block text-[15px] font-medium">{caption}</span>
+    </p>
+  );
+}
+
+/** Sem aula pela frente: feriado, dia livre ou aulas encerradas, com a próxima e o que rolou na última. */
+function Rest({ subjects, now, holiday, over }: { subjects: Subject[]; now: Date; holiday?: string; over: boolean }) {
+  const upcoming = nextSchoolDay(subjects, now);
+  const when = upcoming && (daysBetween(now, upcoming.date) === 1 ? 'amanhã' : WEEKDAYS[upcoming.date.getDay()].toLowerCase());
+  return (
+    <section className="grid gap-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" aria-label="Seu dia">
+      <div className="relative flex min-h-64 flex-col justify-between gap-8 overflow-hidden rounded-2xl bg-tertiary-container p-6 text-on-tertiary-container md:p-8 lg:rounded-r-sm">
+        <Shape shape="sunny" size={300} spin className="pointer-events-none absolute -top-24 -right-24 opacity-15" />
+        <div className="relative">
+          <p className="flex items-center gap-2 text-sm font-semibold"><Icon name={holiday ? 'celebration' : 'weekend'} size={20} fill />{holiday ? 'Feriado' : over ? 'Por hoje é só' : 'Dia livre'}</p>
+          <h2 className="mt-2 text-[clamp(2rem,4.2vw,3.25rem)] leading-[1.06] font-semibold tracking-[-0.025em] text-balance">{holiday ?? (over ? 'Aulas encerradas' : 'Sem aulas hoje')}</h2>
+        </div>
+        {upcoming && (
+          <Link to={`/disciplinas/${upcoming.first.code}`} className="relative block w-fit rounded-md">
+            <span className="block text-sm font-medium opacity-85">Próxima aula, {when}</span>
+            <span className="num mt-3 block text-[3.25rem]">{upcoming.first.start}</span>
+            <span className="mt-2.5 block font-semibold">{upcoming.first.subject}</span>
+          </Link>
+        )}
+      </div>
+      <div className="rounded-2xl bg-surface-container p-5 md:p-7 lg:rounded-l-sm"><Recap subjects={subjects} now={now} /></div>
+    </section>
   );
 }
 
@@ -219,7 +244,7 @@ function useReasonFor(subjects: Subject[]) {
 
 const hhmm = (ts?: number) => (ts ? time(new Date(ts)) : '');
 
-/** Acompanha a aula em andamento: em andamento → registrada (todos com presença) → falta lançada. */
+/** Acompanha a aula em andamento: esperando a chamada → registrada (todos com presença) → falta lançada. */
 function LiveStatus({ item, subject, now }: { item: ClassItem; subject?: Subject; now: Date }) {
   const checks = useAttendance();
   const aulas = useSemesterAulas().data;
@@ -228,83 +253,21 @@ function LiveStatus({ item, subject, now }: { item: ClassItem; subject?: Subject
   const check = attendanceFor(item.code, date, checks);
   const { state, faltas } = lessonState(subject ? lessonOn(aulas, subject, date) : null, check);
   const prof = turma?.professores[0] ? shortName(turma.professores[0].nome).split(' ')[0] : 'o professor';
+  const seen = hhmm(state === 'absent' ? check?.absentAt : check?.registeredAt);
 
   const head = state === 'absent'
-    ? { icon: 'cancel', title: 'Você recebeu falta', text: `${faltas} ${faltas === 1 ? 'falta lançada' : 'faltas lançadas'} nesta aula no SUAP.` }
+    ? { icon: 'cancel', cls: 'bg-error text-on-error', title: 'Você recebeu falta', text: `${faltas} ${faltas === 1 ? 'falta lançada' : 'faltas lançadas'} nesta aula no SUAP.` }
     : state === 'present'
-      ? { icon: 'check_circle', title: 'Você recebeu presença', text: 'Aula registrada sem falta. Fica assim até aparecer uma falta no SUAP.' }
-      : { icon: 'hourglass_empty', title: 'Aguardando o registro', text: `Quando ${prof} registrar a chamada no SUAP, você já começa com presença.` };
-
-  const steps: { label: string; hint: string; done: boolean; tone?: 'error' | 'success' }[] = [
-    { label: 'Aula rolando', hint: `desde ${item.start}`, done: true },
-    { label: 'Aula registrada', hint: state === 'none' ? 'aguardando' : `visto às ${hhmm(check?.registeredAt) || '—'}`, done: state !== 'none', tone: state !== 'none' ? 'success' : undefined },
-    state === 'absent'
-      ? { label: 'Falta lançada', hint: `visto às ${hhmm(check?.absentAt) || '—'}`, done: true, tone: 'error' }
-      : { label: 'Sem falta', hint: state === 'present' ? 'até agora' : 'após o registro', done: false },
-  ];
+      ? { icon: 'check', cls: 'bg-success text-on-success', title: 'Você recebeu presença', text: 'Aula registrada sem falta. Fica assim até aparecer uma falta no SUAP.' }
+      : { icon: 'hourglass_empty', cls: 'bg-black/10 dark:bg-white/15', title: 'Aguardando a chamada', text: `Quando ${prof} registrar a aula no SUAP, você já começa com presença.` };
 
   return (
-    <div className="relative rounded-2xl bg-black/10 p-3.5 dark:bg-white/10">
-      <ol className="flex items-start">
-        {steps.map((st, i) => (
-          <li key={st.label} className="relative flex flex-1 flex-col items-center gap-1 text-center">
-            {i > 0 && <span className={cx('absolute top-3.5 right-1/2 h-0.5 w-full bg-current', steps[i - 1].done && st.done ? 'opacity-70' : 'opacity-20')} />}
-            <span className={cx('relative z-10 flex size-7 items-center justify-center rounded-full',
-              st.tone === 'error' ? 'bg-error text-on-error' : st.tone === 'success' ? 'bg-success text-on-success' : st.done ? 'bg-white/60 dark:bg-black/30' : 'border border-current/40')}>
-              <Icon name={st.tone === 'error' ? 'close' : st.done ? 'check' : 'more_horiz'} size={16} weight={600} />
-            </span>
-            <span className="text-xs leading-tight font-medium">{st.label}</span>
-            <span className="text-[11px] leading-tight opacity-75">{st.hint}</span>
-          </li>
-        ))}
-      </ol>
-      <m.div key={state} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EMPHASIZED }} className="mt-3 flex items-start gap-2.5 border-t border-current/15 pt-3">
-        <Icon name={head.icon} size={22} fill className={state === 'none' ? 'animate-pulse' : undefined} />
-        <div className="min-w-0">
-          <p className="leading-tight font-semibold">{head.title}</p>
-          <p className="mt-0.5 text-sm opacity-85">{head.text}</p>
-          {check?.checkedAt ? <p className="mt-1 text-[11px] opacity-65">Conferido no SUAP às {hhmm(check.checkedAt)} · atualiza sozinho</p> : null}
-        </div>
-      </m.div>
-    </div>
-  );
-}
-
-/** Aulas de hoje que já acabaram, com o resultado de cada uma (presença, falta ou sem registro e o porquê). */
-function History({ subjects, now }: { subjects: Subject[]; now: Date }) {
-  const checks = useAttendance();
-  const aulas = useSemesterAulas().data;
-  const reasonFor = useReasonFor(subjects);
-  const date = isoDay(now);
-  const mm = nowMin(now);
-  const byCode = new Map(subjects.map((s) => [s.code, s]));
-  const ended = classesOn(subjects, now.getDay()).filter((c) => toMin(c.end) <= mm);
-  if (!ended.length) return null;
-
-  return (
-    <div className="relative rounded-2xl bg-black/10 p-3.5 dark:bg-white/10">
-      <p className="mb-2 flex items-center gap-1.5 text-xs font-medium tracking-wide uppercase opacity-80"><Icon name="history" size={16} />{ended.length === 1 ? 'Aula anterior' : 'Hoje até agora'}</p>
-      <ul className="flex flex-col gap-2">
-        {ended.map((c) => {
-          const s = byCode.get(c.code);
-          const { state, faltas } = lessonState(s ? lessonOn(aulas, s, date) : null, attendanceFor(c.code, date, checks));
-          const verdict = state === 'absent'
-            ? { icon: 'cancel', text: faltas === 1 ? 'Você levou falta' : `Você levou ${faltas} faltas` }
-            : state === 'present' ? { icon: 'check_circle', text: 'Você recebeu presença' }
-            : { icon: 'help', text: 'Aula sem registro no SUAP' };
-          return (
-            <li key={c.code + c.start} className="flex items-start gap-2.5 text-sm">
-              <Icon name={verdict.icon} size={20} fill className="mt-0.5 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate"><b className="font-semibold">{c.subject}</b> <span className="opacity-70 tabular">· {c.start}–{c.end}</span></p>
-                <p className="font-medium">{verdict.text}</p>
-                {state === 'none' && s && <p className="mt-0.5 text-xs opacity-80">{reasonFor(s, date)}</p>}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <m.div key={state} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EMPHASIZED }}
+      className="relative mt-6 flex items-start gap-3 border-t border-current/20 pt-4 md:mt-8 md:items-center">
+      <span className={cx('flex size-9 shrink-0 items-center justify-center rounded-full', head.cls)}><Icon name={head.icon} size={20} weight={600} /></span>
+      <p className="min-w-0 flex-1 text-sm leading-5"><b className="font-semibold">{head.title}.</b> {head.text}</p>
+      {(seen || check?.checkedAt) && <p className="shrink-0 text-xs font-medium opacity-80 tabular max-md:hidden">{state !== 'none' && seen ? `visto às ${seen}` : `conferido às ${hhmm(check?.checkedAt)}`}</p>}
+    </m.div>
   );
 }
 
@@ -341,17 +304,17 @@ function Recap({ subjects, now }: { subjects: Subject[]; now: Date }) {
       if (rows.length) title = `Última aula · ${relativeDay(d, now)}`;
     }
   }
-  if (!rows.length) return null;
+  if (!rows.length) return <Empty icon="history_edu" title="Nenhuma aula lançada nos últimos dias" />;
 
   return (
-    <div className="mt-5 border-t border-outline-variant pt-4">
-      <p className="mb-2 flex items-center gap-1.5 text-sm font-medium text-on-surface-variant"><Icon name="history_edu" size={18} className="text-primary" />{title}</p>
-      <ul className="flex flex-col gap-1.5">
+    <div>
+      <p className="mb-1 text-lg font-medium first-letter:uppercase">{title}</p>
+      <ul className="divide-y divide-outline-variant/50">
         {rows.map(({ s, day, lesson, check }, i) => {
           const { state, faltas } = lessonState(lesson, check);
           return (
           <m.li key={s.code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06, duration: 0.3, ease: EMPHASIZED }}>
-            <Tap to={`/disciplinas/${s.code}`} className="flex items-start gap-3 rounded-xl bg-surface-container-high px-3.5 py-3">
+            <Tap to={`/disciplinas/${s.code}`} className="flex items-start gap-3 rounded-md py-3.5">
               <span className={cx('mt-1.5 size-2.5 shrink-0 rounded-full', TONES[subjectTone(s)].color)} />
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 leading-snug font-medium">{s.name}</p>
@@ -373,102 +336,98 @@ function LessonBadge({ state, faltas }: { state: LessonState; faltas: number }) 
   return <Badge tone="warning"><Icon name="help" size={14} /><span className="hidden sm:inline">sem registro</span></Badge>;
 }
 
-/**
- * O dia inteiro numa linha (só no celular, onde a lista "Aulas de hoje" não aparece): cada aula é um ponto na
- * hora em que começa; as que já passaram ficam apagadas e a de agora, cheia.
- */
-function DayRail({ today, now }: { today: ClassItem[]; now: Date }) {
-  if (today.length < 2) return null;
-  const mm = nowMin(now);
-  return (
-    <ol className="relative mt-auto flex gap-2 rounded-2xl bg-black/10 px-3 py-2.5 md:hidden dark:bg-white/10" aria-label="Aulas de hoje">
-      {today.map((c) => {
-        const past = toMin(c.end) <= mm;
-        const live = toMin(c.start) <= mm && mm < toMin(c.end);
-        return (
-          <li key={c.code + c.start} className={cx('min-w-0 flex-1', past && 'opacity-55')}>
-            <span className="flex items-center gap-1.5">
-              <span className={cx('size-2 shrink-0 rounded-full', live ? 'bg-current ring-2 ring-current/30' : past ? 'bg-current' : 'border-[1.5px] border-current')} />
-              <span className="text-xs font-semibold tabular">{c.start}</span>
-              <span className="h-px min-w-0 flex-1 bg-current opacity-25" />
-            </span>
-            <span className="mt-0.5 block truncate text-xs opacity-85">{c.subject}</span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function NextUp({ item }: { item: ClassItem }) {
-  return (
-    <div className="mt-auto flex items-center gap-3 rounded-full bg-black/10 py-2 pr-4 pl-2 max-md:hidden dark:bg-white/10">
-      <span className="flex size-9 items-center justify-center rounded-full bg-white/40 dark:bg-black/20"><Icon name="skip_next" size={20} fill /></span>
-      <span className="min-w-0 flex-1 truncate text-sm">Depois: <b className="font-semibold">{item.subject}</b></span>
-      <span className="text-sm font-medium tabular">{item.start}</span>
-    </div>
-  );
-}
-
-function ClassHero({ item, tone, label, live, children }: { item: ClassItem; tone: Tone; label: string; live?: boolean; children: ReactNode }) {
-  const t = TONES[tone];
-  return (
-    <Tap to={`/disciplinas/${item.code}`} className={cx('flex h-full flex-col rounded-2xl p-5 md:min-h-80 md:p-6', t.container, t.onContainer)}>
-      <Shape shape="cookie" size={300} spin className="pointer-events-none absolute -right-20 -bottom-24 opacity-15" />
-      <div className="relative flex items-start justify-between gap-3">
-        <Badge className="bg-white/50 !text-current dark:bg-black/25">
-          {live && <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60" /><span className="relative size-2 rounded-full bg-current" /></span>}
-          {label}
-        </Badge>
-        <Icon name="arrow_outward" />
-      </div>
-      <p className="relative mt-3 text-[26px] leading-8 font-semibold tracking-tight md:text-[40px] md:leading-[48px]">{item.subject}</p>
-      <div className="relative mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium opacity-90">
-        <span className="flex items-center gap-1"><Icon name="schedule" size={18} />{item.start} – {item.end}</span>
-        {item.room && <span className="flex items-center gap-1"><Icon name="location_on" size={18} />{item.room}</span>}
-      </div>
-      <Teacher code={item.code} />
-      <div className="relative flex flex-1 flex-col gap-3 md:gap-4">{children}</div>
-    </Tap>
-  );
-}
-
-/** Foto e nome do professor da aula (vem do cache da turma; some se não houver). */
+/** Professor da aula, com a foto (vem do cache da turma; some se não houver). */
 function Teacher({ code }: { code: string }) {
   const { data } = useTurma(code);
   const p = data?.professores[0];
   if (!p) return null;
   return (
-    <m.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EMPHASIZED }}
-      className="relative mt-3 flex w-fit items-center gap-2 rounded-full bg-white/40 py-1 pr-3.5 pl-1 text-sm dark:bg-black/20">
-      {p.foto ? <img src={p.foto} alt="" width={28} height={28} className="size-7 rounded-full object-cover object-top" /> : <Icon name="person" size={20} />}
-      <span>com <b className="font-semibold">{shortName(p.nome)}</b>{data!.professores.length > 1 && ` +${data!.professores.length - 1}`}</span>
-    </m.div>
+    <span className="flex items-center gap-1.5">
+      {p.foto ? <img src={p.foto} alt="" width={28} height={28} className="size-7 rounded-full object-cover object-top" /> : <Icon name="person" size={20} fill />}
+      {shortName(p.nome)}{data!.professores.length > 1 && ` +${data!.professores.length - 1}`}
+    </span>
   );
 }
 
-/** Mostrador em arco com o andamento da aula. */
-function Dial({ progress, center, caption }: { progress: number; center: string; caption: string }) {
-  const W = 300, H = 160, cx0 = W / 2, cy0 = H - 14, r = 128;
-  const p = Math.max(0, Math.min(1, progress));
-  const a = Math.PI * (1 - p);
-  const kx = cx0 + r * Math.cos(a), ky = cy0 - r * Math.sin(a);
-  const arc = `M ${cx0 - r} ${cy0} A ${r} ${r} 0 0 1 ${cx0 + r} ${cy0}`;
+const ATTENDANCE_BADGE: Record<AttendanceCheck['status'], { icon: string; label: string; fill?: boolean }> = {
+  pending: { icon: 'help', label: 'sem registro' },
+  present: { icon: 'check_circle', label: 'presença', fill: true },
+  absent: { icon: 'cancel', label: 'falta', fill: true },
+  unregistered: { icon: 'help', label: 'SUAP não lançou' },
+};
+
+/** Janela longa entre aulas não toma a fita inteira: conta no máximo isto (em minutos de largura). */
+const MAX_GAP = 50;
+
+/**
+ * As aulas de hoje numa fita, na proporção do tempo: a largura de cada bloco é a duração, os vãos são os intervalos
+ * e a etiqueta marca a hora de agora. No celular a fita fica de pé, em linhas, sem repetir a aula do cartão (`main`).
+ */
+function DayTape({ today, main, subjects, now }: { today: ClassItem[]; main: ClassItem; subjects: Subject[]; now: Date }) {
+  const mm = nowMin(now);
+  const byCode = new Map(subjects.map((s) => [s.code, s]));
+  const checks = useAttendance();
+  const aulas = useSemesterAulas().data;
+  const reasonFor = useReasonFor(subjects);
+  const date = isoDay(now);
+
+  // Trechos da fita em ordem: aula, intervalo, aula... `w` é a largura relativa
+  const parts: { from: number; to: number; w: number; item?: ClassItem }[] = [];
+  today.forEach((c, i) => {
+    const from = toMin(c.start), to = toMin(c.end), prev = i ? toMin(today[i - 1].end) : from;
+    if (from > prev) parts.push({ from: prev, to: from, w: Math.min(from - prev, MAX_GAP) });
+    parts.push({ from, to, w: to - from, item: c });
+  });
+  const total = parts.reduce((a, p) => a + p.w, 0);
+  const at = parts.reduce((a, p) => a + p.w * Math.max(0, Math.min(1, (mm - p.from) / (p.to - p.from))), 0) / total;
+
   return (
-    <div className="relative mx-auto mt-4 w-full max-w-[320px]">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full overflow-visible">
-        <path d={arc} fill="none" stroke="currentColor" strokeOpacity=".2" strokeWidth="12" strokeLinecap="round" />
-        <m.path d={arc} fill="none" stroke="currentColor" strokeWidth="12" strokeLinecap="round"
-          initial={{ pathLength: 0 }} animate={{ pathLength: p }} transition={{ duration: 1.3, ease: EMPHASIZED }} />
-        <m.g initial={{ x: cx0 - r, y: cy0 }} animate={{ x: kx, y: ky }} transition={{ duration: 1.3, ease: EMPHASIZED }}>
-          <circle r="16" fill="currentColor" />
-          <circle r="6" fill="var(--md-surface)" />
-        </m.g>
-      </svg>
-      <div className="absolute inset-x-0 bottom-2 text-center">
-        <p className="text-[44px] leading-none font-semibold tracking-tight tabular">{center}</p>
-        <p className="mt-1 text-sm font-medium opacity-80">{caption}</p>
-      </div>
+    <div className="relative mt-1">
+      <ol className="flex flex-col gap-1 max-md:overflow-hidden max-md:rounded-b-2xl md:flex-row md:gap-0" aria-label="Aulas de hoje">
+        {parts.map((p, i) => {
+          const c = p.item;
+          if (!c) {
+            const gap = p.to - p.from;
+            return (
+              <li key={i} style={{ flexGrow: p.w }} className={cx('min-w-1 basis-0 items-center justify-center text-center text-xs text-on-surface-variant max-md:hidden md:flex', gap < 40 && 'text-transparent')} aria-label={`${formatDuration(gap)} de intervalo`}>
+                {gap >= 40 && <span>{formatDuration(gap)}<br />livre</span>}
+              </li>
+            );
+          }
+          const s = byCode.get(c.code);
+          const t = TONES[s ? subjectTone(s) : toneFor(c.code)];
+          const past = p.to <= mm;
+          const live = p.from <= mm && mm < p.to;
+          const lesson = (past || live) && s ? lessonOn(aulas, s, date) : null;
+          const check = past || live ? attendanceFor(c.code, date, checks) : undefined;
+          const { state } = lessonState(lesson, check);
+          // Aula em andamento só ganha selo quando já foi registrada; depois de acabar, sem registro também aparece
+          const status: AttendanceCheck['status'] | undefined = state !== 'none' ? (state === 'absent' ? 'absent' : 'present') : past ? (check?.status === 'unregistered' ? 'unregistered' : 'pending') : undefined;
+          const badge = status && ATTENDANCE_BADGE[status];
+          const detail = lesson?.conteudo || (past && state === 'none' && s ? reasonFor(s, date) : c.room || 'Sala não informada');
+          return (
+            <li key={i} style={{ flexGrow: p.w }} className={cx('min-w-0 md:basis-0', c === main && 'max-md:hidden')}>
+              <Tap to={`/disciplinas/${c.code}`} className={cx('flex h-full items-center gap-x-4 rounded-sm px-5 py-3 md:min-h-32 md:flex-col md:items-stretch md:gap-1 md:p-4',
+                i === parts.length - 1 && 'md:rounded-br-2xl', i === 0 && 'md:rounded-bl-2xl',
+                live ? cx(t.color, t.on) : past ? 'bg-surface-container text-on-surface-variant' : cx(t.container, t.onContainer))}>
+                {live && <Fill value={(mm - p.from) / (p.to - p.from)} />}
+                <p className="flex w-11 shrink-0 items-center justify-between text-sm font-semibold tabular md:w-auto">
+                  {c.start}
+                  {badge && <span className="flex items-center gap-1 text-xs font-medium max-md:hidden"><Icon name={badge.icon} size={18} fill={badge.fill} className={status === 'absent' ? 'text-error' : status === 'present' && !live ? 'text-success' : undefined} />{badge.label}</span>}
+                </p>
+                <div className="min-w-0 flex-1 md:flex md:flex-col">
+                  <p className="truncate leading-snug font-semibold md:line-clamp-2 md:text-[17px] md:whitespace-normal">{c.subject}</p>
+                  <p className={cx('text-xs leading-4 font-medium opacity-85 md:mt-auto md:line-clamp-2 md:pt-2', past ? 'line-clamp-2' : 'truncate')}>{detail}</p>
+                </div>
+                {badge && <span title={badge.label} className="md:hidden"><Icon name={badge.icon} size={20} fill={badge.fill} className={status === 'absent' ? 'text-error' : status === 'present' && !live ? 'text-success' : undefined} /><span className="sr-only">{badge.label}</span></span>}
+              </Tap>
+            </li>
+          );
+        })}
+      </ol>
+      {at > 0 && at < 1 && (
+        <span className="pointer-events-none absolute top-full z-10 -mt-3 -translate-x-1/2 rounded-full bg-on-surface px-2 py-0.5 text-xs font-semibold text-surface ring-4 ring-surface tabular max-md:hidden" style={{ left: `${at * 100}%` }} aria-hidden>{time(now)}</span>
+      )}
     </div>
   );
 }
@@ -479,7 +438,7 @@ const VERDICT: Record<SkipVerdict, { title: string; icon: string; shape: 'flower
   yes: { title: 'Pode faltar', icon: 'check', shape: 'flower', bg: 'text-success', fg: 'text-on-success' },
   tight: { title: 'Pode, mas no limite', icon: 'priority_high', shape: 'clover', bg: 'text-warning', fg: 'text-on-warning' },
   no: { title: 'Melhor não faltar', icon: 'close', shape: 'cookie', bg: 'text-error', fg: 'text-on-error' },
-  noclass: { title: 'Não tem aula', icon: 'beach_access', shape: 'sunny', bg: 'text-tertiary', fg: 'text-on-tertiary' },
+  noclass: { title: 'Não tem aula', icon: 'weekend', shape: 'sunny', bg: 'text-outline-variant', fg: 'text-on-surface' },
 };
 /** Os mesmos veredictos no modo zueira. */
 const VERDICT_ZUEIRA: Record<SkipVerdict, string> = { yes: 'pode, vai com deus', tight: 'pode, mas reflita', no: 'não. senta lá', noclass: 'nem tem aula, relaxa' };
@@ -503,54 +462,58 @@ function SkipCard({ subjects, now }: { subjects: Subject[]; now: Date }) {
   const worst = items[0];
 
   return (
-    <Card variant="filled" className="flex h-full flex-col rounded-2xl p-5">
-      <div className="flex items-center gap-2">
-        <Icon name="help" className="text-primary" fill />
-        <h2 className="text-[22px] leading-7 font-medium">Posso faltar?</h2>
-      </div>
-      <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">
-        {options.map((o) => <Chip key={o.key} label={o.label} selected={o.key === opt.key} onClick={() => setSel(o.key)} />)}
-      </div>
+    <section className="flex h-full flex-col">
+      <SectionHeader title="Posso faltar?" />
+      <Card className="flex flex-1 flex-col rounded-2xl p-3 md:p-4">
+        {/* A resposta de cada dia já aparece aqui, sem precisar tocar */}
+        <div className="grid grid-cols-6 gap-1" role="group" aria-label="Escolha o dia">
+          {options.map((o) => {
+            const vd = VERDICT[canSkip(subjects, o.day).verdict];
+            const on = o.key === opt.key;
+            return (
+              <button key={o.key} onClick={() => setSel(o.key)} aria-pressed={on} aria-label={`${o.label}: ${vd.title}`}
+                className="state relative flex flex-col items-center gap-2 rounded-lg pt-2.5 pb-3">
+                {on && <m.span layoutId="skip-day" transition={spring} className="absolute inset-0 -z-10 rounded-lg bg-surface-container-highest" />}
+                <span className={cx('text-xs font-medium', on ? 'text-on-surface' : 'text-on-surface-variant')}>{o.label}</span>
+                <Shape shape={vd.shape} size={36} className={vd.bg}><Icon name={vd.icon} size={20} weight={600} className={vd.fg} /></Shape>
+              </button>
+            );
+          })}
+        </div>
 
-      <AnimatePresence mode="wait" initial={false}>
-        <m.div key={opt.key} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.25, ease: EMPHASIZED }} className="mt-4 flex flex-1 flex-col">
-          <div className="flex items-center gap-4">
-            <m.span initial={{ scale: 0.5, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }}>
-              <Shape shape={v.shape} size={64} className={v.bg}><Icon name={v.icon} size={32} weight={600} className={v.fg} /></Shape>
-            </m.span>
-            <div className="min-w-0">
-              <p className="text-2xl leading-8 font-semibold tracking-tight">{zueira ? VERDICT_ZUEIRA[verdict] : v.title}</p>
-              <p className="text-sm text-on-surface-variant">
-                {verdict === 'noclass' ? `${opt.label === 'Hoje' || opt.label === 'Amanhã' ? opt.label : WEEKDAYS[opt.day]} está livre.`
-                  : verdict === 'no' ? `${worst.s.name} passaria do limite.`
-                  : verdict === 'tight' ? `${worst.s.name} ficaria com ${worst.leftAfter} ${worst.leftAfter === 1 ? 'falta livre' : 'faltas livres'}.`
-                  : `Todas as matérias do dia continuam com folga.`}
-              </p>
-            </div>
-          </div>
-          {items.length > 0 && (
-            <ul className="mt-4 flex flex-col gap-1.5">
-              {items.map(({ s, lessons, leftAfter }) => (
-                <li key={s.code} className="flex items-center gap-3 rounded-lg bg-surface-container-low px-3 py-2 text-sm">
-                  <span className={cx('size-2.5 shrink-0 rounded-full', TONES[subjectTone(s)].color)} />
-                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                  <span className="text-on-surface-variant tabular">−{lessons}</span>
-                  <span className={cx('w-24 text-right font-medium tabular', leftAfter < 0 ? 'text-error' : leftAfter <= 2 ? 'text-warning' : 'text-success')}>
-                    {leftAfter < 0 ? `estoura ${-leftAfter}` : `sobram ${leftAfter}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </m.div>
-      </AnimatePresence>
-    </Card>
+        <AnimatePresence mode="wait" initial={false}>
+          <m.div key={opt.key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2, ease: EMPHASIZED }} className="flex flex-1 flex-col px-2 pt-5 pb-1">
+            <p className="text-[36px] leading-10 font-semibold tracking-tight md:text-[44px] md:leading-[48px]">{zueira ? VERDICT_ZUEIRA[verdict] : v.title}</p>
+            <p className="mt-2 text-base text-on-surface-variant">
+              {verdict === 'noclass' ? `${opt.label === 'Hoje' || opt.label === 'Amanhã' ? opt.label : WEEKDAYS[opt.day]} está livre.`
+                : verdict === 'no' ? `${worst.s.name} passaria do limite.`
+                : verdict === 'tight' ? `${worst.s.name} ficaria com ${worst.leftAfter} ${worst.leftAfter === 1 ? 'falta livre' : 'faltas livres'}.`
+                : `Todas as matérias do dia continuam com folga.`}
+            </p>
+            {items.length > 0 && (
+              <ul className="mt-6 divide-y divide-outline-variant/50 border-t border-outline-variant/50">
+                {items.map(({ s, lessons, leftAfter }) => (
+                  <li key={s.code} className="flex items-center gap-3 py-3 text-sm">
+                    <span className={cx('size-2.5 shrink-0 rounded-full', TONES[subjectTone(s)].color)} />
+                    <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                    <span className="text-on-surface-variant tabular max-sm:hidden">{lessons} {lessons === 1 ? 'aula' : 'aulas'}</span>
+                    <span className={cx('w-20 text-right font-semibold tabular', leftAfter < 0 ? 'text-error' : leftAfter <= 2 ? 'text-warning' : 'text-success')}>
+                      {leftAfter < 0 ? `estoura ${-leftAfter}` : `sobram ${leftAfter}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </m.div>
+        </AnimatePresence>
+      </Card>
+    </section>
   );
 }
 
 // ---------- Números ----------
 
-function Stats({ subjects, now, wide }: { subjects?: Subject[]; now: Date; wide?: boolean }) {
+function Stats({ subjects, now }: { subjects?: Subject[]; now: Date }) {
   const { current } = usePeriod();
   const { data: freq } = useFrequencia(current);
   const { data: cal } = useCalendario(current);
@@ -559,109 +522,44 @@ function Stats({ subjects, now, wide }: { subjects?: Subject[]; now: Date; wide?
   const estimated = !!subjects?.some(hasPartial);
   const stage = currentStage(cal, subjects, now);
   const hol = nextHoliday(holidays, now);
+  const low = avg !== null && avg < PASS;
+  const freqLow = !!freq && freq.percentual_frequencia < 75;
+  const days = <span className="num ml-1 text-sm">d</span>;
 
   return (
-    <div className={cx('grid h-full grid-cols-2 gap-2 md:gap-3', wide && 'md:grid-cols-4 xl:grid-cols-2')}>
-      <StatTile icon="grade" label="Média geral" hint={avg !== null && avg < PASS ? 'abaixo de 60' : estimated ? 'até agora, com parciais' : 'até agora'}>
-        <Ring value={(avg ?? 0) / 100} size={56} stroke={6} color={avg !== null && avg < PASS ? 'var(--c-warning)' : 'var(--md-primary)'}>
-          <span className="flex items-baseline text-lg font-semibold">{estimated && avg !== null && <span className="text-sm opacity-70">~</span>}<CountUp value={avg !== null ? Math.round(avg) : null} /></span>
-        </Ring>
-      </StatTile>
-      <StatTile icon="how_to_reg" label="Frequência" hint={freq ? `${freq.total_faltas} faltas` : ' '}>
-        <Ring value={(freq?.percentual_frequencia ?? 0) / 100} size={56} stroke={6} color={freq && freq.percentual_frequencia < 75 ? 'var(--md-error)' : 'var(--c-success)'}>
-          <CountUp value={freq?.percentual_frequencia ?? null} className="text-base font-semibold" suffix="%" />
-        </Ring>
-      </StatTile>
-      <StatTile icon="flag" label={stage ? `${stage.n}ª etapa` : 'Etapa'} hint={stage?.end ? `até ${stage.end.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')}` : stage ? 'em andamento' : 'sem calendário'}>
-        <p className="text-[26px] leading-none font-semibold tracking-tight whitespace-nowrap tabular md:text-[32px]">
-          {stage?.daysLeft !== null && stage?.daysLeft !== undefined ? <><CountUp value={stage.daysLeft} /><span className="text-sm font-medium text-on-surface-variant md:text-base"> d<span className="max-md:hidden">ias</span></span></> : stage ? `${stage.n}ª` : '–'}
-        </p>
-      </StatTile>
-      <StatTile icon="celebration" label="Feriado" hint={hol ? hol.name : 'nenhum no ano'}>
-        <p className="text-[26px] leading-none font-semibold tracking-tight whitespace-nowrap tabular md:text-[32px]">
-          {hol ? hol.days === 0 ? 'Hoje' : <><CountUp value={hol.days} /><span className="text-sm font-medium text-on-surface-variant md:text-base"> d<span className="max-md:hidden">ias</span></span></> : '–'}
-        </p>
-      </StatTile>
+    <dl className="grid grid-cols-4 divide-x divide-outline-variant/60 md:flex">
+      <Figure label="Média geral" hint={low ? 'abaixo de 60' : estimated ? 'com parciais' : 'até agora'} tone={low ? 'text-warning' : undefined}>
+        {estimated && avg !== null && <span className="opacity-60">~</span>}<CountUp value={avg !== null ? Math.round(avg) : null} />
+      </Figure>
+      <Figure label="Presença" hint={freq ? `${freq.total_faltas} faltas` : ' '} tone={freqLow ? 'text-error' : undefined}>
+        <CountUp value={freq?.percentual_frequencia ?? null} suffix="%" />
+      </Figure>
+      <Figure label={stage ? `${stage.n}ª etapa` : 'Etapa'} hint={stage?.end ? `até ${stage.end.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')}` : stage ? 'em andamento' : 'sem calendário'}>
+        {stage?.daysLeft !== null && stage?.daysLeft !== undefined ? <><CountUp value={stage.daysLeft} />{days}</> : stage ? `${stage.n}ª` : '–'}
+      </Figure>
+      <Figure label="Feriado" hint={hol ? hol.name : 'nenhum no ano'}>
+        {hol ? hol.days === 0 ? 'Hoje' : <><CountUp value={hol.days} />{days}</> : '–'}
+      </Figure>
+    </dl>
+  );
+}
+
+function Figure({ label, hint, tone, children }: { label: string; hint: string; tone?: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 px-3 first:pl-0 last:pr-0 md:w-36 md:px-5">
+      <dt className="truncate text-xs font-medium text-on-surface-variant">{label}</dt>
+      <dd className={cx('num text-[26px] whitespace-nowrap md:text-[34px]', tone)}>{children}</dd>
+      <dd className="truncate text-xs text-on-surface-variant" title={hint}>{hint}</dd>
     </div>
-  );
-}
-
-function StatTile({ icon, label, hint, children }: { icon: string; label: string; hint: string; children: ReactNode }) {
-  return (
-    <Card variant="filled" className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 rounded-2xl p-3 md:flex md:min-h-36 md:flex-col md:items-stretch md:justify-between md:gap-3 md:p-4">
-      <p className="flex min-w-0 items-center gap-1.5 self-end text-sm font-medium text-on-surface-variant max-md:col-start-2 max-md:row-start-1 md:self-auto"><span className="shrink-0 max-md:hidden"><Icon name={icon} size={18} className="text-primary" fill /></span><span className="truncate">{label}</span></p>
-      <div className="flex items-center max-md:col-start-1 max-md:row-span-2 max-md:row-start-1 max-md:min-w-14 max-md:justify-center">{children}</div>
-      <p className="truncate self-start text-xs text-on-surface-variant max-md:col-start-2 max-md:row-start-2 md:self-auto">{hint}</p>
-    </Card>
-  );
-}
-
-// ---------- Aulas de hoje ----------
-
-const ATTENDANCE_BADGE: Record<AttendanceCheck['status'], { icon: string; textClass: string; label: string; fill?: boolean; pulse?: boolean }> = {
-  pending: { icon: 'help', textClass: 'text-warning', label: 'sem registro' },
-  present: { icon: 'check_circle', textClass: 'text-success', label: 'presença confirmada', fill: true },
-  absent: { icon: 'cancel', textClass: 'text-error', label: 'falta registrada', fill: true },
-  unregistered: { icon: 'help', textClass: 'text-warning', label: 'SUAP não lançou' },
-};
-
-function DayList({ subjects, now }: { subjects: Subject[]; now: Date }) {
-  const today = classesOn(subjects, now.getDay());
-  const mm = nowMin(now);
-  const byCode = new Map(subjects.map((s) => [s.code, s]));
-  const checks = useAttendance();
-  const aulas = useSemesterAulas().data;
-  const reasonFor = useReasonFor(subjects);
-  const date = isoDay(now);
-
-  return (
-    <section className="h-full">
-      <SectionHeader title="Aulas de hoje" icon="schedule" action={<Button variant="text" size="sm" to="/horario">Semana</Button>} />
-      {!today.length ? (
-        <Card variant="filled" className="rounded-2xl"><Empty icon="event_available" title="Sem aulas hoje" /></Card>
-      ) : (
-        <div className="flex flex-col gap-1 overflow-hidden rounded-2xl">
-          {today.map((c) => {
-            const s = byCode.get(c.code);
-            const t = TONES[s ? subjectTone(s) : toneFor(c.code)];
-            const past = toMin(c.end) <= mm;
-            const live = toMin(c.start) <= mm && mm < toMin(c.end);
-            const lesson = (past || live) && s ? lessonOn(aulas, s, date) : null;
-            const check = past || live ? attendanceFor(c.code, date, checks) : undefined;
-            const { state } = lessonState(lesson, check);
-            // Aula em andamento só ganha selo quando já foi registrada; depois de acabar, sem registro também aparece
-            const status: AttendanceCheck['status'] | undefined = state !== 'none' ? (state === 'absent' ? 'absent' : 'present') : past ? (check?.status === 'unregistered' ? 'unregistered' : 'pending') : undefined;
-            const badge = status ? ATTENDANCE_BADGE[status] : undefined;
-            return (
-              <Tap key={c.code + c.start} to={`/disciplinas/${c.code}`} className={cx('flex items-center gap-3 rounded-sm px-4 py-3', live ? cx(t.container, t.onContainer) : 'bg-surface-container', past && !badge && 'opacity-60')}>
-                <div className="w-12 shrink-0 text-sm leading-tight tabular">
-                  <p className="font-semibold">{c.start}</p>
-                  <p className="text-xs opacity-70">{c.end}</p>
-                </div>
-                <span className={cx('h-10 w-1 shrink-0 rounded-full', t.color)} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{c.subject}</p>
-                  <p className={cx('text-xs opacity-75', lesson?.conteudo || (past && state === 'none') ? 'line-clamp-2' : 'truncate')}>{lesson?.conteudo || (past && state === 'none' && s ? reasonFor(s, date) : c.room || 'Sala não informada')}</p>
-                </div>
-                {live && <Badge tone="primary">agora</Badge>}
-                {badge && (
-                  <span className={cx('flex items-center gap-1 text-xs font-medium', badge.textClass)} title={badge.label}>
-                    <Icon name={badge.icon} size={18} fill={badge.fill} className={badge.pulse ? 'animate-pulse' : undefined} />
-                    <span className="hidden sm:inline">{badge.label}</span>
-                  </span>
-                )}
-              </Tap>
-            );
-          })}
-        </div>
-      )}
-    </section>
   );
 }
 
 // ---------- Para passar ----------
 
-/** Quanto falta para passar em cada matéria: da que pede mais para a que já está garantida. */
+/**
+ * Quanto falta para passar em cada matéria, da que pede mais para a que já está garantida: a barra é a nota que
+ * falta tirar, de 0 a 100. As faltas livres vêm junto e ganham cor quando estão acabando.
+ */
 function PassBoard({ subjects }: { subjects: Subject[] }) {
   const { current } = usePeriod();
   const { data: parciais } = useParciais(current);
@@ -672,75 +570,56 @@ function PassBoard({ subjects }: { subjects: Subject[] }) {
   if (!rows.length) return null;
 
   return (
-    <section>
-      <SectionHeader title="Para passar" icon="target" action={<Button variant="text" size="sm" to="/disciplinas">Matérias</Button>} />
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {rows.map(({ s, plan }) => {
+    <section className="flex h-full flex-col">
+      <SectionHeader title="Para passar" action={<Button variant="text" size="sm" to="/disciplinas">Ver matérias</Button>} />
+      <Card className="flex flex-1 flex-col divide-y divide-outline-variant/50 overflow-hidden rounded-2xl">
+        {rows.map(({ s, plan }, i) => {
           const { o, etapa } = plan;
           const t = TONES[subjectTone(s)];
-          let big: ReactNode = '–', caption = '', tone = 'text-on-surface';
+          let big: ReactNode = '–', caption = '', tone = 'text-on-surface', bar: number | null = null;
           switch (o.kind) {
             case 'needs':
-              if (o.needed > 100) { big = <Icon name="trending_down" size={30} />; caption = 'rumo à final'; tone = 'text-error'; }
-              else { big = o.needed; caption = o.stagesLeft > 1 ? 'em cada etapa' : `na N${etapa}`; tone = o.needed > 75 ? 'text-warning' : 'text-on-surface'; }
+              if (o.needed > 100) { big = <Icon name="trending_down" size={30} />; caption = 'rumo à final'; tone = 'text-error'; bar = 100; }
+              else { big = o.needed; caption = o.stagesLeft > 1 ? 'em cada etapa' : `na N${etapa}`; tone = o.needed > 75 ? 'text-warning' : 'text-on-surface'; bar = o.needed; }
               break;
-            case 'final': big = o.needed ?? '–'; caption = 'na prova final'; tone = 'text-warning'; break;
+            case 'final': big = o.needed ?? '–'; caption = 'na prova final'; tone = 'text-warning'; bar = o.needed; break;
             case 'secured': big = <Icon name="verified" size={30} fill />; caption = 'garantida'; tone = 'text-success'; break;
             case 'passed': big = Math.round(o.average); caption = 'aprovado'; tone = 'text-success'; break;
             case 'failed': big = <Icon name="cancel" size={30} fill />; caption = 'reprovado'; tone = 'text-error'; break;
-            case 'empty': big = PASS; caption = 'em cada etapa'; break;
+            case 'empty': big = PASS; caption = 'em cada etapa'; bar = PASS; break;
           }
-          const brief = stageBrief(plan);
+          const brief = stageBrief(plan) ?? (o.kind === 'passed' || o.kind === 'secured' ? 'nada mais a fazer nas notas' : o.kind === 'final' ? `média ${Math.round(o.average)}` : null);
+          const lvl = absenceLevel(s);
+          const left = s.limit - s.absences;
           return (
-            <Tap key={s.code} to={`/disciplinas/${s.code}`} className="flex items-center gap-3 rounded-2xl bg-surface-container px-4 py-3">
-              <span className={cx('h-11 w-1 shrink-0 rounded-full', t.color)} />
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 leading-snug font-medium">{s.name}</p>
-                <p className="truncate text-xs text-on-surface-variant">{brief ?? (o.kind === 'passed' || o.kind === 'secured' ? 'nada mais a fazer nas notas' : o.kind === 'final' ? `média ${Math.round(o.average)}` : ' ')}</p>
-              </div>
-              <div className={cx('shrink-0 text-right leading-none', tone)}>
-                <p className="flex justify-end text-[30px] font-semibold tracking-tight tabular">{big}</p>
-                <p className="mt-1 text-[11px] font-medium whitespace-nowrap text-on-surface-variant">{caption}</p>
-              </div>
-            </Tap>
+            <div key={s.code} className="flex-1">
+              <Tap to={`/disciplinas/${s.code}`} className="flex h-full items-center gap-4 rounded-none px-4 py-3.5 md:px-5">
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 leading-snug font-medium">{s.name}</p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] text-on-surface-variant">
+                    {brief && <span>{brief}</span>}
+                    {s.limit > 0 && (
+                      <span className={cx('flex items-center gap-1', lvl === 'safe' ? 'max-md:hidden' : cx('font-semibold', levelColor[lvl].text))}>
+                        {lvl !== 'safe' && <Icon name="warning" size={15} fill />}
+                        {left < 0 ? `${-left} ${left === -1 ? 'falta' : 'faltas'} acima do limite` : left === 0 ? 'no limite de faltas' : `${left} ${left === 1 ? 'falta livre' : 'faltas livres'}`}
+                      </span>
+                    )}
+                  </p>
+                  {bar !== null && (
+                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-container-highest" aria-hidden>
+                      <m.div className={cx('h-full rounded-full', t.color)} initial={{ width: 0 }} animate={{ width: `${bar}%` }} transition={{ duration: 0.9, ease: EMPHASIZED, delay: 0.1 + i * 0.06 }} />
+                    </div>
+                  )}
+                </div>
+                <div className={cx('w-24 shrink-0 text-right', tone)}>
+                  <p className="num flex justify-end text-[34px]">{big}</p>
+                  <p className="mt-1.5 text-xs font-medium whitespace-nowrap text-on-surface-variant">{caption}</p>
+                </div>
+              </Tap>
+            </div>
           );
         })}
-      </div>
-    </section>
-  );
-}
-
-// ---------- Fique de olho ----------
-
-function Attention({ subjects }: { subjects: Subject[] }) {
-  const items = subjects
-    .map((s) => ({ s, lvl: absenceLevel(s), o: outlook(s) }))
-    .filter(({ lvl, o }) => lvl !== 'safe' || o.kind === 'final' || (o.kind === 'needs' && o.needed > 75))
-    .sort((a, b) => (a.s.limit - a.s.absences) - (b.s.limit - b.s.absences));
-
-  return (
-    <section className="h-full">
-      <SectionHeader title="Fique de olho" icon="visibility" action={<Button variant="text" size="sm" to="/disciplinas">Matérias</Button>} />
-      {items.length === 0 ? (
-        <Card variant="filled" className="flex items-center gap-3 rounded-2xl p-4 md:gap-4 md:p-5">
-          <Shape shape="flower" size={40} className="text-success"><Icon name="verified" size={20} className="text-on-success" fill /></Shape>
-          <p className="text-sm">Tudo sob controle: nenhuma matéria perto do limite de faltas ou abaixo da média.</p>
-        </Card>
-      ) : (
-        <div className="flex flex-col gap-1 overflow-hidden rounded-2xl">
-          {items.slice(0, 5).map(({ s, lvl, o }) => (
-            <Tap key={s.code} to={`/disciplinas/${s.code}`} className="rounded-sm bg-surface-container px-4 py-3">
-              <div className="mb-2 flex items-center gap-2">
-                <span className={cx('size-2.5 shrink-0 rounded-full', TONES[subjectTone(s)].color)} />
-                <p className="min-w-0 flex-1 truncate font-medium">{s.name}</p>
-                {o.kind === 'final' && <Badge tone="warning">prova final</Badge>}
-                {o.kind === 'needs' && o.needed > 75 && <Badge tone={o.needed > 100 ? 'error' : 'warning'}>precisa {o.needed}</Badge>}
-              </div>
-              <AbsenceMeter used={s.absences} limit={s.limit} level={lvl} />
-            </Tap>
-          ))}
-        </div>
-      )}
+      </Card>
     </section>
   );
 }
@@ -801,7 +680,7 @@ function News({ subjects }: { subjects: Subject[] }) {
 
 // ---------- Prazos ----------
 
-function Deadlines() {
+function Deadlines({ wide }: { wide?: boolean }) {
   const linked = classroom.linked;
   const { data: avaliacoes, loading } = useAvaliacoes();
   const { data: tasks } = useTasks(linked && classroom.tokenValid);
@@ -813,17 +692,50 @@ function Deadlines() {
     .slice(0, 5);
 
   return (
-    <section className="h-full">
-      <SectionHeader title="Próximos prazos" icon="event" action={<Button variant="text" size="sm" to="/agenda">Agenda</Button>} />
+    <section>
+      <SectionHeader title="Próximos prazos" action={<Button variant="text" size="sm" to="/agenda">Ver agenda</Button>} />
       {loading ? <Skeleton className="h-40" /> : list.length === 0 ? (
         <Card variant="filled" className="rounded-2xl">
           <Empty icon="event_available" title="Nada nos próximos 14 dias" action={!linked && <Button variant="tonal" size="sm" icon="add_link" to="/agenda">Conectar Classroom</Button>} />
         </Card>
       ) : (
-        <div className="flex flex-col gap-1 overflow-hidden rounded-2xl">{list.map((d) => <DeadlineRow key={d.id} d={d} />)}</div>
+        <>
+          <div className={cx('flex flex-col gap-1 overflow-hidden rounded-2xl', wide && 'xl:hidden')}>{list.map((d) => <DeadlineRow key={d.id} d={d} />)}</div>
+          {wide && (
+            <ol className="relative hidden gap-5 xl:grid" style={{ gridTemplateColumns: `repeat(${Math.max(list.length, 4)}, minmax(0, 1fr))` }}>
+              <span className="absolute inset-x-1 top-[7px] h-0.5 rounded-full bg-outline-variant/60" aria-hidden />
+              {list.map((d) => <DeadlineStop key={d.id} d={d} now={now} />)}
+            </ol>
+          )}
+        </>
       )}
     </section>
   );
+}
+
+/** Uma parada na linha dos próximos dias (telas largas). */
+function DeadlineStop({ d, now }: { d: Deadline; now: Date }) {
+  const n = daysBetween(now, d.date!);
+  const urgent = n <= 1;
+  const tone = d.late ? 'text-error' : urgent ? 'text-warning' : 'text-on-surface-variant';
+  const body = (
+    <>
+      <span className={cx('block size-4 rounded-full ring-4 ring-surface', d.late ? 'bg-error' : urgent ? 'bg-warning' : 'bg-primary')} />
+      <span className="mt-4 flex items-end gap-2.5">
+        <span className="num text-[44px]">{d.date!.getDate()}</span>
+        <span className="text-[13px] leading-[1.15] font-medium">
+          <span className="block text-on-surface-variant">{d.date!.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</span>
+          <span className={cx('block font-semibold', tone)}>{d.late ? 'atrasada' : relativeDay(d.date!, now)}{d.hasTime && !d.late && `, ${time(d.date!)}`}</span>
+        </span>
+      </span>
+      <span className="mt-3 line-clamp-3 block leading-[1.35] font-medium">{d.title}</span>
+      <span className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[13px] text-on-surface-variant">
+        {d.source === 'classroom' ? <ClassroomGlyph size={15} className="shrink-0" /> : <Icon name={d.icon} size={16} className="shrink-0" />}
+        <span className="truncate">{d.source === 'suap' && `${d.kind}, `}{d.subject}</span>
+      </span>
+    </>
+  );
+  return <li className="relative">{d.link ? <a href={d.link} target="_blank" rel="noreferrer" className="block rounded-md transition-opacity hover:opacity-80">{body}</a> : body}</li>;
 }
 
 /**
@@ -860,3 +772,4 @@ export function DeadlineRow({ d }: { d: Deadline }) {
   );
   return d.link ? <Tap href={d.link} className="rounded-sm">{body}</Tap> : body;
 }
+

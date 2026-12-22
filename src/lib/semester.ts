@@ -99,8 +99,8 @@ export function retrospective(aulas: Aula[], subjects: Subject[], official?: Fre
 
 // ---------- Previsão de formatura ----------
 
-const semIndex = (ano: number, periodo: number) => ano * 2 + (periodo - 1);
-const semLabel = (i: number) => `${Math.floor(i / 2)}.${(i % 2) + 1}`;
+export const semIndex = (ano: number, periodo: number) => ano * 2 + (periodo - 1);
+export const semLabel = (i: number) => `${Math.floor(i / 2)}.${(i % 2) + 1}`;
 
 export type Forecast = {
   pace: number; // horas por semestre concluído

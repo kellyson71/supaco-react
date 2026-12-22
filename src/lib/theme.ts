@@ -248,6 +248,8 @@ export function buildVars(seedHexValue: string, dark: boolean, prefs: Prefs = DE
   vars['--shape'] = String(SHAPE[prefs.shape]);
   vars['--text-scale'] = String(TEXT[prefs.text]);
   vars['--app-font'] = FONTS[prefs.font];
+  // Os números grandes têm fonte própria, menos quando a pessoa escolhe outra letra para o app
+  vars['--num-font'] = prefs.font === 'padrao' ? `'Supaco Num', ${FONTS.padrao}` : FONTS[prefs.font];
   return vars;
 }
 
