@@ -5,7 +5,8 @@ import { ENTRADAS, ORDEM } from '../lib/formas';
 import { texto, type Cena } from '../lib/retro';
 import { trofeuSrc } from '../lib/trofeus';
 import { useThemeState } from '../lib/theme';
-import { BATIDA, Relogio } from '../lib/ritmo';
+import { Trilha } from './retro/Trilha';
+import { BATIDA, compassos, Relogio } from '../lib/ritmo';
 import { contarAcao } from '../lib/uso';
 import { memesOn, useVibe } from '../lib/vibe';
 import { cenarioEm, Tela, tempos } from './retro/Cenas';
@@ -52,15 +53,15 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
   const ultima = i === cenas.length - 1;
   const c = cenas[i];
   const t = texto(c, { nome, zueira, semente });
-  const { chamada, total } = tempos(c, t, zueira, memesOn(vibe));
+  const { chamada, total, fim } = compassos(p.desde, tempos(c, t, zueira, memesOn(vibe)));
   const { resumo } = cenas[cenas.length - 1] as Extract<Cena, { tipo: 'fim' }>;
   const quem = { nome, zueira, convite: { ano: resumo.ano, perfil: resumo.perfil, dia: resumo.dia, nome }, pausar: () => setPausa(true) };
 
-  const ir = (dir: 1 | -1) => {
+  const ir = (dir: 1 | -1, desde = relogio.agora()) => {
     const n = Math.max(0, Math.min(cenas.length - 1, i + dir));
     if (n === i) return;
     setB(0);
-    setP({ i: n, dir, desde: relogio.agora() });
+    setP({ i: n, dir, desde });
     setPausa(false);
   };
 
@@ -89,13 +90,13 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
     let id = 0;
     const tique = () => {
       const s = relogio.agora() - p.desde;
-      if (!ultima && s >= total) { ir(1); return; }
+      if (!ultima && s >= total) { ir(1, s - total < 0.1 ? fim : p.desde + s); return; }
       setB(Math.min(PRONTA - 1, Math.floor(s < chamada ? (s / chamada) * FATO : FATO + (s - chamada) / BATIDA)));
       id = requestAnimationFrame(tique);
     };
     id = requestAnimationFrame(tique);
     return () => cancelAnimationFrame(id);
-  }, [p, parado]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [p, parado, chamada, total]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const antes = document.activeElement as HTMLElement | null;
@@ -156,6 +157,7 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
         </div>
         <div className="mt-2 flex justify-end gap-1">
           {podeMandar && <button type="button" aria-label="Mandar esta parte" onClick={abrirFolha} className="state pointer-events-auto mr-1 inline-flex h-11 items-center gap-1.5 rounded-full border-2 border-current px-4 text-[15px] font-semibold"><Icon name="share" size={20} />Mandar</button>}
+          {!parado && <Trilha relogio={relogio} pausa={pausa} final={ultima ? p.desde : undefined} />}
           {!ultima && !parado && <Botao icon={pausa ? 'play_arrow' : 'pause'} label={pausa ? 'Continuar' : 'Pausar'} onClick={() => setPausa((v) => !v)} />}
           <Botao icon="close" label="Fechar" onClick={onClose} />
         </div>

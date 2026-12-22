@@ -14,3 +14,11 @@ export class Relogio {
   iniciar() { this.desde ??= performance.now(); }
   pausar() { this.antes = this.agora(); this.desde = null; }
 }
+
+/** O toque manual é imediato. O fato volta à grade e a próxima troca cai no início de um compasso. */
+export function compassos(desde: number, minimo: { chamada: number; total: number }) {
+  const acima = (s: number, passo: number) => Math.ceil(s / passo - 1e-8) * passo;
+  const fato = acima(desde + minimo.chamada, BATIDA);
+  const fim = acima(fato + (minimo.total - minimo.chamada), 4 * BATIDA);
+  return { chamada: fato - desde, total: fim - desde, fim };
+}
