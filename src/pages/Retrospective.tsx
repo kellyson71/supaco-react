@@ -23,6 +23,7 @@ import { trofeus } from '../lib/trofeus';
 import { Stories } from '../components/Stories';
 import { PresenceCalendar } from '../components/PresenceCalendar';
 import { Button, Card, CountUp, cx, EMPHASIZED, Empty, Icon, IconButton, Ring, Shape, Skeleton, type ShapeName } from '../components/ui';
+import { Assinatura } from '../components/retro/Assinatura';
 
 export function Retrospective() {
   const { current } = usePeriod();
@@ -223,7 +224,7 @@ function ShareCard({ r, label }: { r: Retro; label: string }) {
           {r.topGrade ? <Stat value={String(r.topGrade.grade)} label="melhor nota" /> : <Stat value={String(r.days)} label="dias de aula" />}
         </div>
         {r.words.length > 0 && <p className="relative mt-5 line-clamp-2 text-sm opacity-90">Foi sobre {r.words.slice(0, 3).map((w) => w.word).join(', ')}.</p>}
-        <p className="relative mt-5 text-xs font-semibold tracking-wide opacity-75">supaco.vercel.app</p>
+        <Assinatura ano={label} className="relative mt-5 text-[7px]" />
       </div>
       <div className="text-center md:text-left">
         <p className="text-[28px] leading-9 font-semibold tracking-tight">Mostra pra turma</p>

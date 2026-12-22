@@ -10,6 +10,7 @@ import type { Quem } from './Cenas';
 import { Cartao, Mandar } from './Final';
 import { useMemes } from './Memes';
 import { Chamada, em, Fala, FATO, golpe, Letras, Palco, PRONTA, surge, tom, useBatida } from './tempo';
+import { Assinatura } from './Assinatura';
 
 type Virada = Extract<Cena, { tipo: 'virada' }>;
 type Linhas = [string, string][];
@@ -126,11 +127,11 @@ export function CartaoVirada({ ref, fonte = '9px', c, quem, frase, esconde, hero
         {!esconde && <p className={cx('num absolute inset-x-0 top-[0.34em] flex justify-center text-[17em]', heroi && c.para < 100 && 'gap-[0.34em]')} style={{ color: '#7a1636' }}><span>{s.slice(0, -1)}</span><span>{s.slice(-1)}</span></p>}
         {heroi && <img src="/retro/heroi.webp" alt="" className="absolute top-[2.4em] left-1/2 h-[31em] w-auto max-w-none -translate-x-[63%]" />}
         <div className="absolute inset-x-0 bottom-0 h-[31em]" style={{ background: 'linear-gradient(transparent, #3a0a22 38%)' }} />
-        <div className="absolute inset-x-0 bottom-0 p-[2.6em]">
+        <div className="absolute inset-x-0 bottom-0 p-[2.4em] pb-[1.8em]">
           <p className="text-[6em] leading-[0.92] font-semibold tracking-[-0.05em]">Reviravolta acadêmica</p>
           <p className="mt-[0.5em] text-[2.3em] leading-[1.15] font-medium text-balance">{frase}</p>
           {!esconde && <p className="mt-[0.5em] text-[2.1em] leading-[1.15] font-semibold text-balance" style={{ color: AURORA.ouro }}>{c.nome}: de {c.de} a {c.para}</p>}
-          <p className="mt-[0.9em] flex justify-between text-[1.6em] font-semibold"><span>{quem.nome}, {inst.sigla} {quem.convite.ano}</span><span>supaco.vercel.app</span></p>
+          <Assinatura ano={quem.convite.ano} de={`${quem.nome}, ${inst.sigla}`} className="mt-[1.1em]" />
         </div>
       </div>
     </Cartao>

@@ -12,6 +12,7 @@ import { tamanho } from '../Cinetico';
 import { CORES, Personagem } from '../Personagem';
 import { Icon } from '../ui';
 import { Chamada, em, FATO, golpe, Letras, PRONTA, surge, useBatida } from './tempo';
+import { Assinatura } from './Assinatura';
 
 /** Poucos cartões e sem arrancada: menos de um por segundo, para não cansar a vista. */
 const PAROU = 14, ALVO = 5;
@@ -114,15 +115,14 @@ export function CartaoTipo({ ref, fonte = '9px', perfil, dia, ano, nome, frase, 
   const titulo = nomeDoPerfil(perfil, dia);
   return (
     <Cartao ref={ref} perfil={perfil} fonte={fonte}>
-      <div className="flex h-full flex-col p-[2.6em]">
-        <p className="flex justify-between font-semibold"><span className="text-[1.7em]">{nome}, {ano}</span><span className="text-[1.7em]">{inst.sigla}</span></p>
+      <div className="flex h-full flex-col p-[2.4em] pt-[1.6em] pb-[1.8em]">
         <Personagem tipo={perfil} className="mx-auto min-h-0 w-[26em] flex-1" />
         <p className="leading-[0.95] font-semibold tracking-[-0.045em]"><span style={{ fontSize: `${Math.min(6, 62 / Math.max(...titulo.split(' ').map((w) => w.length), titulo.length / 2)).toFixed(2)}em` }}>{titulo}</span></p>
         <p className="mt-[0.5em] text-[2.2em] leading-[1.15] font-semibold text-balance">{frase}</p>
         <div className="mt-[1.6em] grid grid-cols-2 gap-[1.4em] border-t-[0.2em] border-current pt-[1.2em]">
           {[['Superpoder', poder], ['Ponto fraco', fraco]].map(([k, x]) => <div key={k}><p className="text-[1.5em] font-semibold">{k}</p><p className="mt-[0.1em] text-[1.75em] leading-[1.15] font-medium">{x}</p></div>)}
         </div>
-        <p className="mt-[0.9em] text-[1.6em] font-semibold">Qual é o seu? supaco.vercel.app</p>
+        <Assinatura ano={ano} de={`${nome}, ${inst.sigla}`} className="mt-[1.3em]" />
       </div>
     </Cartao>
   );
@@ -135,9 +135,9 @@ function CartaoAno({ ref, r, nome }: { ref: Ref<HTMLDivElement>; r: Resumo; nome
   return (
     <Cartao ref={ref} perfil={r.perfil} fonte="calc(var(--f) / 50)">
       <p aria-hidden className="num absolute -top-[0.06em] -left-[0.04em] text-[12em] opacity-15">{r.ano}</p>
-      <div className="relative flex h-[16.5em] items-end justify-between px-[2.4em]">
-        <div className="min-w-0 flex-1 pb-[0.4em]"><p className="text-[1.6em] font-semibold">{nome} {inst.em}</p><p className="mt-[0.2em] leading-[0.96] font-semibold tracking-[-0.04em]"><span style={{ fontSize: titulo.length > 20 ? '3em' : '3.6em' }}>{titulo}</span></p></div>
-        <Personagem tipo={r.perfil} className="-mr-[1em] h-[17em] w-[17em] shrink-0" />
+      <div className="relative flex h-[13.6em] items-end justify-between px-[2.4em]">
+        <div className="min-w-0 flex-1 pb-[0.4em]"><p className="leading-[0.96] font-semibold tracking-[-0.04em]"><span style={{ fontSize: titulo.length > 20 ? '3em' : '3.6em' }}>{titulo}</span></p></div>
+        <Personagem tipo={r.perfil} className="-mr-[1em] h-[14.5em] w-[14.5em] shrink-0" />
       </div>
       <div className="relative mt-[1.3em] grid gap-[1.6em] px-[2.4em]" style={{ gridTemplateColumns: listas.length > 1 ? '1.35fr 1fr' : '1fr' }}>
         {listas.map(([k, l]) => (
@@ -152,7 +152,7 @@ function CartaoAno({ ref, r, nome }: { ref: Ref<HTMLDivElement>; r: Resumo; nome
           {r.destaques.map((d) => <div key={d.nome} className="max-w-[9em]"><p className="num text-[3em]">{d.valor}</p><p className="mt-[0.35em] text-[1.25em] leading-[1.15] font-semibold">{d.nome}</p></div>)}
         </div>
         {r.comparacao && <p className="mt-[0.9em] text-[1.4em] leading-[1.25] font-medium">Nesse tempo, {r.comparacao.antes} {r.comparacao.nome} <span className="whitespace-nowrap">{vezes(r.comparacao.vezes)}.</span></p>}
-        <p className="mt-[0.8em] text-[1.25em] font-semibold">supaco.vercel.app</p>
+        <Assinatura ano={r.ano} de={`${nome}, ${inst.sigla}`} className="mt-[1.1em]" />
       </div>
     </Cartao>
   );

@@ -23,6 +23,7 @@ import { useMemes } from './Memes';
 import { fala } from './Professores';
 import { CartaoVirada } from './Reviravolta';
 import { Batida, golpe, PRONTA } from './tempo';
+import { Assinatura } from './Assinatura';
 
 type ComImagem = Exclude<Cena, { tipo: 'abertura' | 'fim' }>;
 export const cenaTemImagem = (c: Cena): c is ComImagem => c.tipo !== 'abertura' && c.tipo !== 'fim';
@@ -113,7 +114,7 @@ function Imagem({ ref, c, t, quem, k, esconde }: Props) {
             {!['premios', 'professores', 'faltas', 'placar', 'professor'].includes(c.tipo) && !/(^|\P{L})(você|seus?|suas?)(?!\p{L})/iu.test(t.depois) && <p className="text-[2.3em] leading-[1.15] font-semibold text-balance">{t.depois}</p>}
           </>
         )}
-        <p className="mt-[1em] flex justify-between text-[1.6em] font-semibold"><span>{quem.nome}, {inst.sigla} {quem.convite.ano}</span><span>supaco.vercel.app</span></p>
+        <Assinatura ano={quem.convite.ano} de={`${quem.nome}, ${inst.sigla}`} className="mt-[1.1em]" />
       </div>
     </div>
   );
@@ -196,7 +197,7 @@ function Arte({ c, esconde }: { c: Exclude<ComImagem, { tipo: 'perfil' }>; escon
     );
     case 'duelo': return (
       <div className="enche flex h-full items-end gap-[1.6em]">{[c.alta, c.baixa].map((x, n) => (
-        <div key={n} style={{ height: `${Math.max(62, x.media)}%` }} className={cx('flex min-w-0 flex-1 flex-col justify-between rounded-[1.8em] p-[1.6em]', n ? 'bg-[var(--c-orange)] text-[var(--c-orange-on)]' : 'bg-[var(--c-teal)] text-[var(--c-teal-on)]')}>
+        <div key={n} style={{ height: `${Math.max(76, x.media)}%` }} className={cx('flex min-w-0 flex-1 flex-col justify-between rounded-[1.8em] p-[1.6em]', n ? 'bg-[var(--c-orange)] text-[var(--c-orange-on)]' : 'bg-[var(--c-teal)] text-[var(--c-teal-on)]')}>
           <p className="num text-[6em]">{x.media}</p><p className="line-clamp-3 text-[2em] leading-[1.15] font-semibold">{esconde ? (n ? 'A outra' : 'A preferida') : x.nome}</p></div>))}</div>
     );
     case 'virada': return esconde ? <Subida /> : <><div className="flex items-baseline gap-[2em]"><p className="num text-[7em] opacity-55">{c.de}</p><p className="num text-[13em]">{c.para}</p></div><p className="mt-[1em] text-[1.9em] leading-[1.2] font-semibold">{c.nome}</p></>;
