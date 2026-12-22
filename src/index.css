@@ -240,4 +240,8 @@ button.ano-dia[aria-pressed='true'] > i { outline: 2px solid currentColor; outli
 
 /* Recortes da retrospectiva: contorno branco de figurinha, e o herói que se desfaz embaixo */
 .recortado { filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 -3px 0 #fff); }
-.heroi { mask-image: linear-gradient(#000 82%, transparent); }
+.heroi { mask-image: linear-gradient(#000 74%, transparent 97%), linear-gradient(90deg, transparent 3%, #000 19%, #000 86%, transparent 98%); mask-composite: intersect; }
+/* Os raios do amanhecer, largos e lentos: giram uma volta a cada dois minutos */
+.raios { background: repeating-conic-gradient(#fff3da 0 9deg, transparent 9deg 24deg); opacity: 0.13; mask-image: radial-gradient(closest-side, #000 12%, transparent 62%); animation: gira-raios 120s linear infinite; }
+@keyframes gira-raios { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .raios { animation: none; } }

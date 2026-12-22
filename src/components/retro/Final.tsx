@@ -97,8 +97,8 @@ export function Mandar({ cartao, arquivo, convite, style, aoTocar, frase: dita }
   return (
     <div onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
       <div className="flex flex-wrap gap-2 md:gap-2.5">
-        <button type="button" onClick={() => void mandar('imagem')} style={style} className="state inline-flex h-12 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-semibold md:h-14 md:gap-2 md:px-7 md:text-base"><Icon name={estado === 'indo' ? 'progress_activity' : 'image'} size={22} />{estado === 'indo' ? 'Gerando' : 'Mandar imagem'}</button>
-        <button type="button" onClick={() => void mandar('link')} className="state inline-flex h-12 items-center gap-1.5 rounded-full border-2 border-current px-3.5 text-[15px] font-semibold md:h-14 md:gap-2 md:px-7 md:text-base"><Icon name="link" size={22} />Mandar link</button>
+        <button type="button" onClick={() => void mandar('imagem')} style={style} className="state inline-flex h-12 items-center gap-1.5 rounded-full max-[375px]:gap-1 max-[375px]:text-sm px-3.5 text-[15px] font-semibold max-[375px]:px-3 md:h-14 md:gap-2 md:px-7 md:text-base"><Icon name={estado === 'indo' ? 'progress_activity' : 'image'} size={22} />{estado === 'indo' ? 'Gerando' : 'Mandar imagem'}</button>
+        <button type="button" onClick={() => void mandar('link')} className="state inline-flex h-12 items-center gap-1.5 rounded-full max-[375px]:gap-1 max-[375px]:text-sm border-2 border-current px-3.5 text-[15px] font-semibold max-[375px]:px-3 md:h-14 md:gap-2 md:px-7 md:text-base"><Icon name="link" size={22} />Mandar link</button>
       </div>
       <p role="status" className="mt-2 min-h-5 text-sm font-medium">{estado === 'salva' ? 'Imagem salva' : estado === 'copiado' ? 'Link copiado' : estado === 'erro' ? 'Não deu certo. Tente de novo.' : ''}</p>
     </div>

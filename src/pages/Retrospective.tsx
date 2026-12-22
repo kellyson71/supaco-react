@@ -134,7 +134,7 @@ function Capa() {
   const v = useVoz();
   const { data: eu } = useEu();
   const { ano, cenas, dados } = useRetro(now);
-  const premios = useMemo(() => (dados && cenas ? trofeus(dados) : []), [dados, cenas]);
+  const premios = useMemo(() => (dados && cenas ? cenas.find((c) => c.tipo === 'premios')?.trofeus ?? trofeus(dados) : []), [dados, cenas]);
   const mapa = cenas?.find((c) => c.tipo === 'mapa');
   // A história não muda no meio: se chegar dado novo, vale para a próxima vez
   const [tocando, setTocando] = useState<Cena[] | null>(null);

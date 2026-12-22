@@ -14,6 +14,10 @@ export type Trofeu = {
   serio: string; zueira: string;
   /** O número que rendeu o troféu, gravado na placa. */
   valor: string; medida: string;
+  /** O motivo em poucas palavras, para a lista. */
+  curto?: string;
+  /** Troféu (os três do palco e os lendários) ou medalha. */
+  taca: boolean;
   /** A matéria e o semestre, quando houver. */
   onde?: string;
   /** Quem dava a aula. Aparece só no app: a imagem compartilhada sai sem. */
@@ -32,7 +36,7 @@ export const TROFEUS: Record<string, Modelo> = {
   media: { nome: 'Postura de campeão', icon: 'star', metal: 'ouro', lado: 'voce', como: 'Ter média geral de 85 ou mais' },
   stonks: { nome: 'Stonks', icon: 'monitoring', metal: 'ouro', lado: 'voce', como: 'Subir a média de um semestre para o outro' },
   maratona: { nome: 'Corre, Forrest', icon: 'bolt', metal: 'ouro', lado: 'voce', como: 'Ir a 15 dias de aula seguidos' },
-  fiel: { nome: 'Lealdade nível Hachiko', icon: 'favorite', metal: 'ouro', lado: 'voce', como: 'Não faltar nenhuma vez numa matéria' },
+  fiel: { nome: 'Nível Hachiko', icon: 'favorite', metal: 'ouro', lado: 'voce', como: 'Não faltar nenhuma vez numa matéria' },
   limite: { nome: 'Cálculo de precisão', icon: 'target', metal: 'prata', lado: 'voce', como: 'Chegar perto do limite de faltas sem estourar' },
   cravou: { nome: 'Perfeitamente equilibrado', icon: 'contrast', metal: 'prata', lado: 'voce', como: 'Passar com a média exata' },
   raspou: { nome: 'Desviou da bala', icon: 'running_with_errors', metal: 'prata', lado: 'voce', como: 'Passar por poucos pontos' },
@@ -66,6 +70,12 @@ const FERIADOS: [string, RegExp, string][] = [
 ];
 const PESO: Record<Metal, number> = { prisma: 3, ouro: 2, prata: 1, bronze: 0 };
 
+/** O motivo na lista, quando a medida inteira não cabe em duas linhas. */
+const CURTO: Record<string, string> = {
+  reviravolta: 'na mesma matéria', evolucao: 'pontos na matéria', cravou: 'de média exata', fogo: 'notas baixas', aprovado: 'aprovações', stonks: 'pontos de média', presenca: 'de presença',
+  maratona: 'dias seguidos', fiel: 'aulas, zero falta', feriado: 'faltas no feriadão', independencia: 'faltas no feriadão', extra: 'aulas a mais', espera: 'dias sem a nota', reprise: 'a mesma aula', amigo: 'aulas juntos',
+};
+
 export function trofeus({ ano, semestres, feriados, professores, hoje = isoDay() }: DadosRetro): Trofeu[] {
   const aulas = semestres.flatMap((s) => s.aulas), dias = presenceByDay(aulas);
   const materias: MateriaDoAno[] = semestres.flatMap((x) => x.subjects.map((s) => ({ s, semestre: x.label })));
@@ -75,7 +85,7 @@ export function trofeus({ ano, semestres, feriados, professores, hoje = isoDay()
   const ganhos: { peso: number; t: Trofeu }[] = [];
   const dar = (id: string, valor: string | number, medida: string, serio: string, zueira: string, extra: { onde?: string; professor?: { nome: string; foto: string }; peso?: number } = {}) => {
     const { peso = 0, ...resto } = extra;
-    ganhos.push({ peso: PESO[TROFEUS[id].metal] + peso, t: { id, nome: TROFEUS[id].nome, valor: String(valor), medida, serio, zueira, ...resto } });
+    ganhos.push({ peso: PESO[TROFEUS[id].metal] + peso, t: { id, taca: false, curto: CURTO[id], nome: TROFEUS[id].nome, valor: String(valor), medida, serio, zueira, ...resto } });
   };
 
   // ---------- Notas ----------
@@ -166,8 +176,12 @@ export function trofeus({ ano, semestres, feriados, professores, hoje = isoDay()
   const amigo = professoresDoAno(materias, professores).find((p) => p.materias.length > 1 && p.aulas >= 30);
   if (amigo) dar('amigo', amigo.aulas, 'aulas com a mesma pessoa', `Foram ${amigo.materias.length} matérias juntos.`, 'nem com a família você passa tanto tempo', { professor: { nome: amigo.nome, foto: amigo.foto }, onde: amigo.materias.map((x) => x.nome).join(' e ') });
 
-  return ganhos.sort((a, b) => b.peso - a.peso).map((g) => g.t);
+  return comTacas(ganhos.sort((a, b) => b.peso - a.peso).map((g) => g.t));
 }
+
+export const PALCO = 3;
+/** Os três primeiros são troféus, e os lendários também. O resto é medalha. */
+export const comTacas = (l: Trofeu[]) => l.map((t, i) => ({ ...t, taca: i < PALCO || TROFEUS[t.id].metal === 'prisma' }));
 
 export type EstadoDoDia = 'aula' | 'falta' | 'feriado' | 'livre' | 'depois';
 export type DiaDoAno = { data: string; estado: EstadoDoDia };

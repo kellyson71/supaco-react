@@ -6,7 +6,7 @@ import { hash, mix } from './memes';
 import { presenceByDay, retrospective, streaks } from './semester';
 import { parseDay } from './dates';
 import { assuntosDoAno, emendas, maiorSequencia, professoresDoAno, reprises, saltosDoAno, semanas } from './retro-fatos';
-import { anoInteiro, TROFEUS, trofeus, type DiaDoAno, type Trofeu } from './trofeus';
+import { anoInteiro, comTacas, TROFEUS, trofeus, type DiaDoAno, type Trofeu } from './trofeus';
 import type { Aula, Frequencia, Parcial, Subject } from './suap';
 import { comparar, type Comparacao } from './comparacoes';
 import { nomeDoPerfil, PERFIS, type Perfil } from './perfis';
@@ -71,7 +71,7 @@ function noPalco(todos: Trofeu[], cenas: Base[]): Trofeu[] {
   const novos = [...todos.filter((t) => !ditos.has(t.id)), ...todos.filter((t) => ditos.has(t.id))];
   const palco = novos.slice(0, 3), aula = novos.find((t) => TROFEUS[t.id].lado === 'aulas' && !ditos.has(t.id));
   if (aula && !palco.includes(aula)) palco[2] = aula;
-  return [...palco, ...todos.filter((t) => !palco.includes(t))];
+  return comTacas([...palco, ...todos.filter((t) => !palco.includes(t))]);
 }
 
 const MAX = 7;
@@ -193,6 +193,7 @@ export function roteiro(dados: DadosRetro): Cena[] | null {
 }
 
 // ---------- Textos ----------
+const contaPremios = (l: Trofeu[]) => { const m = l.filter((t) => !t.taca).length; return `${l.length - m} troféus${m ? ` e ${m} ${m === 1 ? 'medalha' : 'medalhas'}` : ''}`; };
 
 const DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -253,8 +254,8 @@ export function texto(c: Cena, { nome, zueira, semente }: { nome: string; zueira
       ? t(`seu ${c.ano} inteiro, dia por dia`, `${c.dias.length} dias`, uma([`${c.livre} livres. e você jurando que não teve tempo`, `${c.aula} com aula. o resto foi "amanhã eu estudo"`, 'olhando de longe até parece organizado']))
       : t(`Seu ${c.ano} inteiro, dia por dia`, `${c.dias.length} dias`, `Teve aula em ${c.aula} deles.`);
     case 'premios': return zueira
-      ? t(`e o prêmio supaco ${c.ano} vai para…`, `${c.trofeus.length} troféus`, uma(['nenhum deles vale nota. eu conferi', 'discurso de agradecimento até 30 segundos', 'pode colocar no lattes']))
-      : t(`Os prêmios do seu ${c.ano}`, `${c.trofeus.length} troféus`, 'Toque em um deles para ver de perto.');
+      ? t(`e o prêmio supaco ${c.ano} vai para…`, contaPremios(c.trofeus), uma(['nenhum deles vale nota. eu conferi', 'discurso de agradecimento até 30 segundos', 'pode colocar no lattes']))
+      : t(`Os prêmios do seu ${c.ano}`, contaPremios(c.trofeus), 'Toque em um deles para ver de perto.');
     case 'professor': return zueira
       ? t('quem mais aguentou você', primeiro(c.nome), `${c.aulas} aulas juntos. ${uma(['já dá pra chamar pro aniversário', 'tem casamento que dura menos', 'manda um feliz natal'])}`)
       : t('Com quem você mais teve aula', primeiro(c.nome), `Foram ${c.aulas} aulas juntos.`);

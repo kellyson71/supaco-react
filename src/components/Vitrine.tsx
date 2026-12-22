@@ -12,15 +12,15 @@ import { cx, EMPHASIZED, Icon, Shape, type ShapeName } from './ui';
 /** O que a vitrine precisa saber de uma peça: serve para uma conquista e para um troféu do ano. */
 export type Vitrinavel = {
   id: string; nome: string; como: string; zueira: string; feita: boolean; onde?: string; passo?: { n: number; de: number };
-  valor?: string; medida?: string; professor?: { nome: string; foto: string };
+  valor?: string; medida?: string; curto?: string; /** Troféu do ano em forma de taça; as outras peças são medalhas. */ taca?: boolean; professor?: { nome: string; foto: string };
 };
 /** Como cada tipo de peça se desenha. */
 export type TipoDePeca = {
-  nome: string; largura: string; cartao: string; fundo: (id: string) => string; metal: (id: string) => Metal;
+  largura: string; cartao: string; fundo: (id: string) => string; metal: (id: string) => Metal;
   frente: (c: Vitrinavel, modo?: 'opaca' | 'falta' | 'imagem') => ReactNode; verso: (c: Vitrinavel, quem: string) => ReactNode;
 };
 const MEDALHA: TipoDePeca = {
-  nome: 'Medalha', largura: 'w-[min(72vw,40dvh,24rem)]', cartao: 'w-[220px]', fundo: fundoDe, metal: metalDe,
+  largura: 'w-[min(72vw,40dvh,24rem)]', cartao: 'w-[220px]', fundo: fundoDe, metal: metalDe,
   frente: (c, modo) => <Medalha id={c.id} apagada={modo === 'falta' ? true : modo === 'opaca' && modo} brilha={!modo} className="w-full" />,
   verso: (c, quem) => <Verso id={c.id} nome={c.nome} quem={quem} onde={c.onde} />,
 };
@@ -86,7 +86,7 @@ export function Vitrine({ itens, peca = MEDALHA, inicio = 0, entrega = false, av
   const metal = METAIS[peca.metal(c.id)];
   const cor = `color-mix(in srgb, ${peca.fundo(c.id)} ${c.feita ? 46 : 12}%, #0a0c10)`;
   return createPortal(
-    <m.div ref={box} role="dialog" aria-modal="true" aria-label={aberta ? c.nome : `${peca.nome} nova`} data-vitrine tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}
+    <m.div ref={box} role="dialog" aria-modal="true" aria-label={aberta ? c.nome : 'Medalha nova'} data-vitrine tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}
       onClick={() => { if (!aberta) setAto('aberta'); }} className="fixed inset-0 z-[95] overflow-hidden bg-[#0a0c10] text-white outline-none select-none">
       <AnimatePresence initial={false}>
         {/* A cor da medalha toma a tela quando ela abre */}
@@ -113,7 +113,7 @@ export function Vitrine({ itens, peca = MEDALHA, inicio = 0, entrega = false, av
           {aberta && (
             <m.div key={`t${vez}`} className="flex w-full flex-col items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: festa ? 0.25 : 0 }}>
               <p className="flex items-center gap-2 text-[15px] font-semibold" style={{ color: c.feita ? metal.cor[0] : undefined }}>
-                <span aria-hidden className="size-3 rounded-full" style={{ background: `linear-gradient(135deg, ${metal.cor[0]}, ${metal.cor[1]} 55%, ${metal.cor[2]})` }} />{peca === MEDALHA ? metal.nome : `Troféu ${metal.nome === 'Lendária' ? 'lendário' : `de ${metal.nome.toLowerCase()}`}`}{aviso && entrega ? `, ${aviso}` : ''}
+                <span aria-hidden className="size-3 rounded-full" style={{ background: `linear-gradient(135deg, ${metal.cor[0]}, ${metal.cor[1]} 55%, ${metal.cor[2]})` }} />{!c.taca ? (peca === MEDALHA ? metal.nome : metal.nome === 'Lendária' ? 'Medalha lendária' : `Medalha de ${metal.nome.toLowerCase()}`) : `Troféu ${metal.nome === 'Lendária' ? 'lendário' : `de ${metal.nome.toLowerCase()}`}`}{aviso && entrega ? `, ${aviso}` : ''}
               </p>
               <h2 className="mt-2 w-full">
                 <span className="sr-only">{c.nome}</span>
@@ -183,7 +183,7 @@ function Peca({ c, peca, quem, gira }: { c: Vitrinavel; peca: TipoDePeca; quem: 
       onPan={(_, info) => y.set(y.get() + info.delta.x * 0.7)}
       onPanEnd={(_, info) => vai(Math.round((y.get() + info.velocity.x * 0.16) / 180) * 180, info.velocity.x * 0.7)}
       onTap={() => vai(alvo.current + 180)}>
-      <m.div role="img" aria-label={`${peca.nome} ${c.nome}. Toque para ver o verso`} style={{ rotateY: y, transformPerspective: 1100, transformStyle: 'preserve-3d' }} className="relative">
+      <m.div role="img" aria-label={`${c.taca ? 'Troféu' : 'Medalha'} ${c.nome}. Toque para ver o verso`} style={{ rotateY: y, transformPerspective: 1100, transformStyle: 'preserve-3d' }} className="relative">
         <div style={face} className="drop-shadow-[0_24px_30px_rgb(0_0_0/.4)]">{peca.frente(c)}</div>
         <div style={{ ...face, transform: 'rotateY(180deg)' }} className="absolute inset-0">{peca.verso(c, quem)}</div>
       </m.div>

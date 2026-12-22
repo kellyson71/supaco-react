@@ -10,7 +10,7 @@ import { contarAcao } from '../lib/uso';
 import { memesOn, useVibe } from '../lib/vibe';
 import { cenarioEm, Tela, tempos } from './retro/Cenas';
 import { Fim, Tipo } from './retro/Final';
-import { VIROU } from './retro/Reviravolta';
+import { AURORA, VIROU } from './retro/Reviravolta';
 import { Batida, em, FATO, PRONTA, tom } from './retro/tempo';
 import { CORES } from './Personagem';
 import { cx, Icon } from './ui';
@@ -30,8 +30,9 @@ function corDoTopo(c: Cena, b: number, zueira: boolean): string | undefined {
   if (c.tipo === 'abertura' && b < 4) return 'var(--c-teal-on)';
   if (c.tipo === 'horas') return cenarioEm(c, b, zueira)?.tinta;
   if ((c.tipo === 'faltas' || c.tipo === 'placar') && b >= 4) return 'var(--c-orange-on)';
-  if (c.tipo === 'virada' && b >= (c.salvou ? VIROU : 4)) return 'var(--c-orange-on)';
-  if (c.tipo === 'perfil' && b >= 13) return CORES[c.perfil].tinta;
+  if (c.tipo === 'virada' && !c.salvou && b >= 4) return 'var(--c-orange-on)';
+  if (c.tipo === 'virada' && b >= VIROU) return AURORA.claro;
+  if (c.tipo === 'perfil' && b >= 14) return CORES[c.perfil].tinta;
 }
 
 /**
