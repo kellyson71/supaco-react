@@ -1,3 +1,4 @@
+import { inst } from '../lib/instituicao';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { m } from 'motion/react';
@@ -106,7 +107,7 @@ export function LessonSheet({ date, aulas, subjects, only, onClose }: Props) {
           {!dayAulas.length && (
             scheduled.length > 0 && past ? (
               <>
-                <p className="text-sm text-on-surface-variant">Nenhuma aula foi lançada no SUAP neste dia, mas o seu horário previa:</p>
+                <p className="text-sm text-on-surface-variant">Nenhuma aula foi lançada no {inst.sistema} neste dia, mas o seu horário previa:</p>
                 {scheduled.map((c) => {
                   const s = subjects.find((x) => x.code === c.code);
                   return (
@@ -234,7 +235,7 @@ function LessonCard({ a, aulas, subjects, onOpenSubject }: { a: Aula; aulas: Aul
       )}
 
       <p className="border-t border-outline-variant/50 px-4 py-2.5 text-xs text-on-surface-variant">
-        {check?.registeredAt ? `Aula vista no SUAP às ${hhmm(check.registeredAt)}${check.absentAt ? `, falta às ${hhmm(check.absentAt)}` : ''} · ` : ''}ID no SUAP <span className="tabular">{a.id}</span>
+        {check?.registeredAt ? `Aula vista no ${inst.sistema} às ${hhmm(check.registeredAt)}${check.absentAt ? `, falta às ${hhmm(check.absentAt)}` : ''} · ` : ''}ID no SUAP <span className="tabular">{a.id}</span>
       </p>
     </article>
   );

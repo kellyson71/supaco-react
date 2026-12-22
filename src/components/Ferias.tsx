@@ -1,3 +1,4 @@
+import { inst } from '../lib/instituicao';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { m } from 'motion/react';
 import { useFrequencia, usePendencias, usePeriod, useRequisitos } from '../lib/data';
@@ -98,10 +99,10 @@ function Praia({ f, now }: { f: Dados; now: Date }) {
         {faltam !== null ? (
           <Numero n={faltam} unidade={faltam === 1 ? 'dia' : 'dias'}>até {f.proximo} começar, {longDate(f.volta!)}</Numero>
         ) : dia !== null && dia > 0 ? (
-          <Numero n={dia} unidade={dia === 1 ? 'dia' : 'dias'}>de férias. {f.proximo} ainda não tem data no SUAP; quando tiver, a contagem aparece aqui.</Numero>
+          <Numero n={dia} unidade={dia === 1 ? 'dia' : 'dias'}>de férias. {f.proximo} ainda não tem data no {inst.sistema}; quando tiver, a contagem aparece aqui.</Numero>
         ) : lista.length > 0 ? (
-          <Numero n={lista.filter(passou).length} unidade={`de ${lista.length}`}>matérias aprovadas. {f.proximo} aparece aqui quando o SUAP abrir.</Numero>
-        ) : <p className="max-w-md font-medium">Suas matérias de {f.proximo} aparecem aqui assim que o SUAP abrir.</p>}
+          <Numero n={lista.filter(passou).length} unidade={`de ${lista.length}`}>matérias aprovadas. {f.proximo} aparece aqui quando o {inst.sistema} abrir.</Numero>
+        ) : <p className="max-w-md font-medium">Suas matérias de {f.proximo} aparecem aqui assim que o {inst.sistema} abrir.</p>}
       </div>
     </section>
   );

@@ -1,8 +1,12 @@
-// Regras de aprovação do IFRN (Organização Didática): média 60, prova final e limite de 25% de faltas.
+// Contas de aprovação: média para passar, prova final e limite de 25% de faltas. Os números vêm da instituição (lib/instituicao.ts).
+import { onSessionChange } from './api';
+import { inst } from './instituicao';
 import type { Parcial, Subject } from './suap';
 
-export const PASS = 60;
-export const FINAL_MIN = 20;
+/** Média que aprova direto (60 no IFRN) e a mínima para ter direito à prova final (20 no IFRN). */
+export let PASS = inst.passa;
+export let FINAL_MIN = inst.minimoFinal;
+onSessionChange(() => { PASS = inst.passa; FINAL_MIN = inst.minimoFinal; });
 
 /** O mínimo para fazer as contas de nota: serve para uma matéria do boletim e para as calculadoras públicas. */
 export type Graded = Pick<Subject, 'stages' | 'grades' | 'status' | 'average' | 'finalAverage' | 'finalExam'> & Pick<Partial<Subject>, 'partial'>;
@@ -11,8 +15,7 @@ export type Graded = Pick<Subject, 'stages' | 'grades' | 'status' | 'average' | 
 export const officialGrades = (s: Pick<Subject, 'grades'> & Pick<Partial<Subject>, 'partial'>) =>
   s.partial ? s.grades.map((g, i) => (s.partial![i] ? null : g)) : s.grades;
 
-const WEIGHTS: Record<number, number[]> = { 1: [1], 2: [2, 3], 4: [2, 2, 3, 3] };
-export const weightsFor = (stages: number) => WEIGHTS[stages] ?? Array(stages).fill(1);
+export const weightsFor = (stages: number) => inst.pesos(stages);
 
 const weighted = (grades: number[], w: number[]) =>
   grades.reduce((s, g, i) => s + g * w[i], 0) / w.reduce((a, b) => a + b, 0);
@@ -25,7 +28,7 @@ export type GradeOutlook =
   | { kind: 'secured'; stagesLeft: number }
   | { kind: 'empty' };
 
-/** Nota mínima (igual em todas as etapas restantes) para fechar média 60 sem final. */
+/** Nota mínima (igual em todas as etapas restantes) para passar direto, sem final. */
 export function neededGrade(s: Pick<Subject, 'stages' | 'grades'>): { needed: number; stagesLeft: number } | null {
   const w = weightsFor(s.stages);
   const left = s.grades.map((g, i) => (g === null ? i : -1)).filter((i) => i >= 0);
@@ -36,17 +39,13 @@ export function neededGrade(s: Pick<Subject, 'stages' | 'grades'>): { needed: nu
   return { needed: Math.max(0, Math.ceil((PASS * total - done) / wLeft)), stagesLeft: left.length };
 }
 
-/** Menor nota na avaliação final que aprova: MFD = maior entre (MD+NAF)/2 e a média trocando uma etapa pela NAF. */
+/** Menor nota na avaliação final que aprova. No IFRN, a MFD é a maior entre (MD+NAF)/2 e a média trocando uma etapa pela NAF. */
 export function neededFinal(s: Pick<Subject, 'stages' | 'grades'>): number | null {
   const grades = s.grades.map((g) => g ?? 0);
   const w = weightsFor(s.stages);
   const md = weighted(grades, w);
   for (let naf = 0; naf <= 100; naf++) {
-    const best = Math.max(
-      (md + naf) / 2,
-      ...grades.map((_, i) => weighted(grades.map((g, j) => (j === i ? naf : g)), w)),
-    );
-    if (best >= PASS) return naf;
+    if (inst.final(md, naf, () => Math.max(...grades.map((_, i) => weighted(grades.map((g, j) => (j === i ? naf : g)), w))))) return naf;
   }
   return null;
 }
@@ -76,12 +75,12 @@ export function outlook(s: Graded): GradeOutlook {
 export function outlookText(o: GradeOutlook, s: Pick<Subject, 'grades'> & Pick<Partial<Subject>, 'partial'>): string {
   switch (o.kind) {
     case 'passed': return `Aprovado com média ${Math.round(o.average)}.`;
-    case 'failed': return o.average !== null && o.average < FINAL_MIN ? 'Média abaixo de 20: sem direito à prova final.' : 'Reprovado nesta matéria.';
-    case 'secured': return 'Média 60 garantida, mesmo tirando zero no que falta.';
+    case 'failed': return o.average !== null && o.average < FINAL_MIN ? `Média abaixo de ${FINAL_MIN}: sem direito à prova final.` : 'Reprovado nesta matéria.';
+    case 'secured': return `Média ${PASS} garantida, mesmo tirando zero no que falta.`;
     case 'empty': return `Nenhuma nota lançada ainda. Para passar direto, a média precisa chegar a ${PASS}.`;
     case 'needs': {
       const which = o.stagesLeft === 1 ? `na N${officialGrades(s).findIndex((g) => g === null) + 1}` : `em cada uma das ${o.stagesLeft} etapas que faltam`;
-      return o.needed > 100 ? `Nem com 100 ${which} fecha 60: vai para a prova final.` : `Você precisa de ${o.needed} ${which} para passar direto.`;
+      return o.needed > 100 ? `Nem com 100 ${which} fecha ${PASS}: vai para a prova final.` : `Você precisa de ${o.needed} ${which} para passar direto.`;
     }
     case 'final': return o.needed !== null ? `Média ${Math.round(o.average)}: prova final, e precisa de ${o.needed} nela.` : `Média ${Math.round(o.average)}: prova final.`;
   }

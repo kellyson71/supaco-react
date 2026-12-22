@@ -9,6 +9,7 @@ const K = {
   user: 'supaco:user',
   keep: 'supaco:keep',
   last: 'supaco:lastuser',
+  fonte: 'supaco:fonte',
 };
 
 export class AuthError extends Error {}
@@ -24,7 +25,7 @@ const emit = () => listeners.forEach((fn) => fn());
 
 // Entrar ou sair em outra aba (ou na janela do app instalado) vale para esta também
 if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => { if (e.key === K.user || e.key === K.keep || e.key === null) emit(); });
+  window.addEventListener('storage', (e) => { if (e.key === K.user || e.key === K.fonte || e.key === K.keep || e.key === null) emit(); });
 }
 
 const forget = (...keys: string[]) => {
@@ -35,7 +36,9 @@ const forget = (...keys: string[]) => {
 
 export const session = {
   get user() { return localStorage.getItem(K.user); },
-  get isLoggedIn() { return !!localStorage.getItem(K.refresh) && !!localStorage.getItem(K.user); },
+  get isLoggedIn() { return !!localStorage.getItem(K.user) && !!(localStorage.getItem(K.refresh) || this.fonte); },
+  /** De onde vêm os dados quando não é do SUAP: a instituição que usa o SIGAA (ver lib/instituicao.ts). */
+  get fonte() { return typeof localStorage === 'undefined' ? null : localStorage.getItem(K.fonte); },
   /** A senha está guardada neste aparelho para o app entrar de novo sozinho quando o SUAP encerrar a sessão. */
   get keepsLogin() { return localStorage.getItem(K.keep) === '1'; },
   /** Última matrícula usada, para o login já vir preenchido se a sessão cair. */
@@ -45,6 +48,14 @@ export const session = {
   /** Desliga o "manter conectado" sem sair da conta. */
   forgetPassword() { forget(K.keep); },
 };
+
+/** Entra com os dados que a extensão leu do SIGAA. Não há senha nem token: a sessão é a do próprio navegador. */
+export function entrarPeloSigaa(user: string, fonte: string) {
+  forget(...Object.values(K));
+  localStorage.setItem(K.user, user);
+  localStorage.setItem(K.fonte, fonte);
+  emit();
+}
 
 type Tokens = { access: string; refresh?: string; username?: string };
 
@@ -73,6 +84,7 @@ export async function login(username: string, password: string, keep = true) {
   const data: Tokens = await res.json();
   const user = data.username || typed;
   saveTokens(data);
+  localStorage.removeItem(K.fonte);
   localStorage.setItem(K.user, user);
   localStorage.setItem(K.last, user);
   // Sem contexto seguro (http na rede local) o navegador não cifra nada: entra normalmente, sem guardar a senha
@@ -139,6 +151,8 @@ function refreshAccess(stale?: string | null): Promise<string> {
 }
 
 async function accessToken() {
+  // Conta do SIGAA não fala com o SUAP nem com o servidor do Supaco, que reconhece as pessoas pelo SUAP
+  if (session.fonte) throw new ApiError(501, 'Só para contas do SUAP.');
   const current = localStorage.getItem(K.access);
   return tokenExpired(current) ? refreshAccess(current) : current!;
 }

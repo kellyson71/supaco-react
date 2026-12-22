@@ -1,3 +1,4 @@
+import { inst } from '../lib/instituicao';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { m } from 'motion/react';
 import { useAulas, useCalendario, useDisciplinas, useEu, useFrequencia, usePeriod } from '../lib/data';
@@ -43,7 +44,7 @@ export function Retrospective() {
       <h2 className="mt-10 mb-4 text-2xl font-semibold tracking-tight">{current?.label ?? 'O semestre'} em números</h2>
 
       {loading || !subjects ? <Skeleton className="h-96 rounded-3xl" /> : !r || r.lessons === 0 ? (
-        <Card className="rounded-2xl"><Empty icon="history_edu" title="Ainda não há aulas lançadas">Assim que os professores lançarem as aulas no SUAP, sua retrospectiva aparece aqui.</Empty></Card>
+        <Card className="rounded-2xl"><Empty icon="history_edu" title="Ainda não há aulas lançadas">Assim que os professores lançarem as aulas no {inst.sistema}, sua retrospectiva aparece aqui.</Empty></Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Slide className="md:col-span-2 xl:col-span-2" color="bg-primary-container text-on-primary-container" shape="sunny">

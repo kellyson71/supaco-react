@@ -1,4 +1,5 @@
 // As cenas da retrospectiva, uma por fato. Nada acende e apaga em repetição: o que se move, entra uma vez e fica.
+import { PASS } from '../../lib/grades';
 import { useState, type CSSProperties } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { vezes, type Comparacao } from '../../lib/comparacoes';
@@ -76,8 +77,8 @@ export function Tela({ c, t, quem }: { c: Exclude<Cena, { tipo: 'perfil' | 'fim'
         {fato && (
           <>
             <span aria-hidden className="absolute inset-0 -z-10"><Fill value={c.media / 100} dir="up" className="opacity-15" /></span>
-            <m.span aria-hidden initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: em(1), ease: EMPHASIZED }} className="absolute inset-x-0 bottom-[60%] -z-10 origin-left border-t-[3px] border-dashed border-current" />
-            <span aria-hidden className="num absolute right-6 bottom-[calc(60%+0.75rem)] -z-10 text-2xl md:right-16 md:text-4xl">60</span>
+            <m.span aria-hidden initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: em(1), ease: EMPHASIZED }} style={{ bottom: `${PASS}%` }} className="absolute inset-x-0 -z-10 origin-left border-t-[3px] border-dashed border-current" />
+            <span aria-hidden style={{ bottom: `calc(${PASS}% + 0.75rem)` }} className="num absolute right-6 -z-10 text-2xl md:right-16 md:text-4xl">{PASS}</span>
           </>
         )}
         <Palco><Fala t={t} depois={<Detalhes entra={10} linhas={[['Matéria', `${c.nome}, ${c.semestre}`], ['Média', String(c.media)]]} />} /></Palco>

@@ -1,3 +1,4 @@
+import { inst } from '../lib/instituicao';
 import type { ReactNode } from 'react';
 import { m } from 'motion/react';
 import { useCalendario, useCurrentSubjects, useDisciplinas, usePendencias, usePeriod, useTurmas } from '../lib/data';
@@ -20,7 +21,7 @@ export function Semestre() {
   const { data: anteriores } = useDisciplinas(periods[1]);
   if (!subjects || !current) return <Skeleton className="h-[34rem]" />;
   if (!subjects.length) {
-    return <Card className="rounded-2xl"><Empty icon="hourglass_empty" title={`As matérias de ${current.label} ainda não saíram`}>Assim que o SUAP abrir o semestre, elas aparecem aqui com professor, sala e a prévia da grade.</Empty></Card>;
+    return <Card className="rounded-2xl"><Empty icon="hourglass_empty" title={`As matérias de ${current.label} ainda não saíram`}>Assim que o {inst.sistema} abrir o semestre, elas aparecem aqui com professor, sala e a prévia da grade.</Empty></Card>;
   }
   const inicio = parseDay(cal?.data_inicio);
   const faltam = inicio ? daysBetween(now, inicio) : null;

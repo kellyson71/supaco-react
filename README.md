@@ -94,3 +94,11 @@ O Classroom usa o fluxo de token do Google Identity Services (sem client secret)
 - `public/sw.js` guarda o app inteiro no aparelho (a lista de arquivos e a versão são preenchidas no build pelo plugin `sw-precache` do `vite.config.ts`), então ele abre na hora e sem internet em qualquer rota. As calculadoras saem do cache com o HTML delas; as outras rotas, com o da inicial.
 - Deploy novo: o service worker baixa a versão em segundo plano e o app mostra "Tem versão nova do Supaco"; ela também assume sozinha na próxima vez que o app for aberto do zero.
 - Ícones em `public/icons` (gerados a partir de `public/icon.svg`) e capturas da loja em `public/screenshots`, usadas na tela de instalação do Android/desktop.
+
+## SIGAA (UFERSA, em teste)
+
+Quem estuda na UFERSA conecta pela página `/sigaa`, com a extensão de navegador da pasta `extensao/`. A pessoa entra no site da própria universidade; a extensão só tem acesso a `sigaa.ufersa.edu.br` (a página de login fica em outro endereço), lê as telas do aluno e entrega o HTML ao Supaco, que interpreta tudo no navegador (`src/lib/sigaa/`). Nada disso passa pelo servidor.
+
+- `npm run extensao` gera `public/extensao/supaco-sigaa.zip`; rode depois de mudar algo em `extensao/`.
+- `tests/sigaa-falso.mjs` é um SIGAA de mentira com a estrutura das páginas, usado nos testes da leitura.
+- As regras de nota e os horários de cada instituição ficam em `src/lib/instituicao.ts` e `src/lib/schedule.ts`.

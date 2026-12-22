@@ -1,5 +1,5 @@
 // Endpoints do SUAP usados pelo app e a normalização dos dados para a UI.
-import { ApiError, get, getAll, SUAP } from './api';
+import { ApiError, get, getAll, session, SUAP } from './api';
 
 export { SUAP as SUAP_URL };
 import { parseHorarios, shortRoom, type Slot } from './schedule';
@@ -202,7 +202,7 @@ export type ViagemCampus = Viagem & { matricula: string };
 /** Execução do orçamento do IFRN em um ano. */
 export type Orcamento = { ano: number; empenhado: number; liquidado: number; pago: number };
 
-type CH = { ch_esperada: number; ch_cumprida: number; ch_pendente: number };
+export type CH = { ch_esperada: number; ch_cumprida: number; ch_pendente: number };
 export type Requisitos = { percentual_cumprida: number; totais: CH } & Record<string, CH | number>;
 
 // ---------- Modelos da UI ----------
@@ -356,7 +356,7 @@ export const aulaMatchesSubject = (a: Aula, s: Pick<Subject, 'sigla' | 'name'>) 
 
 // ---------- Endpoints ----------
 
-export const api = {
+const suap = {
   eu: () => get<Eu>('/api/rh/eu/'),
   aluno: () => get<DadosAluno>('/api/ensino/meus-dados-aluno/'),
   requisitos: () => get<Requisitos>('/api/ensino/requisitos-conclusao/'),
@@ -577,6 +577,15 @@ export const shortName = (name: string) => {
 };
 
 export const initials = (name: string) => shortName(name).split(' ').map((w) => w[0]).join('');
+
+/** Cada pedido vai para o SUAP ou para o que a extensão leu do SIGAA, conforme a conta de quem entrou. */
+export const api = Object.fromEntries(Object.keys(suap).map((k) => [k, async (...a: unknown[]) => {
+  const fonte = session.fonte ? (await import('./sigaa/fonte')).sigaa : suap;
+  const fn = (fonte as Record<string, ((...a: unknown[]) => unknown) | undefined>)[k];
+  if (!fn) throw new ApiError(501, 'O SIGAA não tem esta informação.');
+  return fn(...a);
+}])) as unknown as typeof suap;
+export type Fonte = typeof suap;
 
 function mergeSubjects(boletim: BoletimRaw[], turmas: TurmaVirtualRaw[]): Subject[] {
   const bySigla = new Map(turmas.map((t) => [t.sigla, t]));

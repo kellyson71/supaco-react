@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 import { PeriodProvider } from './lib/data';
 import { useLoggedIn } from './lib/hooks';
+import { ehSigaa, temTela } from './lib/instituicao';
 import { persistStorage } from './lib/pwa';
 import { navigate, usePath } from './lib/router';
 import { lerConvite, tituloDoConvite } from './lib/perfis';
@@ -46,6 +47,8 @@ const Conquistas = lazy(() => import('./pages/Conquistas').then((m) => ({ defaul
 const Semestre = lazy(() => import('./pages/Semestre').then((m) => ({ default: m.Semestre })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
 const Convite = lazy(() => import('./pages/Convite').then((m) => ({ default: m.Convite })));
+const Sigaa = lazy(() => import('./pages/Sigaa').then((m) => ({ default: m.Sigaa })));
+const SigaaAviso = lazy(() => import('./components/SigaaAviso'));
 const Atividades = lazy(() => import('./pages/Atividades').then((m) => ({ default: m.Atividades })));
 
 /** As calculadoras abrem para qualquer pessoa, com ou sem login. */
@@ -79,12 +82,13 @@ export default function App() {
   useEffect(() => { if (loggedIn && !path.startsWith('/r/')) contarTela(path); }, [loggedIn, path]);
 
   if (convite) return <><Suspense fallback={null}><Convite c={convite} /></Suspense><UpdatePrompt /></>;
-  if (Tool) return <><Suspense fallback={null}><Tool /></Suspense><UpdatePrompt /></>;
+  if (path === '/sigaa') return <><Suspense fallback={null}><Sigaa /></Suspense><UpdatePrompt /></>;
+  if (Tool && (!loggedIn || temTela(path))) return <><Suspense fallback={null}><Tool /></Suspense><UpdatePrompt /></>;
   if (!loggedIn) return <><Suspense fallback={null}><Login /></Suspense><UpdatePrompt /></>;
 
   const detail = path.match(/^\/disciplinas\/([^/]+)/);
   const staff = path.match(/^\/servidores\/([^/]+)/);
-  const page =
+  const page = !temTela(path) ? <Today /> :
     detail ? <SubjectDetail code={decodeURIComponent(detail[1])} /> :
     staff ? <StaffDetail matricula={decodeURIComponent(staff[1])} /> :
     path === '/servidores' ? <Staff /> :
@@ -108,7 +112,7 @@ export default function App() {
 
   return (
     <PeriodProvider>
-      <Shell><Suspense fallback={<Skeleton className="mt-4 h-96" />}>{page}</Suspense></Shell>
+      <Shell>{ehSigaa() && <Suspense fallback={null}><SigaaAviso /></Suspense>}<Suspense fallback={<Skeleton className="mt-4 h-96" />}>{page}</Suspense></Shell>
       <UpdatePrompt />
     </PeriodProvider>
   );

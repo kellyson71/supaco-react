@@ -1,3 +1,4 @@
+import { inst } from '../lib/instituicao';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { useAulas, useAvaliacoes, useCalendario, useCampus, useCurrentSubjects, useEu, useFrequencia, useHolidays, useMensagens, useParciais, usePeriod, useTasks, useTurma } from '../lib/data';
@@ -282,10 +283,10 @@ function LiveStatus({ item, subject, now }: { item: ClassItem; subject?: Subject
   const seen = hhmm(state === 'absent' ? check?.absentAt : check?.registeredAt);
 
   const head = state === 'absent'
-    ? { icon: 'cancel', cls: 'bg-error text-on-error', title: 'Você recebeu falta', text: v(`${faltas} ${faltas === 1 ? 'falta lançada' : 'faltas lançadas'} nesta aula no SUAP.`, piada('falta', {}, item.code)) }
+    ? { icon: 'cancel', cls: 'bg-error text-on-error', title: 'Você recebeu falta', text: v(`${faltas} ${faltas === 1 ? 'falta lançada' : 'faltas lançadas'} nesta aula no ${inst.sistema}.`, piada('falta', {}, item.code)) }
     : state === 'present'
-      ? { icon: 'check', cls: 'bg-success text-on-success', title: 'Você recebeu presença', text: v('Aula registrada sem falta. Fica assim até aparecer uma falta no SUAP.', piada('presenca', {}, item.code)) }
-      : { icon: 'hourglass_empty', cls: 'bg-black/10 dark:bg-white/15', title: 'Aguardando a chamada', text: v(`Quando ${prof} registrar a aula no SUAP, você já começa com presença.`, piada('aguardando', {}, item.code)) };
+      ? { icon: 'check', cls: 'bg-success text-on-success', title: 'Você recebeu presença', text: v(`Aula registrada sem falta. Fica assim até aparecer uma falta no ${inst.sistema}.`, piada('presenca', {}, item.code)) }
+      : { icon: 'hourglass_empty', cls: 'bg-black/10 dark:bg-white/15', title: 'Aguardando a chamada', text: v(`Quando ${prof} registrar a aula no ${inst.sistema}, você já começa com presença.`, piada('aguardando', {}, item.code)) };
 
   return (
     <m.div key={state} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EMPHASIZED }}
@@ -379,7 +380,7 @@ const ATTENDANCE_BADGE: Record<AttendanceCheck['status'], { icon: string; label:
   pending: { icon: 'help', label: 'sem registro' },
   present: { icon: 'check_circle', label: 'presença', fill: true },
   absent: { icon: 'cancel', label: 'falta', fill: true },
-  unregistered: { icon: 'help', label: 'SUAP não lançou' },
+  unregistered: { icon: 'help', label: 'Aula não lançada' },
 };
 
 /** Janela longa entre aulas não toma a fita inteira: conta no máximo isto (em minutos de largura). */
@@ -554,7 +555,7 @@ function Stats({ subjects, now }: { subjects?: Subject[]; now: Date }) {
 
   return (
     <dl className="grid grid-cols-4 divide-x divide-outline-variant/60 md:flex">
-      <Figure label="Média geral" hint={low ? 'abaixo de 60' : estimated ? 'com parciais' : 'até agora'} tone={low ? 'text-warning' : undefined}>
+      <Figure label="Média geral" hint={low ? `abaixo de ${PASS}` : estimated ? 'com parciais' : 'até agora'} tone={low ? 'text-warning' : undefined}>
         {estimated && avg !== null && <span className="opacity-60">~</span>}<CountUp value={avg !== null ? Math.round(avg) : null} />
       </Figure>
       <Figure label="Presença" hint={freq ? `${freq.total_faltas} faltas` : ' '} tone={freqLow ? 'text-error' : undefined}>

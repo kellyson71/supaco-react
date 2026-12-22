@@ -10,6 +10,7 @@
     "viagens": "node scripts/viagens.mjs",
     "portal": "node scripts/portal.mjs",
     "test": "node --experimental-test-module-mocks --import ./tests/resolver.mjs --test tests/*.test.mjs",
+    "extensao": "node scripts/extensao.mjs",
     "migrar": "node --env-file=.env.local scripts/migrar.mjs",
     "test:activities": "node --experimental-strip-types --experimental-test-module-mocks --test tests/*.test.mjs"
   },
@@ -36,6 +37,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^5.0.0",
+    "linkedom": "^0.18.15",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"

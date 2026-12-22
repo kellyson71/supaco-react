@@ -6,18 +6,27 @@ export const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Se
 export const WEEKDAYS_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 // Grade padrão de aulas de 45 min do IFRN, por turno
-const BLOCKS: Record<string, [string, string][]> = {
+type Grade = Record<string, [string, string][]>;
+const BLOCKS: Grade = {
   M: [['07:00', '07:45'], ['07:45', '08:30'], ['08:50', '09:35'], ['09:35', '10:20'], ['10:30', '11:15'], ['11:15', '12:00']],
   V: [['13:00', '13:45'], ['13:45', '14:30'], ['14:50', '15:35'], ['15:35', '16:20'], ['16:30', '17:15'], ['17:15', '18:00']],
   N: [['19:00', '19:45'], ['19:45', '20:30'], ['20:45', '21:30'], ['21:30', '22:15']],
 };
 
-/** Dia no código do SUAP: 2 = segunda … 7 = sábado. Retorna dia no padrão JS (0 = domingo). */
-export function parseHorarios(code: string | undefined | null, room: string): Slot[] {
+/** Aulas de 55 min da UFERSA (Resolução CONSEPE nº 3/2023); lá a tarde é T. */
+export const HORAS_UFERSA: Grade = {
+  M: [['07:00', '07:55'], ['07:55', '08:50'], ['08:50', '09:45'], ['09:55', '10:50'], ['10:50', '11:45'], ['11:45', '12:40']],
+  T: [['13:00', '13:55'], ['13:55', '14:50'], ['14:50', '15:45'], ['15:55', '16:50'], ['16:50', '17:45'], ['17:45', '18:40']],
+  N: [['18:50', '19:45'], ['19:45', '20:40'], ['20:40', '21:35'], ['21:35', '22:30']],
+};
+
+/** Dia no código: 2 = segunda … 7 = sábado ("3V12"; no SIGAA, "35T12" vale terça e quinta). Retorna dia no padrão JS (0 = domingo). */
+export function parseHorarios(code: string | undefined | null, room: string, grade: Grade = BLOCKS): Slot[] {
   if (!code) return [];
   const out: Slot[] = [];
-  for (const m of code.matchAll(/([2-7])([MVN])(\d+)/g)) {
-    const blocks = BLOCKS[m[2]];
+  for (const [, dias, turno, aulas] of code.matchAll(/([2-7]+)([MVTN])(\d+)/g)) for (const dia of dias) {
+    const m = [, dia, turno, aulas] as string[], blocks = grade[turno];
+    if (!blocks) continue;
     const nums = [...new Set([...m[3]].map(Number))].filter((n) => n >= 1 && n <= blocks.length).sort();
     if (!nums.length) continue;
     // Blocos não contíguos (ex.: 1 e 5) viram intervalos separados

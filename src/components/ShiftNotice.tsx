@@ -1,3 +1,4 @@
+import { inst } from '../lib/instituicao';
 import { useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { useDisciplinas, useShifts, usePeriod } from '../lib/data';
@@ -54,12 +55,12 @@ function PendingShift({ a, name }: { a: Applied; name: string }) {
       {open && (
         <div className="px-3 pb-3 text-sm">
           <p>
-            O SUAP ainda mostra {day(a.from)}, mas {day(a.from)} passou {a.missed} {a.missed === 1 ? 'vez' : 'vezes'} sem nenhuma aula lançada e já saíram {a.held} aulas na {day(a.to)}.
+            O {inst.sistema} ainda mostra {day(a.from)}, mas {day(a.from)} passou {a.missed} {a.missed === 1 ? 'vez' : 'vezes'} sem nenhuma aula lançada e já saíram {a.held} aulas na {day(a.to)}.
             Usei o mesmo horário de antes ({a.start}–{a.end}).
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             <TimeField a={a} compact />
-            <Button size="sm" variant="text" onClick={() => decide(key, { status: 'ignored' })}>Voltar ao horário do SUAP</Button>
+            <Button size="sm" variant="text" onClick={() => decide(key, { status: 'ignored' })}>Voltar ao horário do {inst.sistema}</Button>
           </div>
         </div>
       )}

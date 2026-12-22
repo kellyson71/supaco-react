@@ -1,4 +1,5 @@
 // Conquistas: tudo sai do boletim, das aulas e do curso, nada é guardado. Se o SUAP corrigir um dado, a conquista acompanha.
+import { PASS } from './grades';
 import { aprovada, reprovada, type Degrau } from './curso';
 import type { Cursada } from './suap';
 
@@ -46,7 +47,7 @@ export function conquistas({ cursadas, degraus, sequencia, curso, album }: Dados
 
   return [
     um('primeira', 'flag', 'Primeira de muitas', 'Seja aprovado em uma matéria', 'passe em uma. só uma. eu espero', ok[0]),
-    um('cravou', 'target', '60 cravado', 'Passe com média exatamente 60', 'nenhum ponto desperdiçado', acha((c) => nota(c) === 60)),
+    um('cravou', 'target', `${PASS} cravado`, `Passe com média exatamente ${PASS}`, 'nenhum ponto desperdiçado', acha((c) => nota(c) === PASS)),
     um('noventa', 'grade', 'Acima dos 90', 'Termine uma matéria com 90 ou mais', 'tire 90 e fique insuportável', acha((c) => nota(c) >= 90)),
     um('cem', 'workspace_premium', 'Nota 100', 'Termine uma matéria com média 100', 'tire 100. ninguém vai acreditar', acha((c) => nota(c) >= 100)),
     um('final', 'local_fire_department', 'Sobreviveu à final', 'Seja aprovado depois da prova final', 'passe na última chance possível', final),

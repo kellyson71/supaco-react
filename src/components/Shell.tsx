@@ -5,6 +5,7 @@ import { refreshAll, useIsRefreshing } from '../lib/store';
 import { forceRecheck, recheckPending } from '../lib/attendance';
 import { useCurrentSubjects, useMensagens } from '../lib/data';
 import { useOnline } from '../lib/hooks';
+import { ehSigaa, inst, temTela } from '../lib/instituicao';
 import { live } from '../lib/agent';
 import { cx, EMPHASIZED, Icon, IconButton, spring } from './ui';
 import { Link } from './Link';
@@ -40,14 +41,15 @@ export function SyncButton() {
   const online = useOnline();
   const { data: subjects } = useCurrentSubjects();
   if (!online) return <span className="flex h-8 items-center gap-1 rounded-lg bg-warning-container px-3 text-sm font-medium text-on-warning-container"><Icon name="cloud_off" size={18} />Offline</span>;
-  const sync = () => {
+  const sync = async () => {
+    if (ehSigaa()) (await import('../lib/sigaa/fonte')).vencer();
     refreshAll();
     forceRecheck();
     if (subjects) recheckPending(subjects);
   };
   return (
     <span className={cx('inline-flex', refreshing && '[&_.msr]:animate-spin')}>
-      <IconButton icon="sync" label="Atualizar dados do SUAP" onClick={sync} />
+      <IconButton icon="sync" label={`Atualizar dados do ${inst.sistema}`} onClick={sync} />
     </span>
   );
 }
@@ -102,7 +104,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-24 flex-col items-center bg-surface py-5 md:flex">
         <Link to="/" label="Início" className="mb-8 rounded-full"><Logo size={52} /></Link>
         <nav className="flex w-full flex-col gap-3">
-          {NAV.map((n) => <NavItem key={n.to} to={n.to} label={n.label} icon={n.icon} active={isActive(path, n.to)} unread={(n.to === '/voce' && unread) || (n.to === '/notificacoes' && avisos > 0)} rail />)}
+          {NAV.filter((n) => temTela(n.to)).map((n) => <NavItem key={n.to} to={n.to} label={n.label} icon={n.icon} active={isActive(path, n.to)} unread={(n.to === '/voce' && unread) || (n.to === '/notificacoes' && avisos > 0)} rail />)}
           {personalAccess === true && <NavItem to="/atividades" label="Atividades" icon="assignment" active={path === "/atividades" || path === "/pessoal"} unread={attention} rail />}
         </nav>
         <div className="mt-auto flex flex-col items-center gap-2">
@@ -122,12 +124,12 @@ export function Shell({ children }: { children: ReactNode }) {
               </Link>
               <span className="flex-1" />
               <IconButton icon="search" label="Buscar" onClick={openSearch} />
-              <Link to="/notificacoes" label={avisos ? `Notificações: ${avisos} novas` : 'Notificações'} className="state relative flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant">
+              {temTela('/notificacoes') && <Link to="/notificacoes" label={avisos ? `Notificações: ${avisos} novas` : 'Notificações'} className="state relative flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant">
                 <Icon name="notifications" size={22} fill={path === '/notificacoes'} />
                 {avisos > 0 && <span className="absolute top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] leading-none font-semibold text-on-error tabular">{avisos > 9 ? '9+' : avisos}</span>}
-              </Link>
+              </Link>}
               {/* O tema fica em Você › Aparência; aqui o lugar é dos servidores, que não cabem na barra de baixo */}
-              <Link to="/servidores" label="Servidores do IFRN" className="state flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant"><Icon name="badge" size={22} fill={path.startsWith('/servidores')} /></Link>
+              {temTela('/servidores') && <Link to="/servidores" label="Servidores do IFRN" className="state flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface-variant"><Icon name="badge" size={22} fill={path.startsWith('/servidores')} /></Link>}
               <SyncButton />
               <Avatar size={32} />
             </>

@@ -1,3 +1,4 @@
+import { ehSigaa, inst } from '../lib/instituicao';
 import { useState } from 'react';
 import { m } from 'motion/react';
 import { useAvaliacoes, useCampus, useEu, useTasks } from '../lib/data';
@@ -32,7 +33,7 @@ export function Agenda() {
 
   return (
     <>
-      <TopTitle title="Agenda" sub={all.length ? `${all.length} ${all.length === 1 ? 'prazo' : 'prazos'} pela frente` : 'Provas do SUAP, tarefas do Classroom e eventos do campus'} />
+      <TopTitle title="Agenda" sub={all.length ? `${all.length} ${all.length === 1 ? 'prazo' : 'prazos'} pela frente` : ehSigaa() ? 'Avaliações do SIGAA e tarefas do Classroom' : 'Provas do SUAP, tarefas do Classroom e eventos do campus'} />
 
       <ClassroomBanner linked={linked} tokenOk={tokenOk} authError={/Reconecte/.test(gc.error?.message ?? '')} onChange={() => force((x) => x + 1)} />
 
@@ -49,7 +50,7 @@ export function Agenda() {
       )}
 
       {suap.loading ? <Skeleton className="h-64" /> : list.length === 0 ? (
-        <Card className="rounded-2xl"><Empty icon="event_available" title="Nenhum prazo pela frente">Quando professores cadastrarem avaliações no SUAP, elas aparecem aqui.</Empty></Card>
+        <Card className="rounded-2xl"><Empty icon="event_available" title="Nenhum prazo pela frente">Quando professores cadastrarem avaliações no {inst.sistema}, elas aparecem aqui.</Empty></Card>
       ) : (
         <Stagger className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
           {groups.filter(([, , l]) => l.length).map(([title, icon, l]) => (

@@ -5,6 +5,7 @@ import { useAulas, useAvaliacoes, useCampus, useCurrentSubjects, useEu, useHolid
 import { buildDeadlines } from '../lib/agenda';
 import { classroom } from '../lib/classroom';
 import { session } from '../lib/api';
+import { ehSigaa, inst, temTela } from '../lib/instituicao';
 import { currentAverage, hasPartial } from '../lib/grades';
 import { classesOn, nowMin, toMin, WEEKDAYS_SHORT } from '../lib/schedule';
 import { daysBetween, longDate, parseDay, relativeDay, shortDate } from '../lib/dates';
@@ -150,7 +151,7 @@ function useItems(remote: Servidor[]): { items: SearchItem[]; now: SearchItem | 
 
   return useMemo(() => {
     const today = new Date();
-    const items: SearchItem[] = [
+    const items = ([
       { id: 'p:hoje', group: 'paginas', title: 'Hoje', sub: 'Aula de agora, posso faltar e resumo do dia', icon: 'today', to: '/', keywords: 'início home agora' },
       { id: 'p:materias', group: 'paginas', title: 'Matérias', sub: 'Notas, faltas e médias', icon: 'school', to: '/disciplinas', keywords: 'disciplinas boletim notas' },
       { id: 'p:horario', group: 'paginas', title: 'Horário', sub: 'Grade da semana', icon: 'calendar_view_week', to: '/horario', keywords: 'semana grade aulas' },
@@ -168,8 +169,8 @@ function useItems(remote: Servidor[]): { items: SearchItem[]; now: SearchItem | 
         run: () => { navigate('/'); setTimeout(() => document.getElementById('posso-faltar')?.scrollIntoView({ behavior: 'smooth' }), 400); },
       },
       { id: 'a:tema', group: 'acoes', title: 'Trocar tema claro/escuro', icon: 'dark_mode', keywords: 'dark light modo noturno aparência', run: toggleDark },
-      { id: 'a:sync', group: 'acoes', title: 'Atualizar dados do SUAP', icon: 'sync', keywords: 'sincronizar recarregar refresh', run: () => { refreshAll(); } },
-    ];
+      { id: 'a:sync', group: 'acoes', title: `Atualizar dados do ${inst.sistema}`, icon: 'sync', keywords: 'sincronizar recarregar refresh', run: () => { void (ehSigaa() ? import('../lib/sigaa/fonte').then((f) => f.vencer()) : Promise.resolve()).then(() => refreshAll()); } },
+    ] as SearchItem[]).filter((i) => !i.to || temTela(i.to));
 
     // Matérias
     (subjects ?? []).forEach((s) => {

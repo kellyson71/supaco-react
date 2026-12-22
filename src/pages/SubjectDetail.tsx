@@ -1,3 +1,4 @@
+import { inst } from '../lib/instituicao';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAulas, useDisciplinas, useParciais, usePeriod } from '../lib/data';
 import { absenceLevel, currentAverage, FINAL_MIN, gradeTone, hasPartial, neededFinal, officialGrades, outlook, passPlan, PASS, weightsFor } from '../lib/grades';
@@ -108,7 +109,7 @@ function Hero({ s, parciais }: { s: Subject; parciais?: Parcial[] }) {
     case 'final':
       big = o.needed ?? '–';
       caption = 'na prova final';
-      detail = `Média ${Math.round(o.average)}. A média final é a maior entre (média + final) ÷ 2 e a média trocando a pior etapa pela final.`;
+      detail = `Média ${Math.round(o.average)}. ${inst.explicaFinal}`;
       break;
     case 'passed':
       big = Math.round(o.average);
@@ -117,7 +118,7 @@ function Hero({ s, parciais }: { s: Subject; parciais?: Parcial[] }) {
       break;
     case 'failed':
       big = <Icon name="cancel" size={96} fill />;
-      caption = o.average !== null && o.average < FINAL_MIN ? 'média abaixo de 20, sem final' : 'reprovado';
+      caption = o.average !== null && o.average < FINAL_MIN ? 'média abaixo de ' + FINAL_MIN + ', sem final' : 'reprovado';
       detail = null;
       break;
   }
@@ -165,7 +166,7 @@ function Grades({ s, parciais }: { s: Subject; parciais?: Parcial[] }) {
   const tone = TONES[subjectTone(s)];
   const official = officialGrades(s);
   const missing = official.map((g, i) => (g === null ? i : -1)).filter((i) => i >= 0);
-  const [sim, setSim] = useState<Record<number, number>>(() => Object.fromEntries(missing.map((i) => [i, s.grades[i] ?? 60])));
+  const [sim, setSim] = useState<Record<number, number>>(() => Object.fromEntries(missing.map((i) => [i, s.grades[i] ?? PASS])));
   const [touched, setTouched] = useState(false);
   const closed = /aprovad|reprovad/i.test(s.status);
   const grades = official.map((g, i) => g ?? sim[i] ?? 0);
@@ -185,7 +186,7 @@ function Grades({ s, parciais }: { s: Subject; parciais?: Parcial[] }) {
           return (
             <div key={i} className="relative flex min-h-64 flex-col overflow-hidden rounded-sm bg-surface-container p-4">
               <span className={tone.text}>{level !== null && <Fill key={touched ? 'sim' : 'nota'} still={touched} value={level / 100} dir="up" className={open ? 'opacity-[.16]' : 'opacity-[.3]'} />}</span>
-              {/* A linha dos 60 atravessa todos os cartões na mesma altura */}
+              {/* A linha da média atravessa todos os cartões na mesma altura */}
               <span className="absolute inset-x-0 border-t-2 border-on-surface/35" style={{ bottom: `${PASS}%` }} aria-hidden>
                 {i === 0 && <span className="absolute right-2 bottom-0.5 text-[11px] font-semibold text-on-surface-variant">{PASS}</span>}
               </span>
@@ -335,7 +336,7 @@ function History({ s }: { s: Subject }) {
       {loading ? <Skeleton className="h-40" /> : error && !data ? (
         <p className="px-1 text-sm text-on-surface-variant">Não foi possível carregar o histórico.</p>
       ) : list.length === 0 ? (
-        <Card className="rounded-2xl"><Empty icon="menu_book" title={onlyAbsent ? 'Nenhuma falta registrada' : 'Sem aulas registradas ainda'}>O SUAP mostra aqui o conteúdo de cada aula lançada pelo professor.</Empty></Card>
+        <Card className="rounded-2xl"><Empty icon="menu_book" title={onlyAbsent ? 'Nenhuma falta registrada' : 'Sem aulas registradas ainda'}>O {inst.sistema} mostra aqui o conteúdo de cada aula lançada pelo professor.</Empty></Card>
       ) : (
         <div className="grid grid-cols-1 items-start gap-x-8 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
           {months.map(([ym, aulas]) => (

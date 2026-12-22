@@ -1,3 +1,4 @@
+import { inst } from '../lib/instituicao';
 import { useState } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { useCalendario, useDisciplinas, usePeriod, useTurma } from '../lib/data';
@@ -58,7 +59,7 @@ export function Schedule() {
       {isCurrent && <ShiftNotice all />}
       {error && !data && <ErrorNote error={error} onRetry={refresh} />}
       {loading && <Skeleton className="h-96" />}
-      {empty && <Card className="rounded-2xl"><Empty icon="calendar_view_week" title="Sem horários cadastrados">O SUAP não informou horários de aula para este período.</Empty></Card>}
+      {empty && <Card className="rounded-2xl"><Empty icon="calendar_view_week" title="Sem horários cadastrados">O {inst.sistema} não informou horários de aula para este período.</Empty></Card>}
 
       {data && !empty && (
         <>

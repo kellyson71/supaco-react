@@ -213,7 +213,7 @@ export function decide(target: Target, { subjects, now, aulas, cal, avaliacoes, 
   if (progress !== null && progress > 0.8 && after >= 3) add('reta-final', 2, weeksLeft !== null ? `${plural(weeksLeft, 'semana', 'semanas')} para acabar` : 'fim do semestre');
   if (after >= 6) add('folga', 2, `${left} faltas sobrando`);
   else if (after >= 3) add('folga', 1, `${left} faltas sobrando`);
-  if (stage?.needed != null && stage.needed <= 30) add('precisa-pouco', 1, stage.needed === 0 ? 'etapa já garantida em 60' : `só precisa de ${stage.needed} na ${facts.needSigla}`);
+  if (stage?.needed != null && stage.needed <= 30) add('precisa-pouco', 1, stage.needed === 0 ? `etapa já garantida em ${PASS}` : `só precisa de ${stage.needed} na ${facts.needSigla}`);
   if (avg !== null && avg >= 80) add('nota-boa', 1, `${avgLabel} ${Math.round(avg)}`);
   if (dayClasses.length === 1) add('aula-unica', 1, 'única aula do dia');
   if (dayLessons >= 5) add('cansado', 1, `${dayLessons} aulas no dia`);
@@ -342,12 +342,12 @@ const LINES: Record<Reason, Line[]> = {
   ],
   precisa: [
     (f) => `precisa de ${f.need} na ${f.needSigla}. o colega que te passa cola também faltou`,
-    (f) => `precisa de ${f.need} na ${f.needSigla} pra fechar 60. e quer faltar. ousado`,
+    (f) => `precisa de ${f.need} na ${f.needSigla} pra fechar ${PASS}. e quer faltar. ousado`,
     (f) => `tá precisando de ${f.need} na ${f.needSigla}. a aula é meio que o tutorial`,
     (f) => `${f.need} na ${f.needSigla} não vem de graça. vai pra aula`,
   ],
   'precisa-pouco': [
-    (f) => (f.need === 0 ? 'a etapa já fechou em 60 sem a próxima prova. pode sumir' : `só precisa de ${f.need} na ${f.needSigla}. dá pra tirar isso dormindo, então dorme`),
+    (f) => (f.need === 0 ? `a etapa já fechou em ${PASS} sem a próxima prova. pode sumir` : `só precisa de ${f.need} na ${f.needSigla}. dá pra tirar isso dormindo, então dorme`),
     (f) => (f.need === 0 ? `nem precisa da ${f.needSigla} pra passar na etapa. vai pra aula fazer o quê` : `faltam ${f.need} pontos na ${f.needSigla} pra fechar a etapa. tá ganho, pode sumir`),
   ],
   tarefa: [

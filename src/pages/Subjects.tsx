@@ -1,3 +1,4 @@
+import { inst } from '../lib/instituicao';
 import { useMemo, useState } from 'react';
 import { useAulas, useDisciplinas, useParciais, usePendencias, usePeriod } from '../lib/data';
 import { absenceLevel, currentAverage, gradeTone, hasPartial, outlook, passPlan, type GradeOutlook } from '../lib/grades';
@@ -106,7 +107,7 @@ function Pending({ list }: { list: Pendencia[] }) {
           );
         })}
       </ul>
-      <p className="mt-2 text-xs text-on-surface-variant">Pelo seu boletim de todos os períodos. Se a matéria mudou de código na matriz, confira no SUAP.</p>
+      <p className="mt-2 text-xs text-on-surface-variant">Pelo seu boletim de todos os períodos. Se a matéria mudou de código na matriz, confira no {inst.sistema}.</p>
     </section>
   );
 }

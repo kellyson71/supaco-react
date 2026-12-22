@@ -1,6 +1,6 @@
 // O roteiro da retrospectiva do ano: junta os fatos que os dados daquela pessoa contam, dá um peso a cada um pelo quanto
 // foge do comum, e monta a história com os mais fortes. Duas pessoas quase nunca veem as mesmas cenas.
-import { currentAverage, outlook, overallAverage } from './grades';
+import { currentAverage, outlook, overallAverage, PASS } from './grades';
 import { hash, mix } from './memes';
 import { presenceByDay, retrospective, streaks, type DayPresence } from './semester';
 import { isoDay, parseDay } from './dates';
@@ -193,8 +193,8 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
     if (!g.length || (g.length < 2 && s.finalExam === null)) return [];
     const de = Math.round(g[0]), final = s.finalExam === null ? null : Math.round(s.finalExam), para = final ?? Math.round(g[g.length - 1]);
     const passou = outlook(s).kind === 'passed';
-    return [{ nome: s.name, semestre, de, para, final, salvou: passou && (final !== null || (de < 60 && para - de >= 12)) }];
-  }).filter((x) => x.salvou || x.para >= 60) // subir sem chegar à média não é virada
+    return [{ nome: s.name, semestre, de, para, final, salvou: passou && (final !== null || (de < PASS && para - de >= 12)) }];
+  }).filter((x) => x.salvou || x.para >= PASS) // subir sem chegar à média não é virada
     .sort((a, b) => Number(b.salvou) - Number(a.salvou) || b.para - b.de - (a.para - a.de));
   // Quem estava perdido e passou tem a história do ano: ela sempre entra
   if (saltos[0] && (saltos[0].salvou || saltos[0].para - saltos[0].de >= 12)) add(saltos[0].salvou ? 8 : 1 + cap((saltos[0].para - saltos[0].de) / 40, 1), { tipo: 'virada', ...saltos[0] });

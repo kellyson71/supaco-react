@@ -1,10 +1,10 @@
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode, Suspense, lazy } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { useAluno, useAulas, useCalendario, useEu, useFrequencia, useMensagens, usePeriod, usePeriodos, useRequisitos } from '../lib/data';
 import { graduationForecast, presenceByDay, streaks, type Forecast } from '../lib/semester';
 import { daysBetween, isoDay, parseDay } from '../lib/dates';
 import { PresenceCalendar } from '../components/PresenceCalendar';
-import { SUAP_URL } from '../lib/suap';
+import { ehSigaa, inst } from '../lib/instituicao';
 import { classroom, connectClassroom } from '../lib/classroom';
 import { onSessionChange, session } from '../lib/api';
 import { clearCache, refreshAll } from '../lib/store';
@@ -38,6 +38,8 @@ const REQ_LABELS: Record<string, string> = {
   visita_tecnica: 'Visita técnica',
 };
 
+const SigaaEstrutura = lazy(() => import('../components/SigaaEstrutura'));
+
 export function Me() {
   const { data: msgs } = useMensagens();
   const unread = msgs?.filter((x) => !x.registro_leitura).length ?? 0;
@@ -47,6 +49,7 @@ export function Me() {
   const logout = () => {
     classroom.unlink();
     clearCache();
+    Object.keys(localStorage).filter((k) => k.startsWith('supaco:sigaa:')).forEach((k) => localStorage.removeItem(k));
     session.clear();
     navigator.clearAppBadge?.().catch(() => { /* sem permissão */ });
   };
@@ -69,21 +72,21 @@ export function Me() {
         <Item className="max-lg:order-1">
           <SectionHeader title="Atalhos" />
           <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-2xl">
-            <Tile to="/mensagens" icon="mail" label="Mensagens" sub={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Caixa de entrada'} alert={unread > 0} />
-            <Tile to="/notificacoes" icon="notifications" label="Notificações" sub="Notas, faltas e avisos" />
+            {!ehSigaa() && <><Tile to="/mensagens" icon="mail" label="Mensagens" sub={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Caixa de entrada'} alert={unread > 0} />
+            <Tile to="/notificacoes" icon="notifications" label="Notificações" sub="Notas, faltas e avisos" /></>}
             <Tile to="/retrospectiva" icon="auto_awesome" label="Retrospectiva" sub="O seu ano, em cenas" />
             <Tile to="/curso" icon="stairs" label="Linha do tempo" sub="O curso, degrau por degrau" />
             <Tile to="/conquistas" icon="emoji_events" label="Conquistas" sub="O que você já ganhou" />
-            <Tile to="/campus" icon="apartment" label="Campus" sub="Eventos e projetos" />
+            {!ehSigaa() && <><Tile to="/campus" icon="apartment" label="Campus" sub="Eventos e projetos" />
             <Tile to="/servidores" icon="badge" label="Servidores" sub="Cargo, remuneração e viagens" />
             <Tile to="/conector" icon="cable" label="Conector" sub="Usar no Claude, ChatGPT e outros" />
             <PessoalTile />
-            <AdminTile />
+            <AdminTile /></>}
             <AlbumTile />
             <Tile onClick={share} icon="share" label="Compartilhar" sub={shareMsg || 'Mande para a turma'} />
-            <Tile href={SUAP_URL} icon="open_in_new" label="Abrir o SUAP" sub="suap.ifrn.edu.br" />
+            <Tile href={inst.site} icon="open_in_new" label={`Abrir o ${inst.sistema}`} sub={inst.site.replace('https://', '')} />
             {canInstall && <Tile onClick={install} icon="install_mobile" label="Instalar o app" sub="Direto na tela inicial" />}
-            <Tile to="/diagnostico" icon="troubleshoot" label="Diagnóstico" sub="O que o SUAP responde" />
+            {!ehSigaa() && <Tile to="/diagnostico" icon="troubleshoot" label="Diagnóstico" sub="O que o SUAP responde" />}
           </div>
           {iosHint && <div className="mt-1 overflow-hidden rounded-2xl"><InfoRow icon="ios_share" label="Instalar o Supaco" sub="No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”" /></div>}
         </Item>
@@ -91,10 +94,10 @@ export function Me() {
           <SectionHeader title="Conta" />
           <List>
             <ClassroomRow />
-            <KeepLoginRow />
-            <UsoRow />
+            {!ehSigaa() && <><KeepLoginRow /><UsoRow /></>}
+            {ehSigaa() && <Suspense fallback={null}><SigaaEstrutura /></Suspense>}
             <Row onClick={logout} icon="logout" label="Sair da conta" sub="Apaga os dados salvos neste aparelho" danger />
-            <ApagarRow onApagado={logout} />
+            {!ehSigaa() && <ApagarRow onApagado={logout} />}
           </List>
         </Item>
       </div>
@@ -150,7 +153,8 @@ function Ticket() {
           )}
         </div>
       </div>
-      {/* Picote entre o bilhete e o canhoto */}
+      {/* Picote entre o bilhete e o canhoto; sem IRA (o SIGAA não mostra) o bilhete fica inteiro */}
+      {aluno?.ira !== '' && <>
       <span aria-hidden className="mx-8 border-t-[3px] border-dotted border-primary-container md:mx-0 md:my-8 md:border-t-0 md:border-l-[3px]" />
       <div className="flex shrink-0 items-end justify-between gap-6 rounded-2xl bg-primary-container p-5 md:w-64 md:flex-col md:items-start md:p-8">
         <p className="text-sm leading-5 font-medium opacity-90">Índice de rendimento acadêmico</p>
@@ -159,6 +163,7 @@ function Ticket() {
           <span className="mt-2.5 block font-semibold max-md:text-right">IRA</span>
         </p>
       </div>
+      </>}
     </div>
   );
 }
