@@ -130,3 +130,41 @@ test('UFRN: passa com média 6 e pelo menos 4 em cada unidade; a reposição tro
   entrarPeloSigaa('1', 'ufersa');
   assert.equal(o([30, 90, 100]).kind, 'passed');
 });
+
+/** O leitor de verdade navegando no SIGAA simulado. O linkedom não tem document.forms nem form.elements. */
+async function ler(jaLidas, { fechado = false } = {}) {
+  const { responder } = await import('./sigaa-falso.mjs');
+  class DOMParser { parseFromString(h) {
+    const d = parseHTML(h).document, forms = [...d.querySelectorAll('form')];
+    for (const f of forms) Object.defineProperty(f, 'elements', { value: [...f.querySelectorAll('input, select, textarea')] });
+    Object.defineProperty(d, 'forms', { value: forms });
+    return d;
+  } }
+  const leitor = new Function('DOMParser', `${readFileSync(new URL('../extensao/leitor.js', import.meta.url), 'utf8')} return leitorDoSigaa;`)(DOMParser);
+  const buscar = async (caminho, corpo) => { const r = responder({ metodo: corpo ? 'POST' : 'GET', caminho, corpo, logado: true }); return r.html ? { html: fechado ? r.html.replaceAll('class="descricao"', '') : r.html } : { erro: 'rede' }; };
+  return leitor(buscar)(() => {}, jaLidas);
+}
+const chaves = (p) => p.anteriores.map((t) => `${t.periodo} ${t.codigo}`);
+test('SIGAA: com o semestre aberto no portal, o histórico só acrescenta o que já fechou', async () => {
+  const p = await ler(true);
+  assert.deepEqual([p.leitor, p.turmas.length, chaves(p)], [2, 3, ['2026.1 EXA0130', '2026.1 EXA0110']]);
+  assert.deepEqual(chaves(await ler(['2026.1 EXA0130', '2026.1 EXA0110'])), []);
+});
+test('SIGAA: semestre que fechou e saiu do portal é lido do histórico, junto com o anterior', async () => {
+  const { montar } = await import('../src/lib/sigaa/retrato.ts');
+  const p = await ler(true, { fechado: true });
+  assert.equal(p.turmas.length, 0);
+  assert.deepEqual(chaves(p), ['2026.1 EXA0130', '2026.1 EXA0110', '2026.2 EXA0126', '2026.2 PEX1241', '2026.2 EXA0131']);
+  const f = montar(p, doc, new Date(2026, 11, 22)), soma = (l) => f.materias[l].reduce((a, s) => a + s.workloadDone, 0);
+  assert.ok(soma('2026.1') > 0 && soma('2026.2') > 0, `${soma('2026.1')} ${soma('2026.2')}`);
+  assert.ok(f.aulas.some((a) => a.data > '2026-08-01') && f.aulas.some((a) => a.data < '2026-07-01'));
+  assert.equal(f.leitor, 2);
+});
+test('SIGAA: quem já tinha 2026.1 guardado só busca 2026.2, e nada se perde nem se repete', async () => {
+  const { montar } = await import('../src/lib/sigaa/retrato.ts');
+  const novo = await ler(r.anteriores.map((a) => `${a.periodo} ${a.sigla}`), { fechado: true });
+  assert.deepEqual(chaves(novo), ['2026.2 EXA0126', '2026.2 PEX1241', '2026.2 EXA0131']);
+  const f = montar(novo, doc, new Date(2026, 11, 22), r);
+  assert.equal(f.anteriores.length, 5);
+  assert.equal(f.aulas.length, r.aulas.length);
+});

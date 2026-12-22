@@ -12,6 +12,7 @@ let lendo: Promise<Retrato> | null = null;
 let vencido = false;
 
 const guardado = (): Retrato | null => { try { const r = JSON.parse(localStorage.getItem(chave()) ?? 'null'); return r?.v === 2 ? r : null; } catch { return null; } };
+const turmasGuardadas = (r: Retrato | null) => (r?.anteriores ?? []).map((a) => `${a.periodo} ${a.sigla}`);
 /** As últimas páginas lidas, só na memória: servem para baixar a estrutura quando algo vem errado. */
 let ultimas: Paginas | null = null;
 const interpretar = (p: Paginas, fonte: SigaaId, antes: Retrato | null = null) => {
@@ -37,7 +38,7 @@ function retrato(): Promise<Retrato> {
   }
   if (atual && !vencido && Date.now() - atual.em < VALIDADE) return Promise.resolve(atual);
   const dono = session.user;
-  lendo ??= buscarPaginas(session.fonte as SigaaId, undefined, !atual?.anteriores).then((p) => interpretar(p, session.fonte as SigaaId, atual)).then((r) => {
+  lendo ??= buscarPaginas(session.fonte as SigaaId, undefined, turmasGuardadas(atual)).then((p) => interpretar(p, session.fonte as SigaaId, atual)).then((r) => {
     if (r.eu.identificacao !== dono) throw new SigaaError('login', 'O SIGAA está aberto na conta de outra pessoa.');
     localStorage.setItem(chave(), JSON.stringify(r));
     vencido = false;
@@ -62,14 +63,16 @@ export const vencer = () => { vencido = true; };
 
 /** Primeira leitura: descobre quem é a pessoa e entra com a conta dela. */
 export async function conectar(fonte: SigaaId, passo: (p: Passo) => void) {
-  const r = interpretar(await buscarPaginas(fonte, passo, true), fonte);
+  const r = interpretar(await buscarPaginas(fonte, passo), fonte);
   localStorage.setItem(chave(r.eu.identificacao), JSON.stringify(r));
   avisar(null);
   entrarPeloSigaa(r.eu.identificacao, fonte);
 }
 
-/** O favorito só precisa reler os semestres passados se eles ainda não estiverem guardados. */
-export const faltamAnteriores = () => !guardado()?.anteriores;
+/** O que pedir ao favorito: as turmas fechadas que já estão guardadas não precisam ser lidas de novo. */
+export const pedidoDoFavorito = (fonte: SigaaId) => { const jaLidas = session.fonte === fonte ? turmasGuardadas(guardado()) : []; return { anteriores: !jaLidas.length, jaLidas }; };
+/** A última leitura foi de um favorito ou de uma extensão antiga, que não abre o semestre que acabou de fechar? */
+export const leitorAntigo = () => { const r = guardado(); return !!r && (r.leitor ?? 1) < 2; };
 /** Leitura que chegou pelo favorito: entra com a conta, ou atualiza a de quem já entrou. */
 export function receber(p: Paginas, fonte: SigaaId) {
   const mesma = session.fonte === fonte, r = interpretar(p, fonte, mesma ? guardado() : null);

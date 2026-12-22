@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <title>Supaco para o SIGAA</title>
+    <style>
+      :root { color-scheme: light dark; --fundo: #f7fbf1; --texto: #181d17; --fraco: #42493f; --forte: #1b6b3a; --no-forte: #fff; --suave: #d5e8d0; --no-suave: #11200f; }
+      @media (prefers-color-scheme: dark) { :root { --fundo: #10140f; --texto: #e0e4da; --fraco: #c2c9bd; --forte: #a5d3a2; --no-forte: #0d3817; --suave: #3a4b38; --no-suave: #d5e8d0; } }
+      body { width: 300px; margin: 0; padding: 20px; background: var(--fundo); color: var(--texto); font: 15px/1.45 system-ui, sans-serif; }
+      header { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 650; }
+      p { margin: 14px 0 16px; }
+      button { display: block; width: 100%; min-height: 48px; margin-top: 8px; border: 0; border-radius: 24px; background: var(--suave); color: var(--no-suave); font: 600 15px system-ui, sans-serif; cursor: pointer; }
+      button.forte { background: var(--forte); color: var(--no-forte); }
+      button:focus-visible { outline: 3px solid var(--texto); outline-offset: 2px; }
+      small { display: block; margin-top: 16px; color: var(--fraco); font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header><img src="icone-48.png" width="32" height="32" alt="">Supaco</header>
+    <p id="estado"></p>
+    <button id="atualizar" class="forte" type="button">Atualizar minhas notas</button>
+    <button id="ufrn" type="button">Abrir o SIGAA da UFRN</button>
+    <button id="ufersa" type="button">Abrir o SIGAA da UFERSA</button>
+    <small>Só lê as páginas do SIGAA. Não vê a sua senha.</small>
+    <script src="janela.js"></script>
+  </body>
+</html>

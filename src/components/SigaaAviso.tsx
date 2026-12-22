@@ -2,11 +2,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { SigaaId } from '../lib/instituicao';
 import { session } from '../lib/api';
-import { faltamAnteriores, problemaDoSigaa, receber, vencer } from '../lib/sigaa/fonte';
+import { leitorAntigo, pedidoDoFavorito, problemaDoSigaa, receber, vencer } from '../lib/sigaa/fonte';
 import { abrirLogin, abrirSigaa, aoEntrar, ouvirFavorito, type Passo } from '../lib/sigaa/ponte';
 import { refreshAll } from '../lib/store';
 import { Button, Icon } from './ui';
 
+const NO_CELULAR = matchMedia('(pointer: coarse)').matches && innerWidth < 900;
 const deNovo = () => { vencer(); void refreshAll(); };
 
 export default function SigaaAviso() {
@@ -15,12 +16,18 @@ export default function SigaaAviso() {
   const [erro, setErro] = useState('');
   useEffect(() => aoEntrar((entrou) => { if (entrou) deNovo(); }), []);
   useEffect(() => ouvirFavorito({
-    comecou: () => { setErro(''); return { anteriores: faltamAnteriores() }; },
+    comecou: (fonte) => { setErro(''); return pedidoDoFavorito(fonte); },
     passo: setPasso,
     paginas: (paginas, fonte) => { setPasso(null); try { receber(paginas, fonte); void refreshAll(); } catch (e) { setErro((e as Error).message); } },
     falhou: (e) => { setPasso(null); setErro(e.message); },
   }), []);
-  if (!p && !passo && !erro) return null;
+  if (!p && !passo && !erro) return leitorAntigo() && !NO_CELULAR ? (
+    <div role="status" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-tertiary-container px-4 py-3 text-on-tertiary-container">
+      <Icon name="event_repeat" size={22} />
+      <p className="min-w-0 flex-1 basis-60 text-[15px]">Saiu uma versão nova do botão “Levar ao Supaco” e da extensão, que também lê o semestre que já fechou.</p>
+      <Button size="sm" to="/sigaa">Trocar agora</Button>
+    </div>
+  ) : null;
   const fonte = session.fonte as SigaaId, precisa = p?.motivo === 'favorito' || p?.motivo === 'extensao' || !p;
   return (
     <div role="status" className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-warning-container px-4 py-3 text-on-warning-container">

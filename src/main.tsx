@@ -2,7 +2,8 @@ import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import App, { preloadPublic } from './App';
-import { session } from './lib/api';
+import { session, voltaDoSuap } from './lib/api';
+import { terminarEntrada } from './lib/entrada';
 import { applyTheme, useThemeState } from './lib/theme';
 import { registerServiceWorker } from './lib/pwa';
 import { startMetrics } from './lib/metrics';
@@ -22,6 +23,10 @@ try {
     localStorage.setItem('supaco:v3', '1');
   }
 } catch { /* storage indisponível */ }
+
+// Antes de qualquer coisa: o código de entrada não pode ficar no endereço nem chegar às métricas
+const volta = voltaDoSuap();
+if (volta) void terminarEntrada(volta);
 
 registerServiceWorker();
 startMetrics();
@@ -65,6 +70,8 @@ const mount = () => {
 // O build grava a página inicial e as calculadoras já prontas no HTML (`data-prerender` diz qual)
 const prerendered = root.dataset.prerender;
 if (!prerendered) mount();
+// Voltando do site do SUAP: no lugar da página inicial, a tela que termina a entrada
+else if (volta) { root.replaceChildren(); mount(); }
 // Logado, a rota "/" é o app: a página inicial que veio no HTML (escondida pelo CSS do index.html) sai de cena
 // O mesmo vale para o convite da retrospectiva, quando o service worker entrega a inicial no lugar dele
 else if (prerendered === '/' && (session.isLoggedIn || window.location.pathname.startsWith('/r/'))) { root.replaceChildren(); mount(); }

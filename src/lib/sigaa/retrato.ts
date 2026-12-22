@@ -9,9 +9,11 @@ import type { Paginas } from './ponte';
 type Anterior = { periodo: string; sigla: string; nome: string; aulas: Aula[]; faltas: number | null; maximo: number | null; professores: Turma['professores'] };
 export type Retrato = {
   v: 2; em: number;
+  /** Versão do favorito ou da extensão que fez a leitura (ver Paginas.leitor). */
+  leitor?: number;
   /** Veio pelo favorito: sem extensão, só a pessoa pode pedir outra leitura. */
   favorito?: boolean; eu: Eu; aluno: DadosAluno; requisitos: Requisitos | null; periodos: Periodo[]; materias: Record<string, Subject[]>;
-  /** Turmas de semestres anteriores deste ano. Já fecharam, então são lidas uma vez e passam de um retrato para o outro. */
+  /** Turmas deste ano que não estão mais no portal. Já fecharam, então são lidas uma vez e passam de um retrato para o outro. */
   anteriores: Anterior[] | null; calendarios: Record<string, Calendario>;
   historico: Cursada[]; aulas: Aula[]; parciais: Record<string, Parcial[]>; avaliacoes: Avaliacao[]; turmas: Record<string, Turma>;
 };
@@ -98,12 +100,15 @@ export function montar(p: Paginas, html: (s: string) => Document, agora = new Da
   });
 
   // Semestres do ano que já fecharam: lidos agora, ou os que a leitura passada trouxe
-  const anteriores = p.anteriores?.map((t): Anterior => {
+  const novas = p.anteriores?.filter((t) => t.capa).map((t): Anterior => {
     const nome = titulo(t.nome), capa = t.capa ? html(t.capa) : null, freq = t.frequencia ? lerFrequencia(html(t.frequencia)) : null;
     const slots = horario(cursadas.find((x) => x.periodo === t.periodo && x.codigo === t.codigo)?.horario ?? '', '', hoje, fonte);
     return { periodo: t.periodo, sigla: t.codigo, nome, aulas: diario(freq, capa, slots, `${t.codigo} - ${nome}`), faltas: freq?.total ?? null, maximo: freq?.maximo ?? null,
       professores: t.participantes ? lerDocentes(html(t.participantes)).map((d) => ({ ...d, matricula: '' })) : [] };
-  }) ?? (antes?.eu.identificacao === portal.matricula ? antes.anteriores : null);
+  });
+  const guardadas = antes?.eu.identificacao === portal.matricula ? antes.anteriores : null, id = (a: { periodo: string; sigla: string }) => `${a.periodo} ${a.sigla}`;
+  const noPortal = new Set(doPeriodo.map((s) => `${atual} ${s.sigla}`));
+  const anteriores = novas || guardadas ? [...new Map([...guardadas ?? [], ...novas ?? []].map((a) => [id(a), a])).values()].filter((a) => !noPortal.has(id(a))) : null;
   const doDiario = (s: Subject, l: string): Subject => {
     const a = anteriores?.find((x) => x.periodo === l && x.sigla === s.sigla);
     if (!a) return s;
@@ -120,7 +125,7 @@ export function montar(p: Paginas, html: (s: string) => Document, agora = new Da
     const antigas = new Map<string, Subject>();
     cursadas.filter((x) => x.periodo === l).forEach((x) => antigas.set(x.codigo, materia(x.codigo, x.nome, l, undefined, x.ch, [], '')));
     boletim.filter((x) => x.periodo === l).forEach((x) => antigas.set(x.codigo, materia(x.codigo, x.nome, l, x, antigas.get(x.codigo)?.workload ?? 0, [], '')));
-    if (l !== atual) antigas.forEach((s, k) => antigas.set(k, doDiario(s, l)));
+    antigas.forEach((s, k) => antigas.set(k, doDiario(s, l)));
     // No semestre atual, as turmas do portal mandam; o boletim só acrescenta o que já saiu de lá (consolidada, trancada)
     if (l === atual) doPeriodo.forEach((s) => antigas.set(s.sigla, s));
     // Semestre passado sem nota em lugar nenhum: não dá para dizer que ainda está cursando
@@ -131,7 +136,7 @@ export function montar(p: Paginas, html: (s: string) => Document, agora = new Da
   const entrada = /(\d{4}\.\d)/.exec(portal.entrada)?.[1] ?? labels[labels.length - 1], [primeiro, ...resto] = portal.nome.split(' ');
   const { integralizado: pct, chTotal } = portal, cumprida = pct !== null && chTotal ? Math.round((chTotal * pct) / 100) : 0;
   return {
-    v: 2, anteriores, em: agora.getTime(), periodos: labels.map(periodo), materias, historico, parciais, turmas,
+    v: 2, leitor: p.leitor ?? 1, anteriores, em: agora.getTime(), periodos: labels.map(periodo), materias, historico, parciais, turmas,
     calendarios: Object.fromEntries(labels.flatMap((l) => { const c = calendario(l, [...(l === atual ? portal.turmas.map((t) => t.horario) : []), ...cursadas.filter((x) => x.periodo === l).map((x) => x.horario)]); return c ? [[l, c]] : []; })),
     aulas, avaliacoes: avaliacoes.sort((a, b) => a.data!.localeCompare(b.data!)),
     eu: { identificacao: portal.matricula, nome: portal.nome, nome_usual: [primeiro, resto.at(-1)].filter(Boolean).join(' '), primeiro_nome: primeiro, email: '', email_academico: '', email_google_classroom: '', campus: '', foto: '', tipo_usuario: 'Aluno' },

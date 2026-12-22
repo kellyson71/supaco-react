@@ -4,6 +4,8 @@ import { FAVORITO } from './favorito.gen';
 export type Passo = { feito: number; total: number; nome: string };
 type Tela = 'capa' | 'notas' | 'frequencia' | 'avaliacoes' | 'tarefas' | 'participantes';
 export type Paginas = {
+  /** Versão de quem leu. A 1 (que não se identifica) não abria as turmas do semestre que acabou de fechar. */
+  leitor?: number;
   portal: string; notas: string | null; historico: string | null; turmas: ({ nome: string } & Partial<Record<Tela, string | null>>)[];
   /** Turmas dos semestres anteriores do ano, só quando pedidas; null se não foram lidas. */
   anteriores?: ({ periodo: string; codigo: string; nome: string } & Partial<Record<'capa' | 'frequencia' | 'participantes', string | null>>)[] | null;
@@ -23,7 +25,7 @@ const ouvir = (fn: (m: { tipo: string; id?: number; passo?: Passo } & Resposta) 
   return () => window.removeEventListener('message', h);
 };
 
-const pedir = (tipo: 'oi' | 'entrar' | 'ler', espera: number, passo?: (p: Passo) => void, extra?: { fonte: SigaaId; anteriores?: boolean }) => new Promise<Resposta>((ok, falha) => {
+const pedir = (tipo: 'oi' | 'entrar' | 'ler', espera: number, passo?: (p: Passo) => void, extra?: { fonte: SigaaId; anteriores?: boolean; jaLidas?: string[] }) => new Promise<Resposta>((ok, falha) => {
   const id = ++n;
   let relogio: ReturnType<typeof setTimeout>;
   const armar = () => { clearTimeout(relogio); relogio = setTimeout(() => { sair(); falha(new SigaaError('rede', 'O SIGAA demorou demais para responder.')); }, espera); };
@@ -41,11 +43,11 @@ export const abrirLogin = (fonte: SigaaId) => pedir('entrar', 5_000, undefined, 
 /** Avisa quando a pessoa entrou no SIGAA (true) ou fechou a aba antes disso (false). */
 export const aoEntrar = (fn: (entrou: boolean) => void) => ouvir((m) => { if (m.tipo === 'entrou' || m.tipo === 'desistiu') fn(m.tipo === 'entrou'); });
 
-/** `anteriores`: lê também as turmas dos semestres passados deste ano, que a retrospectiva usa. */
-export async function buscarPaginas(fonte: SigaaId, passo?: (p: Passo) => void, anteriores = false): Promise<Paginas> {
+/** `jaLidas`: as turmas deste ano que já fecharam e já foram guardadas ("2026.1 EXA0110"); as outras são lidas também. */
+export async function buscarPaginas(fonte: SigaaId, passo?: (p: Passo) => void, jaLidas: string[] = []): Promise<Paginas> {
   if (!(await extensao())) throw new SigaaError('extensao', 'A extensão do Supaco não está instalada neste navegador.');
   // O SIGAA é lento: o limite conta a partir da última tela lida, não do começo
-  const r = await pedir('ler', 100_000, passo, { fonte, anteriores });
+  const r = await pedir('ler', 100_000, passo, { fonte, anteriores: !jaLidas.length, jaLidas });
   if (r.erro === 'login') throw new SigaaError('login', 'Sua sessão no SIGAA acabou. Entre de novo.');
   if (!r.paginas) throw new SigaaError('rede', 'Não deu para falar com o SIGAA agora.');
   return r.paginas;
@@ -56,7 +58,7 @@ export const enderecoDoFavorito = () => FAVORITO.replace('__CASA__', location.or
 /** Abre o SIGAA numa aba ligada a esta: é por ela que o favorito sabe para quem mandar. */
 export const abrirSigaa = (fonte: SigaaId) => window.open(`${instituicaoDe(fonte).site}/sigaa/verTelaLogin.do`, 'sigaa');
 
-type DoFavorito = { comecou: (fonte: SigaaId) => { anteriores: boolean }; passo: (p: Passo) => void; paginas: (p: Paginas, fonte: SigaaId) => void; falhou: (e: SigaaError) => void };
+type DoFavorito = { comecou: (fonte: SigaaId) => { anteriores: boolean; jaLidas: string[] }; passo: (p: Passo) => void; paginas: (p: Paginas, fonte: SigaaId) => void; falhou: (e: SigaaError) => void };
 /** Recebe a leitura do favorito. Só valem mensagens que saem do endereço do SIGAA de uma das universidades. */
 export function ouvirFavorito(h: DoFavorito) {
   const ao = (e: MessageEvent) => {

@@ -16,7 +16,8 @@ async function favorito(w, CASA) {
     botao.style.display = acao ? 'inline-block' : 'none'; if (acao) { botao.textContent = acao[0]; botao.onclick = acao[1]; }
   };
   const acabou = (t, acao) => { dizer(t, undefined, acao ?? ['Fechar', () => caixa.remove()]); w.__supaco = false; };
-  if (!fonte) return acabou('Este botão funciona dentro do SIGAA. Abra o SIGAA da sua universidade, entre e clique nele de novo.');
+  if (!fonte && /(^|\.)(ufrn|ufersa\.edu)\.br$/.test(w.location.hostname)) return acabou('Falta entrar. Digite seu usuário e sua senha aqui e, quando o SIGAA abrir, clique em “Levar ao Supaco” de novo.');
+  if (!fonte) return acabou(w.location.origin === CASA ? 'Ele já está nos seus favoritos! Agora abra o SIGAA, entre e clique nele lá.' : 'Este botão funciona dentro do SIGAA. Abra o SIGAA da sua universidade, entre e clique nele de novo.');
 
   // O Supaco é a aba que abriu esta. Se ela não responder, abre uma nova.
   let casa = w.opener;
@@ -41,7 +42,7 @@ async function favorito(w, CASA) {
 
   try {
     const ler = leitorDoSigaa((caminho, corpo) => buscarNoSigaa(fonte, caminho, corpo));
-    const paginas = await ler((passo) => { dizer(passo.nome ? `Lendo ${passo.feito} de ${passo.total}: ${passo.nome}` : 'Terminando…', passo.feito / passo.total); falar({ tipo: 'passo', passo }); }, pode.anteriores === true);
+    const paginas = await ler((passo) => { dizer(passo.nome ? `Lendo ${passo.feito} de ${passo.total}: ${passo.nome}` : 'Terminando…', passo.feito / passo.total); falar({ tipo: 'passo', passo }); }, Array.isArray(pode.jaLidas) ? pode.jaLidas : pode.anteriores === true);
     const recebido = ouvir('recebido', 20_000);
     falar({ tipo: 'paginas', paginas });
     if (!await recebido) return acabou('A aba do Supaco foi fechada antes de terminar. Clique no favorito de novo.');
