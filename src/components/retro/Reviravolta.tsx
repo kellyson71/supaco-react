@@ -1,6 +1,6 @@
 // A reviravolta acadêmica: a cena de quem estava perdido numa matéria e passou. A matéria e as notas aparecem; na hora de
 // compartilhar, dá para escondê-las, e a imagem sai sem elas.
-import { inst, nomeDaProva } from '../../lib/instituicao';
+import { nomeDaProva } from '../../lib/instituicao';
 import { useRef, useState, type Ref } from 'react';
 import { m } from 'motion/react';
 import type { Cena, Texto } from '../../lib/retro';
@@ -131,7 +131,7 @@ export function CartaoVirada({ ref, fonte = '9px', c, quem, frase, esconde, hero
           <p className="text-[6em] leading-[0.92] font-semibold tracking-[-0.05em]">Reviravolta acadêmica</p>
           <p className="mt-[0.5em] text-[2.3em] leading-[1.15] font-medium text-balance">{frase}</p>
           {!esconde && <p className="mt-[0.5em] text-[2.1em] leading-[1.15] font-semibold text-balance" style={{ color: AURORA.ouro }}>{c.nome}: de {c.de} a {c.para}</p>}
-          <Assinatura ano={quem.convite.ano} de={`${quem.nome}, ${inst.sigla}`} className="mt-[1.1em]" />
+          <Assinatura ano={quem.convite.ano} className="mt-[1.1em]" />
         </div>
       </div>
     </Cartao>

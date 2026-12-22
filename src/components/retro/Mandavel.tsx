@@ -6,7 +6,6 @@ import { m } from 'motion/react';
 import { vezes } from '../../lib/comparacoes';
 import { parseDay } from '../../lib/dates';
 import { PASS } from '../../lib/grades';
-import { inst } from '../../lib/instituicao';
 import { PERFIS } from '../../lib/perfis';
 import { feito, type PremioDeProfessor } from '../../lib/professores';
 import { manchete, placar, type Cena, type Texto } from '../../lib/retro';
@@ -95,7 +94,7 @@ function Ajusta({ children, className }: { children: ReactNode; className?: stri
 type Props = { ref: Ref<HTMLDivElement>; c: ComImagem; t: Texto; quem: Quem; k: number; esconde: boolean };
 function Imagem({ ref, c, t, quem, k, esconde }: Props) {
   const memes = useMemes();
-  if (c.tipo === 'perfil') { const p = PERFIS[c.perfil], v = quem.zueira ? 1 : 0; return <CartaoTipo ref={ref} fonte={FONTE} perfil={c.perfil} dia={c.dia} ano={c.ano} nome={quem.nome} frase={t.depois} poder={p.poder[v]} fraco={p.fraco[v]} />; }
+  if (c.tipo === 'perfil') { const p = PERFIS[c.perfil], v = quem.zueira ? 1 : 0; return <CartaoTipo ref={ref} fonte={FONTE} perfil={c.perfil} dia={c.dia} ano={c.ano} frase={t.depois} poder={p.poder[v]} fraco={p.fraco[v]} />; }
   if (c.tipo === 'virada' && c.salvou) return <CartaoVirada ref={ref} fonte={FONTE} c={c} quem={quem} frase={t.depois} esconde={esconde} heroi={memes} />;
   const um = c.tipo === 'professores' ? c.itens[k] : undefined;
   const meme = memes && ({ horas: 'maratona', top: 'fiel', reprise: 'reprise', semana: 'sumico', sequencia: 'presenca', emenda: 'feriado', faltas: 'sumido', duelo: 'limite', virada: 'evolucao', raspando: 'raspou', placar: 'stonks', professor: 'amigo', assunto: c.tipo === 'assunto' && /django/i.test(c.palavras[0].word) ? 'django' : 'assunto' } as Partial<Record<Cena['tipo'], string>>)[c.tipo];
@@ -114,7 +113,7 @@ function Imagem({ ref, c, t, quem, k, esconde }: Props) {
             {!['premios', 'professores', 'faltas', 'placar', 'professor'].includes(c.tipo) && !/(^|\P{L})(você|seus?|suas?)(?!\p{L})/iu.test(t.depois) && <p className="text-[2.3em] leading-[1.15] font-semibold text-balance">{t.depois}</p>}
           </>
         )}
-        <Assinatura ano={quem.convite.ano} de={`${quem.nome}, ${inst.sigla}`} className="mt-[1.1em]" />
+        <Assinatura ano={quem.convite.ano} className="mt-[1.1em]" />
       </div>
     </div>
   );

@@ -152,7 +152,7 @@ export function Vitrine({ itens, peca = MEDALHA, inicio = 0, entrega = false, av
         <div ref={cartao} className="relative flex h-[450px] w-[360px] flex-col items-center justify-between overflow-hidden px-7 pt-9 pb-6 text-center text-white" style={{ background: cor }}>
           <div className={peca.cartao}>{peca.frente(c, 'imagem')}</div>
           <div><p className="text-[34px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">{c.nome}</p>{c.medida && <p className="mt-2 text-[17px] leading-5 font-semibold text-balance">{c.valor} {c.medida}</p>}<p className="mt-2 text-[15px] leading-5 font-medium text-balance">{v(c.como, c.zueira)}</p></div>
-          {peca === MEDALHA ? <p className="text-[13px] font-semibold opacity-80">{quem} no supaco.vercel.app</p> : <Assinatura de={quem} className="w-full text-[9px]" />}
+          {peca === MEDALHA ? <p className="text-[13px] font-semibold opacity-80">{quem} no supaco.vercel.app</p> : <Assinatura className="text-[9px]" />}
         </div>
       </div>
     </m.div>, document.body);
