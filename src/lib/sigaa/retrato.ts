@@ -1,7 +1,7 @@
 // Junta tudo que foi lido do SIGAA num "retrato": os mesmos tipos que o app já usa com o SUAP.
 import type { SigaaId } from '../instituicao';
 import { HORAS_SIGAA, parseHorarios, type Slot } from '../schedule';
-import type { Aula, Avaliacao, Calendario, Cursada, DadosAluno, Eu, Parcial, Periodo, Requisitos, Subject, Turma } from '../suap';
+import type { Aula, Avaliacao, Calendario, Cursada, DadosAluno, Eu, Frequencia, Parcial, Periodo, Requisitos, Subject, Turma } from '../suap';
 import { TONE_ORDER } from '../tones';
 import { titulo, lerAvaliacoes, lerBoletim, lerCapa, lerDocentes, lerFrequencia, lerHistorico, lerNotas, lerPortal, lerTarefas, lerTopicos, type FrequenciaTurma, type LinhaBoletim } from './leitura';
 import type { Paginas } from './ponte';
@@ -46,6 +46,12 @@ function diario(freq: FrequenciaTurma | null, capa: Document | null, slots: Slot
   });
 }
 const somar = (l: Aula[], k: 'qtd_aulas' | 'faltas') => l.reduce((a, x) => a + x[k], 0);
+
+/** Aulas com frequência lançada e faltas de um semestre, o atual ou um que já fechou. Matéria sem frequência lançada não entra. */
+export function frequenciaDe(r: Pick<Retrato, 'materias'>, label: string): Frequencia {
+  const l = r.materias[label] ?? [], total = l.reduce((a, s) => a + s.workloadDone, 0), faltas = l.reduce((a, s) => a + Math.min(s.absences, s.workloadDone), 0);
+  return { total_aulas: total, total_faltas: faltas, total_abonos: 0, percentual_frequencia: total ? Math.round((1 - faltas / total) * 1000) / 10 : 100 };
+}
 
 const aberta = (s: string) => s === 'Cursando';
 

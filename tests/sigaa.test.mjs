@@ -84,6 +84,20 @@ test('SIGAA: o semestre anterior do ano entra com faltas e professor, e a leitur
   assert.equal(depois.aulas.length, r.aulas.length);
   assert.equal(depois.materias['2026.1'].find((s) => s.sigla === 'EXA0110').workloadDone, 6);
 });
+test('SIGAA: cada semestre tem a sua frequência, e a retrospectiva não zera quando só o anterior tem aulas lançadas', async () => {
+  const { frequenciaDe, montar } = await import('../src/lib/sigaa/retrato.ts'), { roteiro } = await import('../src/lib/retro.ts');
+  const soma = (l) => r.materias[l].reduce((a, s) => a + s.workloadDone, 0);
+  assert.deepEqual(['2026.1', '2026.2'].map((l) => frequenciaDe(r, l).total_aulas), [soma('2026.1'), soma('2026.2')]);
+  assert.ok(soma('2026.1') > 0);
+  // Nenhum professor do semestre atual lançou a frequência
+  const p = paginas(), so = montar({ ...p, turmas: p.turmas.map((t) => ({ ...t, frequencia: null })) }, doc, new Date(2026, 9, 6));
+  const semestres = ['2026.1', '2026.2'].map((label) => ({ label, subjects: so.materias[label], aulas: so.aulas.filter((a) => (a.data < '2026-07-15') === (label === '2026.1')), freq: frequenciaDe(so, label), parciais: undefined, encerrado: label === '2026.1' }));
+  assert.deepEqual(semestres.map((s) => s.aulas.length > 0), [true, false]);
+  const horas = (s) => roteiro({ ano: 2026, semestres: s, feriados: [], professores: {}, ferias: false, hoje: '2026-10-06' }).find((c) => c.tipo === 'horas').aulas;
+  assert.ok(horas(semestres) > 0);
+  // Mesmo que o total oficial venha zerado, valem as aulas da lista
+  assert.ok(horas(semestres.map((s) => ({ ...s, freq: { total_aulas: 0, total_faltas: 0, total_abonos: 0, percentual_frequencia: 100 } }))) > 0);
+});
 test('SIGAA: o semestre começa e termina pelas datas dos horários', () => {
   assert.deepEqual(['2026.1', '2026.2'].map((l) => [r.calendarios[l].data_inicio, r.calendarios[l].data_fim]), [['2026-03-02', '2026-07-10'], ['2026-08-03', '2026-12-18']]);
 });

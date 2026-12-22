@@ -44,7 +44,9 @@ export type Retro = {
 };
 
 /** `official`: totais do SUAP (frequencia-periodo-letivo), que valem mais que a soma das aulas lançadas. */
-export function retrospective(aulas: Aula[], subjects: Subject[], official?: Frequencia): Retro {
+export function retrospective(aulas: Aula[], subjects: Subject[], oficial?: Frequencia): Retro {
+  // Total zerado com aulas na lista é falta de dado, não um semestre vazio
+  const official = oficial?.total_aulas ? oficial : undefined;
   const days = presenceByDay(aulas);
   const lessons = official?.total_aulas ?? days.reduce((a, d) => a + d.lessons, 0);
   const absences = official ? official.total_faltas - (official.total_abonos ?? 0) : days.reduce((a, d) => a + d.absences, 0);

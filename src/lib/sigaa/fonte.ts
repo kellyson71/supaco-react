@@ -3,7 +3,7 @@ import { entrarPeloSigaa, session } from '../api';
 import type { SigaaId } from '../instituicao';
 import type { Aula, Cursada, Fonte, Frequencia, Parcial, Periodo, Requisitos, Subject, Turma } from '../suap';
 import { buscarPaginas, SigaaError, type Paginas, type Passo } from './ponte';
-import { montar, type Retrato } from './retrato';
+import { frequenciaDe, montar, type Retrato } from './retrato';
 
 /** São dezenas de páginas lidas a cada vez: de hora em hora basta, e o botão de atualizar pede na hora. */
 const VALIDADE = 60 * 60_000, DIA = 24 * VALIDADE;
@@ -98,8 +98,5 @@ export const sigaa: Partial<Fonte> = {
   aulas: async (ano: number, mes: number): Promise<Aula[]> => (await retrato()).aulas.filter((a) => a.data.startsWith(`${ano}-${String(mes).padStart(2, '0')}`)),
   turma: async (code: string): Promise<Turma> => (await retrato()).turmas[code] ?? { professores: [], colegas: [], materiais: [] },
   aulasDiario: async () => [],
-  frequencia: async (p: Periodo): Promise<Frequencia> => {
-    const r = await retrato(), l = r.periodos[0]?.label === p.label ? r.aulas : [], total = l.reduce((a, x) => a + x.qtd_aulas, 0), faltas = l.reduce((a, x) => a + x.faltas, 0);
-    return { total_aulas: total, total_faltas: faltas, total_abonos: 0, percentual_frequencia: total ? Math.round((1 - faltas / total) * 1000) / 10 : 100 };
-  },
+  frequencia: async (p: Periodo): Promise<Frequencia> => frequenciaDe(await retrato(), p.label),
 };
