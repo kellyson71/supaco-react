@@ -55,6 +55,8 @@ function retrato(): Promise<Retrato> {
   return lendo;
 }
 
+/** Quando os dados na tela foram lidos no SIGAA. */
+export const ultimaLeitura = () => guardado()?.em ?? null;
 /** O próximo pedido lê o SIGAA de novo. */
 export const vencer = () => { vencido = true; };
 

@@ -1,14 +1,8 @@
 import { useId, type ReactNode } from 'react';
+import { METAIS, type Metal } from '../lib/metais';
 import { circulo, contorno, flor, poligono, type Raio } from '../lib/formas';
 
-export type Metal = 'bronze' | 'prata' | 'ouro' | 'prisma';
-/** Claro, meio, escuro e a lateral (a espessura da medalha). */
-export const METAIS: Record<Metal, { nome: string; cor: [string, string, string, string] }> = {
-  bronze: { nome: 'Bronze', cor: ['#f7c79d', '#c67c4b', '#8a4c28', '#5e3118'] },
-  prata: { nome: 'Prata', cor: ['#ffffff', '#b9c4ce', '#7c8894', '#4d5761'] },
-  ouro: { nome: 'Ouro', cor: ['#fff0b3', '#eebb3a', '#a96f10', '#734806'] },
-  prisma: { nome: 'Lendária', cor: ['#e3fbff', '#9db8ff', '#7d5be0', '#43309a'] },
-};
+export { METAIS, type Metal };
 
 const FORMA: Record<string, Raio> = {
   redonda: circulo, hexagono: poligono(6, 0.3), octogono: poligono(8, 0.2), escudo: poligono(5, 0.42), selo: flor(16, 0.05), biscoito: flor(9, 0.1), petala: flor(6, 0.12), quadrada: poligono(4, 0.45),
@@ -100,6 +94,46 @@ const DESENHOS: Record<string, Desenho> = {
         {[68, 90, 112, 134].map((y, i) => <g key={y}><circle cx="75" cy={y} r="8.5" fill="#22a06b" /><Visto x={75} y={y} s={0.62} /><path d={`M92 ${y}h${[34, 26, 36, 22][i]}`} stroke="#c9d6cf" strokeWidth="7" strokeLinecap="round" /></g>)}
       </g>
       <Brilho x={154} y={60} r={16} c="#ffe08a" /><Brilho x={44} y={136} r={12} c="#ffe08a" /><Brilho x={158} y={128} r={9} />
+    </>
+  ) },
+  'cinco-dias': { metal: 'bronze', forma: 'quadrada', fundo: '#2a7f9e', arte: () => (
+    <><g transform="translate(100 104) scale(.82) translate(-100 -104)"><circle cx="152" cy="46" r="26" fill="#ffd45e" /><rect x="26" y="60" width="148" height="92" rx="16" fill="#0f4a60" opacity=".45" transform="translate(4 7)" />
+      <rect x="26" y="60" width="148" height="92" rx="16" fill="#fffaf0" /><path d="M26 86V76a16 16 0 0 1 16-16H158a16 16 0 0 1 16 16v10Z" fill="#ef5b45" />{[62, 138].map((x) => <rect key={x} x={x - 4} y="50" width="8" height="20" rx="4" fill="#23343d" />)}
+      {[0, 1, 2, 3, 4].map((i) => <g key={i}><circle cx={46 + i * 27} cy="119" r="12" fill="#35a66f" /><Visto x={46 + i * 27} y={119} s={0.8} /></g>)}
+    </g></>
+  ) },
+  'cinquenta-dias': { metal: 'prisma', forma: 'selo', fundo: '#3a1b78', arte: () => (
+    <>
+      {rot(50, (i, a) => <rect key={i} x="98" y="18" width="4" height={i % 5 ? 11 : 19} rx="2" fill={i % 5 ? '#a98bf0' : '#ffd45e'} transform={`rotate(${a} 100 100)`} />)}
+      <path d="M100 38C106 62 144 78 144 116A44 44 0 0 1 56 116C56 98 66 88 72 74C80 80 84 84 86 92C96 76 100 58 100 38Z" fill="#ff6a3d" /><path d="M102 78C106 94 128 102 128 124A28 28 0 0 1 72 124C72 112 78 106 82 98C88 102 90 106 91 110C98 100 101 90 102 78Z" fill="#ffc53d" /><Numero y={139} s={36} c="#5a1d05">50</Numero>
+    </>
+  ) },
+  'por-um': { metal: 'prata', forma: 'escudo', fundo: '#8d2f6b', arte: () => (
+    <>
+      <path d="M0 128H70V108H112V200H0Z" fill="#6c1f50" /><path d="M128 84H200V200H128Z" fill="#6c1f50" /><path d="M128 84H200" stroke="#ffcf57" strokeWidth="6" />
+      <Numero x={74} y={100} s={56} c="#fff">89</Numero><path d="M112 74q9 -26 26 -24" fill="none" stroke="#ffcf57" strokeWidth="5" strokeDasharray="1 10" strokeLinecap="round" />
+      <circle cx="154" cy="58" r="21" fill="none" stroke="#ffcf57" strokeWidth="4" strokeDasharray="7 6" /><Numero x={154} y={66} s={22} c="#ffcf57">+1</Numero><path d="M58 112q-5 9 0 13q5 -4 0 -13ZM88 110q-5 9 0 13q5 -4 0 -13Z" fill="#7fd6ff" />
+    </>
+  ) },
+  dobradinha: { metal: 'ouro', forma: 'hexagono', fundo: '#c23a2b', arte: () => (
+    <>
+      {rot(16, (i, a) => <path key={i} d="M100 100L94 -10H106Z" fill="#d65243" transform={`rotate(${a} 100 100)`} />)}
+      {([[-13, 70, '#fff7e6'], [13, 130, '#ffe9b8']] as const).map(([g, x, c]) => <g key={x} transform={`rotate(${g} ${x} 108)`}><rect x={x - 32} y="66" width="64" height="86" rx="8" fill="#5d120b" opacity=".35" transform="translate(4 6)" /><rect x={x - 32} y="66" width="64" height="86" rx="8" fill={c} /><Numero x={x} y={106} s={34} c="#b3261e">90</Numero>{[120, 130, 140].map((y, i) => <path key={y} d={`M${x - 20} ${y}h${[40, 32, 22][i]}`} stroke="#c9a878" strokeWidth="4" strokeLinecap="round" />)}</g>)}
+      <Estrela x={100} y={56} r={20} c="#ffd23f" />
+    </>
+  ) },
+  'cinco-noventas': { metal: 'prisma', forma: 'biscoito', fundo: '#153c86', arte: () => (
+    <>
+      <circle cx="100" cy="100" r="66" fill="#1f4fa8" /><path d="M42 134L34 78L62 98L78 58L100 92L122 58L138 98L166 78L158 134Z" fill="#a96b00" transform="translate(0 7)" /><path d="M42 134L34 78L62 98L78 58L100 92L122 58L138 98L166 78L158 134Z" fill="#ffc934" stroke="#ffc934" strokeWidth="6" strokeLinejoin="round" />
+      {[[34, 76, '#ff6b6b'], [78, 54, '#4dd6b4'], [100, 88, '#ff9de2'], [122, 54, '#7fc8ff'], [166, 76, '#b18cff']].map(([x, y, c]) => <circle key={x} cx={x} cy={y} r="8.500" fill={c as string} stroke="#fff" strokeWidth="3" />)}
+      <rect x="42" y="118" width="116" height="24" rx="6" fill="#e59a00" /><Numero y={137} s={20} c="#fff">5 × 90</Numero>
+    </>
+  ) },
+  'cinco-limpos': { metal: 'prisma', forma: 'petala', fundo: '#0e6b57', arte: () => (
+    <>
+      <ellipse cx="100" cy="166" rx="80" ry="24" fill="#0a5040" />{[[40, 84, 9], [62, 52, 12], [100, 40, 15], [138, 52, 12], [160, 84, 9]].map(([x, y, r]) => <Estrela key={x} x={x} y={y} r={r} c="#ffe07a" />)}
+      <g transform="rotate(24 100 110)"><rect x="95" y="44" width="10" height="72" rx="5" fill="#e8b27a" /><path d="M78 114H122L132 164Q100 174 68 164Z" fill="#ffc23f" /><path d="M84 124L78 164M100 124V168M116 124L122 164" stroke="#d98d12" strokeWidth="4" strokeLinecap="round" /><rect x="76" y="108" width="48" height="13" rx="5" fill="#e4503c" /></g>
+      <Brilho x={52} y={134} r={12} /><Brilho x={152} y={122} r={10} />
     </>
   ) },
   'tres-limpos': { metal: 'ouro', forma: 'hexagono', fundo: '#1f3c93', arte: () => (

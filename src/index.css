@@ -220,3 +220,24 @@ select option { background-color: var(--md-surface-container-high); color: var(-
 .parada :is(.flutua, .pisca, .ponteiro, .chama, .corrida, .bate) { animation-play-state: paused; }
 .reduce-motion :is(.flutua, .pisca, .ponteiro, .chama, .corrida, .bate) { animation: none; }
 @media (prefers-reduced-motion: reduce) { .flutua, .pisca, .ponteiro, .chama, .corrida, .bate { animation: none; } }
+
+/* O ano em 365 pontos: --m é o mês e --d a posição do dia. `--p` é o tamanho de cada casa */
+.ano { display: grid; grid-template: repeat(32, var(--p)) / repeat(12, var(--p)); width: max-content; }
+.ano-mes { grid-area: 1 / var(--m); place-self: center; font-size: calc(var(--p) * .72); line-height: 1; }
+.ano-dia { grid-area: var(--d) / var(--m); display: grid; place-items: center; transition: opacity .5s; }
+.ano-dia > i { width: 78%; height: 78%; border-radius: 34%; transition: scale .2s, border-radius .2s; }
+button.ano-dia { cursor: pointer; }
+button.ano-dia:is(:hover, [aria-pressed='true']) > i { scale: 1.25; border-radius: 50%; }
+button.ano-dia[aria-pressed='true'] > i { outline: 2px solid currentColor; outline-offset: 1px; }
+.ano-deitado { grid-template: repeat(12, var(--p)) / repeat(32, var(--p)); }
+.ano-deitado .ano-mes { grid-area: var(--m) / 1; }
+.ano-deitado .ano-dia { grid-area: var(--m) / var(--d); }
+@keyframes ano-acende { from { scale: 0; } }
+.ano-acende { animation: ano-acende .4s cubic-bezier(.2,1.4,.4,1) both; }
+.parada .ano-acende { animation-play-state: paused; }
+.reduce-motion .ano-acende { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ano-acende { animation: none; } }
+
+/* Recortes da retrospectiva: contorno branco de figurinha, e o herói que se desfaz embaixo */
+.recortado { filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 -3px 0 #fff); }
+.heroi { mask-image: linear-gradient(#000 82%, transparent); }

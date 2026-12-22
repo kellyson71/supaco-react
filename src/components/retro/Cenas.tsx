@@ -12,6 +12,10 @@ import type { Tone } from '../../lib/tones';
 import { Fill } from '../Fill';
 import { cx, EMPHASIZED, Icon, Shape } from '../ui';
 import { Cartaz as Desenho, CENARIOS } from './Cartazes';
+import { AnoInteiro, COR_DO_DIA } from '../AnoInteiro';
+import type { EstadoDoDia } from '../../lib/trofeus';
+import { Adesivo, Clipe, ClipeColado, useMemes } from './Memes';
+import { Premios, programa } from './Premios';
 import { Detalhes, Reviravolta } from './Reviravolta';
 import { Chamada, Conta, em, Fala, FATO, FRASE, golpe, Letras, Palco, PRONTA, Selo, surge, tom, useBatida } from './tempo';
 
@@ -31,7 +35,7 @@ export const cenarioEm = (c: Extract<Cena, { tipo: 'horas' }>, b: number, zueira
 };
 
 /** Os segundos da chamada e da cena inteira. Depois da chamada, os fatos entram batida a batida; no fim, sobra o tempo de ler o último. */
-export function tempos(c: Cena, t: Texto, zueira: boolean): { chamada: number; total: number } {
+export function tempos(c: Cena, t: Texto, zueira: boolean, memes = false): { chamada: number; total: number } {
   const chamada = c.tipo === 'abertura' ? 2.2 : Math.max(1.5, ler(t.antes));
   // A batida em que entra o último texto, e o que falta ver a partir dali
   const [ultima, resta] = ((): [number, number] => {
@@ -39,6 +43,8 @@ export function tempos(c: Cena, t: Texto, zueira: boolean): { chamada: number; t
       case 'abertura': return [7, ler(t.depois)];
       case 'horas': return [entradas(c.comparacoes, zueira)[c.comparacoes.length], ler(t.depois)];
       case 'top': return [10, ler(t.depois) + DESENHO];
+      case 'mapa': return [16, ler(t.depois)];
+      case 'premios': { const { quando } = programa(c, zueira); return [quando[quando.length - 1] + 2, ler(t.depois) + 3]; }
       case 'reprise': return [FRASE, ler(t.depois, c.materia.nome) + 1.2];
       case 'sequencia': return [13, ler(t.depois) + DESENHO];
       case 'faltas': return [15, ler(t.depois) + DESENHO];
@@ -46,13 +52,15 @@ export function tempos(c: Cena, t: Texto, zueira: boolean): { chamada: number; t
       case 'virada': return [c.salvou ? 18 : 11, ler(c.nome) + 1.6];
       case 'raspando': return [10, ler(c.nome) + 0.6];
       case 'professor': return [9 + Math.min(3, c.materias.length), ler(c.materias[0].nome) + 0.6];
-      case 'perfil': return [30, 4];
+      case 'perfil': return [31, 4];
       case 'semana': case 'emenda': case 'duelo': return [9, ler(t.depois) + DESENHO];
       case 'assunto': return [9, ler(t.depois) + 0.5];
       default: return [FRASE, ler(t.depois)];
     }
   })();
-  return { chamada, total: chamada + (ultima - FATO) * BATIDA + resta };
+  // Um instante a mais para a figurinha
+  const extra = memes && ['reprise', 'semana', 'emenda', 'faltas', 'duelo', 'raspando', 'placar', 'virada'].includes(c.tipo) ? 0.8 : 0;
+  return { chamada, total: chamada + (ultima - FATO) * BATIDA + resta + extra };
 }
 
 export type Quem = { nome: string; zueira: boolean; convite: Convite; pausar: () => void };
@@ -62,6 +70,8 @@ export function Tela({ c, t, quem }: { c: Exclude<Cena, { tipo: 'perfil' | 'fim'
     case 'abertura': return <Abertura ano={c.ano} t={t} />;
     case 'horas': return <Horas c={c} t={t} zueira={quem.zueira} />;
     case 'top': return <Top c={c} t={t} />;
+    case 'mapa': return <Mapa c={c} t={t} />;
+    case 'premios': return <Premios c={c} t={t} quem={quem} />;
     case 'reprise': return <Reprise c={c} t={t} />;
     case 'semana': return <Semana c={c} t={t} />;
     case 'sequencia': return <Sequencia c={c} t={t} />;
@@ -79,16 +89,10 @@ export function Tela({ c, t, quem }: { c: Exclude<Cena, { tipo: 'perfil' | 'fim'
             <span aria-hidden className="absolute inset-0 -z-10"><Fill value={c.media / 100} dir="up" className="opacity-15" /></span>
             <m.span aria-hidden initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: em(1), ease: EMPHASIZED }} style={{ bottom: `${PASS}%` }} className="absolute inset-x-0 -z-10 origin-left border-t-[3px] border-dashed border-current" />
             <span aria-hidden style={{ bottom: `calc(${PASS}% + 0.75rem)` }} className="num absolute right-6 -z-10 text-2xl md:right-16 md:text-4xl">{PASS}</span>
+            <div className="absolute left-6 w-[min(56vw,24rem)] md:left-auto md:right-[17vw]" style={{ bottom: `calc(${PASS}% + 2px)` }}><ClipeColado nome="nazare" quando={7} jeito="pousa" className="origin-bottom" /></div>
           </>
         )}
         <Palco><Fala t={t} depois={<Detalhes entra={10} linhas={[['Matéria', `${c.nome}, ${c.semestre}`], ['Média', String(c.media)]]} />} /></Palco>
-      </>
-    );
-    case 'mes': return (
-      <>
-        <Chamada s={t.antes} />
-        {fato && <m.span aria-hidden initial={{ y: '40%' }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} className="num absolute -top-[0.12em] right-0 -z-10 text-[62vmin] opacity-15">{String(c.mes + 1).padStart(2, '0')}</m.span>}
-        <Palco><Fala t={t} /></Palco>
       </>
     );
     case 'assunto': return (
@@ -101,7 +105,7 @@ export function Tela({ c, t, quem }: { c: Exclude<Cena, { tipo: 'perfil' | 'fim'
             ))}
           </div>
         )}
-        <Palco><Fala t={t} frase={9} /></Palco>
+        <Palco><Fala t={t} frase={9} depois={/django/i.test(c.palavras[0].word) && <ClipeColado nome="django" quando={6} className="mt-5 w-[min(64vw,22rem)]" />} /></Palco>
       </>
     );
   }
@@ -140,6 +144,7 @@ function Horas({ c, t, zueira }: De<'horas'> & { zueira: boolean }) {
     <>
       <Chamada s={t.antes} />
       <Palco em="justify-center"><Fala t={{ ...t, depois: b >= fim || !c.comparacoes.length ? t.depois : `São ${c.horas} horas. Nesse tempo…` }} num frase={6} /></Palco>
+      <Adesivo id="to-cansado-pai" quando={fim + 1} className="right-6 bottom-10 w-[min(38vw,17rem)] md:right-16 md:bottom-16" />
       <AnimatePresence>
         {b >= 8 && b < fim && c.comparacoes.map((x, n) => b >= quando[n] && b <= quando[n + 1] + 1 && <Cartaz key={n} x={x} fala={falaDe(x, zueira)} n={n} />)}
       </AnimatePresence>
@@ -200,7 +205,7 @@ function Top({ c, t }: De<'top'>) {
 
 /** O mesmo registro do diário cai de novo e de novo, uma folha por vez. */
 function Reprise({ c, t }: De<'reprise'>) {
-  const n = Math.min(c.vezes, 10);
+  const n = Math.min(c.vezes, 10), memes = useMemes();
   return (
     <>
       <Chamada s={t.antes} />
@@ -210,8 +215,9 @@ function Reprise({ c, t }: De<'reprise'>) {
             <m.div key={k} initial={{ y: '-90vh', rotate: k % 2 ? 24 : -24 }} animate={{ y: k * 7, x: k * 5, rotate: ((k * 37) % 13) - 6 }} transition={{ type: 'spring', stiffness: 190, damping: 20, delay: k * (em(5) / n) }}
               className="absolute top-2 left-[22%] flex aspect-[3/4] h-[92%] max-w-[70%] flex-col rounded-xl bg-[#fffdf5] p-4 text-[#1d1a22] shadow-[0_2px_14px_rgb(0_0_0/.22)] md:left-0 md:p-7">
               <span className="text-xs font-semibold md:text-lg">Diário de classe</span>
-              <span className="mt-2 line-clamp-4 text-base leading-tight font-semibold tracking-tight md:mt-4 md:text-3xl">{c.conteudo}</span>
-              <span className="num mt-auto text-4xl md:text-8xl">{k + 1 === n ? c.vezes : k + 1}ª vez</span>
+              <span className={cx('mt-2 text-base leading-tight font-semibold tracking-tight md:mt-4 md:text-3xl', memes ? 'line-clamp-2' : 'line-clamp-4')}>{c.conteudo}</span>
+              {memes && k + 1 === n && <Clipe nome="cj" className="object-[92%_50%] brightness-[1.6] mt-2 min-h-0 w-full flex-1 rounded-md md:mt-5" />}
+              <span className={cx('num mt-auto text-4xl', memes ? 'pt-2 md:pt-5 md:text-7xl' : 'md:text-8xl')}>{k + 1 === n ? c.vezes : k + 1}ª vez</span>
             </m.div>
           ))}
         </div>
@@ -222,22 +228,26 @@ function Reprise({ c, t }: De<'reprise'>) {
 }
 
 function Semana({ c, t }: De<'semana'>) {
-  const max = Math.max(...c.porDia), dias = [1, 2, 3, 4, 5, 6].filter((d) => d <= 5 || c.porDia[d] > 0);
+  const b = useBatida(), memes = useMemes(), max = Math.max(...c.porDia), dias = [1, 2, 3, 4, 5, 6].filter((d) => d <= 5 || c.porDia[d] > 0);
   // Os outros dias sobem primeiro, um por meia batida; o campeão espera e entra por último
   const fila = [...dias.filter((d) => d !== c.dia), c.dia];
   return (
     <>
       <Chamada s={t.antes} />
-      {useBatida() >= FATO && (
+      {b >= FATO && (
         <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 flex h-[50%] items-end gap-1.5 px-6 md:gap-3 md:px-16">
           {dias.map((d) => {
             const quando = em(d === c.dia ? 3.5 : fila.indexOf(d) * 0.5);
             return (
-              <div key={d} className="flex h-full flex-1 flex-col items-center justify-end gap-3">
+              <m.div key={d} initial={false} animate={{ flexGrow: memes && d === c.dia && b >= 9 ? 3 : 1 }} transition={{ type: 'spring', stiffness: 170, damping: 22 }} className="flex h-full min-w-0 basis-0 flex-col items-center justify-end gap-3">
                 <m.span initial={{ opacity: 0, scale: 0 }} animate={{ opacity: 1, scale: 1 }} transition={{ ...golpe, delay: quando + 0.12 }} className="num text-2xl md:text-5xl">{c.porDia[d]}</m.span>
                 <m.div initial={{ height: 0 }} animate={{ height: `${Math.max(9, (c.porDia[d] / max) * 78)}%` }} transition={{ type: 'spring', stiffness: 260, damping: d === c.dia ? 14 : 22, delay: quando }}
-                  className={cx('relative flex w-full items-end justify-center rounded-t-2xl pb-4 text-sm font-semibold md:text-lg', d === c.dia ? tom('orange') : 'bg-inverse-on-surface/15')}>{WEEKDAYS_SHORT[d]}</m.div>
-              </div>
+                  className={cx('relative flex w-full items-end justify-center rounded-t-2xl pb-4 text-sm font-semibold md:text-lg', d === c.dia ? cx(tom('orange'), 'overflow-hidden') : 'bg-inverse-on-surface/15')}>
+                  {/* O dia campeão vira a moita, e ele some nela */}
+                  {memes && d === c.dia && b >= 9 && <m.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0"><Clipe nome="homer" vezes="uma" className="size-full object-[58%_50%]" /></m.span>}
+                  <span className={cx('relative', memes && d === c.dia && b >= 9 && 'rounded-full bg-white px-3 py-1 text-[#1d1a22]')}>{WEEKDAYS_SHORT[d]}</span>
+                </m.div>
+              </m.div>
             );
           })}
         </div>
@@ -252,13 +262,13 @@ function Sequencia({ c, t }: De<'sequencia'>) {
   const b = useBatida(), linhas = c.calendario.some((d) => parseDay(d.data)!.getDay() === 6) ? 6 : 5, colunas = Math.ceil(c.calendario.length / linhas);
   const na = (d: string) => d >= c.de && d <= c.ate;
   const ordem = new Map(c.calendario.filter((d) => na(d.data) && d.estado === 'foi').map((d, n) => [d.data, n]));
-  const conta = Math.min(8, Math.max(4, c.dias / 3));
+  const conta = Math.min(8, Math.max(4, c.dias / 3)), memes = useMemes();
   return (
     <>
       <Chamada s={t.antes} />
       <Palco em="justify-center">
       {b >= FATO && (
-        <div aria-hidden className="mb-10 md:mb-12" style={{ '--c': `min(calc((100vw - 2rem) / ${colunas}), calc(44dvh / ${linhas + 0.6}), 6.5rem)` } as CSSProperties}>
+        <div aria-hidden className={cx('w-max', memes ? 'mb-5 md:mb-6' : 'mb-10 md:mb-12')} style={{ '--c': `min(calc((100vw - 2rem) / ${colunas}), calc(${memes ? 38 : 44}dvh / ${linhas + 0.6}), 6.5rem)` } as CSSProperties}>
           <div className="grid w-max grid-flow-col" style={{ gridTemplateRows: `calc(var(--c) * .6) repeat(${linhas}, var(--c))`, gridAutoColumns: 'var(--c)' }}>
             {c.calendario.map((d, i) => {
               const data = parseDay(d.data)!, k = ordem.get(d.data), coluna = Math.floor(i / linhas);
@@ -274,6 +284,12 @@ function Sequencia({ c, t }: De<'sequencia'>) {
               ];
             })}
           </div>
+          {/* Ele corre embaixo do calendário, no mesmo passo em que os dias acendem */}
+          {memes && (
+            <div className="relative mt-2 h-20 min-w-[60vw] border-b-[3px] border-current md:h-28 md:min-w-[24rem]">
+              <m.div initial={b === PRONTA ? false : { left: '0%' }} animate={{ left: '100%' }} transition={{ duration: em(conta), ease: 'linear' }} className="absolute bottom-0 size-20 -translate-x-full md:size-28"><Clipe nome="forrest" className="size-full rounded-t-full border-[3px] border-b-0 border-current" /></m.div>
+            </div>
+          )}
         </div>
       )}
       <Fala t={t} num contagem={conta} reta frase={13} />
@@ -290,7 +306,7 @@ function Emenda({ c, t }: De<'emenda'>) {
       <Chamada s={t.antes} />
       <Palco em="justify-center">
       {b >= FATO && (
-        <div aria-hidden className="mb-12 flex md:mb-14" style={{ '--c': `min(calc((100vw - 3rem) / ${n}), 9rem)` } as CSSProperties}>
+        <div aria-hidden className="relative mb-12 flex w-max md:mb-14" style={{ '--c': `min(calc((100vw - 3rem) / ${n}), 9rem)` } as CSSProperties}>
           {c.tira.map((d, k) => {
             const data = parseDay(d.data)!, longe = Math.abs(k - meio);
             return (
@@ -302,6 +318,7 @@ function Emenda({ c, t }: De<'emenda'>) {
               </m.div>
             );
           })}
+          <Adesivo id="eu-faria-esse-acordo" quando={9} jeito="pousa" className="right-0 bottom-full w-[min(44vw,17rem)]" />
         </div>
       )}
       <Fala t={t} num frase={9} />
@@ -349,7 +366,8 @@ function Faltas({ c, t }: De<'faltas'>) {
               </m.div>
             ))}
           </div>
-          <m.p initial={{ height: 0 }} animate={{ height: b >= 15 ? 'auto' : 0 }} transition={{ type: 'spring', stiffness: 200, damping: 26 }} className="overflow-hidden bg-inverse-surface text-inverse-on-surface"><span className="block px-6 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-lg font-semibold text-balance md:px-12 md:py-7 md:text-3xl">{t.depois}</span></m.p>
+          <m.p initial={{ height: 0 }} animate={{ height: b >= 15 ? 'auto' : 0 }} transition={{ type: 'spring', stiffness: 200, damping: 26 }} className="relative overflow-hidden bg-inverse-surface text-inverse-on-surface"><span className="block px-6 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-lg font-semibold text-balance md:px-12 md:py-7 md:text-3xl">{t.depois}</span></m.p>
+          <Adesivo id="como-vamos-contar-pra-ele" quando={14} className="right-5 bottom-20 w-[min(34vw,15rem)] md:right-12 md:bottom-24" />
         </div>
       )}
     </>
@@ -416,7 +434,10 @@ function Placar({ c, t }: De<'placar'>) {
           )}
         </>
       )}
-      {acabou && <div className={cx('absolute inset-0', total.b > total.a ? 'text-[var(--c-orange-on)]' : 'text-[var(--c-sky-on)]')}><Palco em="justify-center"><Fala t={t} inicio={0} frase={FATO + n * ROUND + 2} /></Palco></div>}
+      {acabou && <div className={cx('absolute inset-0', total.b > total.a ? 'text-[var(--c-orange-on)]' : 'text-[var(--c-sky-on)]')}><Palco em="justify-center"><Fala t={t} inicio={0} frase={FATO + n * ROUND + 2} /></Palco>
+        {total.b > total.a ? <div className="absolute top-24 right-6 w-[min(56vw,26rem)] md:top-32 md:right-16"><ClipeColado nome="stonks" quando={FATO + n * ROUND + 1} /></div>
+          : <Adesivo id={total.a > total.b ? 'baixo-em-disposicao' : 'bom-argumento'} quando={FATO + n * ROUND + 1} className="top-24 right-6 w-[min(42vw,20rem)] md:top-32 md:right-16" />}
+      </div>}
     </>
   );
 }
@@ -440,9 +461,44 @@ function Copos({ t, itens }: { t: Texto; itens: (Materia & { media: number; cls:
                 <p className="num relative text-[clamp(4.5rem,17vw,15rem)]">{b >= 5 ? <m.span initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ duration: em(3), ease: EMPHASIZED }} className="inline-block origin-bottom-left"><Conta ate={x.media} /></m.span> : <span className="opacity-0">0</span>}</p>
                 <p className="relative mt-4 text-lg leading-6 font-semibold text-balance break-words md:text-3xl md:leading-9">{x.nome}</p>
                 <p className="relative mt-2"><Selo>{x.semestre}</Selo></p>
+                {n === 1 && <Adesivo id="tragico" quando={9} className="top-5 right-4 w-[min(32vw,15rem)] md:top-10 md:right-10" />}
               </m.div>
             ))}
           </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+const PARTES: { nome: string; estados: EstadoDoDia[]; entra: number }[] = [
+  { nome: 'com aula', estados: ['aula', 'falta'], entra: 10 }, { nome: 'com falta', estados: ['falta'], entra: 12 }, { nome: 'livres', estados: ['livre', 'feriado'], entra: 14 },
+];
+/** O ano inteiro: os dias acendem de janeiro a dezembro e depois se separam, um tipo por vez. */
+function Mapa({ c, t }: De<'mapa'>) {
+  const b = useBatida(), memes = useMemes();
+  const [deitado] = useState(() => window.innerWidth >= 768);
+  const foco = b < 16 ? PARTES.find((p) => b >= p.entra && b < p.entra + 2) : undefined;
+  const vale: Record<string, number> = { 'com aula': c.aula, 'com falta': c.falta, livres: c.livre };
+  return (
+    <>
+      <Chamada s={t.antes} />
+      {b >= FATO && (
+        <div className="flex h-full flex-col justify-between gap-4 px-6 pt-24 pb-[max(2rem,env(safe-area-inset-bottom))] md:px-16 md:pt-24 md:pb-12">
+          <div className="relative flex min-h-0 items-stretch gap-6 md:static md:flex-col md:gap-7">
+            <AnoInteiro dias={c.dias} foco={foco?.estados} corre={b === PRONTA ? undefined : em(5)} className={deitado ? 'ano-deitado' : undefined} style={{ '--p': deitado ? 'min(calc((100vw - 8rem) / 32), calc(48dvh / 12))' : 'min(calc(58vw / 12), calc(60dvh / 32))' } as CSSProperties} />
+            <dl className="flex min-w-0 flex-1 flex-col gap-6 pt-3 md:flex-none md:flex-row md:gap-14 md:pt-0">
+              {PARTES.map((p) => b >= p.entra && (
+                <m.div key={p.nome} {...surge} className="flex flex-col-reverse justify-end md:flex-row-reverse md:items-baseline md:gap-3">
+                  <dt className="text-base leading-5 font-semibold md:text-2xl">{p.nome}</dt>
+                  <dd className="num text-[3.4rem] md:text-7xl" style={{ color: p.nome === 'com falta' ? COR_DO_DIA.falta : undefined }}><Conta ate={vale[p.nome]} batidas={1.5} /></dd>
+                </m.div>
+              ))}
+            </dl>
+          {/* Procurando os dias em que não foi */}
+          {memes && c.falta > 0 && b >= 12 && <m.img src="/retro/perdido.webp" alt="" aria-hidden draggable={false} initial={{ x: '120%' }} animate={{ x: 0 }} transition={{ type: 'spring', stiffness: 90, damping: 18 }} className="pointer-events-none absolute -right-7 bottom-0 h-[min(27dvh,60vw)] md:fixed md:right-10 md:h-[38dvh]" />}
+          </div>
+          <Fala t={t} frase={16} className="[&>p:last-of-type]:mt-2 md:[&>p:last-of-type]:mt-3"><p aria-hidden className="num mt-2 text-[15vw] md:text-[6.5rem]"><Conta ate={c.dias.length} batidas={5} reta /> dias</p></Fala>
         </div>
       )}
     </>

@@ -15,6 +15,9 @@ import { useNow } from '../lib/hooks';
 import { contarAcao } from '../lib/uso';
 import { useVoz } from '../lib/vibe';
 import type { Cena } from '../lib/retro';
+import { Estante } from '../components/Estante';
+import { MapaDoAno } from '../components/MapaDoAno';
+import { trofeus } from '../lib/trofeus';
 import { Stories } from '../components/Stories';
 import { PresenceCalendar } from '../components/PresenceCalendar';
 import { Button, Card, CountUp, cx, EMPHASIZED, Empty, Icon, IconButton, Ring, Shape, Skeleton, type ShapeName } from '../components/ui';
@@ -130,7 +133,9 @@ function Capa() {
   const now = useNow(60 * 60_000);
   const v = useVoz();
   const { data: eu } = useEu();
-  const { ano, cenas } = useRetro(now);
+  const { ano, cenas, dados } = useRetro(now);
+  const premios = useMemo(() => (dados && cenas ? trofeus(dados) : []), [dados, cenas]);
+  const mapa = cenas?.find((c) => c.tipo === 'mapa');
   // A história não muda no meio: se chegar dado novo, vale para a próxima vez
   const [tocando, setTocando] = useState<Cena[] | null>(null);
   const [pediu, setPediu] = useState(() => window.location.hash === '#assistir');
@@ -144,6 +149,7 @@ function Capa() {
   if (cenas === null || !ano) return <h1 className="text-[36px] leading-[44px] font-semibold tracking-tight md:text-[57px] md:leading-[64px]">Sua retrospectiva</h1>;
 
   return (
+    <>
     <header className="relative isolate flex min-h-[24rem] flex-col justify-between overflow-hidden rounded-2xl bg-primary p-6 text-on-primary md:min-h-[30rem] md:p-10">
       <Shape shape="sunny" size={520} spin className="absolute -top-40 -right-44 -z-10 opacity-15" />
       <p aria-hidden className="num absolute -right-[0.06em] bottom-[-0.16em] -z-10 text-[clamp(11rem,32vw,28rem)] opacity-15">{ano}</p>
@@ -156,6 +162,9 @@ function Capa() {
       </button>
       {tocando && <Stories cenas={tocando} nome={nome} semente={`${session.user}:${ano}`} onClose={() => setTocando(null)} />}
     </header>
+    {premios.length > 0 && <Estante ano={ano} trofeus={premios} quem={nome} />}
+    {dados && mapa?.tipo === 'mapa' && <MapaDoAno ano={ano} dias={mapa.dias} aulas={dados.semestres.flatMap((s) => s.aulas)} feriados={dados.feriados} />}
+    </>
   );
 }
 

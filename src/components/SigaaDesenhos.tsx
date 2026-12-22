@@ -69,6 +69,56 @@ export function ArrastarBotao() {
   );
 }
 
+const Pasta = ({ aberta }: { aberta?: boolean }) => <svg width="150" height="118" viewBox="0 0 150 118"><path d="M6 22a12 12 0 0 1 12-12h34l14 16h66a12 12 0 0 1 12 12v66a12 12 0 0 1-12 12H18a12 12 0 0 1-12-12z" fill="#c98a1b" /><path d={aberta ? 'M22 50h122l-14 58a10 10 0 0 1-10 8H16a8 8 0 0 1-8-10z' : 'M6 42h138v64a10 10 0 0 1-10 10H16a10 10 0 0 1-10-10z'} fill="#ffc64a" /></svg>;
+const Peca = ({ size = 44 }: { size?: number }) => <span className="grid shrink-0 place-items-center rounded-2xl bg-primary text-on-primary" style={{ width: size, height: size }}><Icon name="extension" size={size * 0.62} fill /></span>;
+
+/** Extensão, passo 1: o arquivo cai na pasta de downloads e se abre. */
+function BaixarArquivo() {
+  const t = sempre(5, [0, 0.16, 0.26, 0.44, 0.54, 0.94, 1]);
+  return (
+    <Palco>
+      <Janela site="Downloads" barra={<><Risco w={90} /><Risco w={60} /></>}>
+        <div className="flex h-full items-center justify-around px-8 pb-6">{[0, 1].map((i) => <span key={i} className="flex flex-col items-center gap-3 opacity-30"><i className="h-20 w-16 rounded-lg bg-on-surface-variant" /><Risco w={70} /></span>)}<i className="w-[190px]" /></div>
+      </Janela>
+      <m.div className="absolute top-[150px] left-[340px] grid h-[150px] w-[180px] place-items-center" initial={{ y: -190 }} animate={{ y: [-190, -190, 0, 0, 0, 0, -190], opacity: [0, 1, 1, 1, 0, 0, 0], scale: [1, 1, 1, 1.1, 0.7, 0.7, 1] }} transition={t}><Icon name="folder_zip" size={130} fill className="text-tertiary" /></m.div>
+      <m.div className="absolute top-[164px] left-[355px]" initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 0, 0, 1, 1, 0], scale: [0.7, 0.7, 0.7, 0.7, 1, 1, 1] }} transition={t}><Pasta aberta /><m.span className="absolute top-4 left-[52px]" animate={{ y: [20, 20, 20, 20, -26, -26, 20] }} transition={t}><Peca /></m.span></m.div>
+      <p className="absolute top-[312px] left-[340px] w-[180px] text-center text-[17px] font-semibold text-on-surface">supaco-sigaa</p>
+      <m.div className="absolute top-0 left-0" initial={{ x: 470, y: 340 }} animate={{ x: [470, 470, 470, 432, 432, 480, 470], y: [340, 340, 340, 246, 246, 330, 340], scale: [1, 1, 1, 0.82, 1, 1, 1] }} transition={t}><Cursor /></m.div>
+    </Palco>
+  );
+}
+
+/** Extensão, passo 2: a chave do canto vira e aparecem os botões. */
+function LigarModo({ endereco }: { endereco: string }) {
+  const t = sempre(4.4, [0, 0.3, 0.36, 0.44, 0.94, 1]);
+  return (
+    <Palco>
+      <Janela site={endereco} barra={<><Icon name="extension" size={24} fill /><b className="text-lg">Extensões</b><span className="ml-auto text-[15px] font-medium">Modo do desenvolvedor</span>
+        <m.i className="flex h-7 w-12 items-center rounded-full p-1" animate={{ backgroundColor: ['var(--color-outline)', 'var(--color-outline)', 'var(--color-primary)', 'var(--color-primary)', 'var(--color-primary)', 'var(--color-outline)'] }} transition={t}><m.b className="size-5 rounded-full bg-white" animate={{ x: [0, 0, 20, 20, 20, 0] }} transition={t} /></m.i></>}>
+        <m.div className="flex gap-3 px-6 pt-5" initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 0, 1, 1, 0], y: [-14, -14, -14, 0, 0, -14] }} transition={t}><span className="rounded-full border-2 border-primary px-4 py-2 text-sm font-semibold text-primary">Carregar sem compactação</span><span className="rounded-full border-2 border-outline-variant px-5 py-2"><Risco w={60} className="my-1" /></span><span className="rounded-full border-2 border-outline-variant px-5 py-2"><Risco w={40} className="my-1" /></span></m.div>
+      </Janela>
+      <m.div className="absolute top-0 left-0" initial={{ x: 380, y: 300 }} animate={{ x: [380, 512, 512, 512, 440, 380], y: [300, 82, 82, 82, 220, 300], scale: [1, 1, 0.82, 1, 1, 1] }} transition={t}><Cursor /></m.div>
+    </Palco>
+  );
+}
+
+/** Extensão, passo 3: escolhe a pasta e ela entra na lista. */
+function CarregarPasta({ endereco }: { endereco: string }) {
+  const t = sempre(6, [0, 0.14, 0.18, 0.26, 0.46, 0.5, 0.6, 0.95, 1]);
+  return (
+    <Palco>
+      <Janela site={endereco} barra={<><Icon name="extension" size={24} fill /><b className="text-lg">Extensões</b><span className="ml-auto text-[15px] font-medium">Modo do desenvolvedor</span><i className="flex h-7 w-12 items-center justify-end rounded-full bg-primary p-1"><b className="size-5 rounded-full bg-white" /></i></>}>
+        <div className="flex gap-3 px-6 pt-5"><span className="rounded-full border-2 border-primary px-4 py-2 text-sm font-semibold text-primary">Carregar sem compactação</span></div>
+        <m.div className="absolute top-[92px] left-6 flex w-[330px] items-center gap-4 rounded-[22px] bg-primary-container p-4 text-on-primary-container" initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 0, 0, 0, 0, 1, 1, 0], scale: [0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 1, 1, 1] }} transition={t}><Peca size={60} /><span><b className="block text-lg">Supaco para o SIGAA</b><span className="mt-1 flex items-center gap-1.5 text-sm font-semibold"><Icon name="check_circle" size={18} fill />Instalada</span></span></m.div>
+      </Janela>
+      <m.div className="absolute top-[160px] left-[190px] flex w-[300px] items-center gap-4 rounded-[24px] bg-surface-container-highest p-5 text-on-surface shadow-[0_18px_44px_rgb(0_0_0/0.5)]" initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 0, 1, 1, 0, 0, 0, 0], y: [20, 20, 20, 0, 0, 0, 20, 20, 20] }} transition={t}><span className="[zoom:0.5]"><Pasta /></span><b className="text-lg">supaco-sigaa</b></m.div>
+      <m.div className="absolute top-0 left-0" initial={{ x: 430, y: 330 }} animate={{ x: [430, 150, 150, 150, 290, 290, 400, 400, 430], y: [330, 156, 156, 156, 206, 206, 320, 320, 330], scale: [1, 1, 0.82, 1, 1, 0.82, 1, 1, 1] }} transition={t}><Cursor /></m.div>
+    </Palco>
+  );
+}
+
+export const InstalarExtensao = ({ passo, endereco }: { passo: number; endereco: string }) => (passo === 0 ? <BaixarArquivo /> : passo === 1 ? <LigarModo endereco={endereco} /> : <CarregarPasta endereco={endereco} />);
+
 /** Passo 3: a pessoa entra no site da universidade e clica no botão que guardou. */
 export function EntrarEClicar({ sigla, site, semFavorito }: { sigla: string; site: string; semFavorito?: boolean }) {
   const d = 7.5, q = (...times: number[]) => sempre(d, times);

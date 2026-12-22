@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { ENTRADAS, ORDEM } from '../lib/formas';
 import { texto, type Cena } from '../lib/retro';
+import { trofeuSrc } from '../lib/trofeus';
 import { useThemeState } from '../lib/theme';
 import { BATIDA, Relogio } from '../lib/ritmo';
 import { contarAcao } from '../lib/uso';
-import { useVibe } from '../lib/vibe';
+import { memesOn, useVibe } from '../lib/vibe';
 import { cenarioEm, Tela, tempos } from './retro/Cenas';
 import { Fim, Tipo } from './retro/Final';
 import { VIROU } from './retro/Reviravolta';
@@ -17,7 +18,7 @@ import { cx, Icon } from './ui';
 const COR: Record<Cena['tipo'], string> = {
   abertura: 'bg-primary text-on-primary', horas: 'bg-tertiary-container text-on-tertiary-container', top: 'bg-inverse-surface text-inverse-on-surface', reprise: tom('lilac'),
   semana: 'bg-inverse-surface text-inverse-on-surface', sequencia: 'bg-[#1d1a22] text-[#ffd15c]', emenda: tom('yellow'), faltas: 'bg-surface-container-high text-on-surface', duelo: 'bg-surface-container-high text-on-surface',
-  virada: 'bg-[#1d1a22] text-white', raspando: 'bg-error-container text-on-error-container', mes: tom('lilac'), professor: tom('teal'), assunto: 'bg-surface-container text-on-surface', placar: 'bg-inverse-surface text-inverse-on-surface',
+  virada: 'bg-[#1d1a22] text-white', raspando: 'bg-error-container text-on-error-container', mapa: 'bg-[#0f3d3e] text-[#f6ecd2]', premios: 'bg-[#3b0d1b] text-[#fff1dc]', professor: tom('teal'), assunto: 'bg-surface-container text-on-surface', placar: 'bg-inverse-surface text-inverse-on-surface',
   perfil: 'bg-[#1d1a22] text-white', fim: 'bg-primary text-on-primary',
 };
 
@@ -52,7 +53,7 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
   const ultima = i === cenas.length - 1;
   const c = cenas[i];
   const t = texto(c, { nome, zueira, semente });
-  const { chamada, total } = tempos(c, t, zueira);
+  const { chamada, total } = tempos(c, t, zueira, memesOn(vibe));
   const { resumo } = cenas[cenas.length - 1] as Extract<Cena, { tipo: 'fim' }>;
   const quem = { nome, zueira, convite: { ano: resumo.ano, perfil: resumo.perfil, dia: resumo.dia, nome }, pausar: () => setPausa(true) };
 
@@ -63,6 +64,16 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
     setP({ i: n, dir, desde: relogio.agora() });
     setPausa(false);
   };
+
+  // Os vídeos e as imagens das cenas vêm antes de elas chegarem
+  useEffect(() => {
+    if (!memesOn(vibe)) return;
+    const tem = (x: Cena['tipo']) => cenas.some((y) => y.tipo === x);
+    const lista = [tem('mapa') && 'perdido.webp', tem('premios') && 'gatsby.mp4', tem('semana') && 'homer.mp4', tem('sequencia') && 'forrest.mp4', tem('reprise') && 'cj.mp4', tem('raspando') && 'nazare.mp4', tem('placar') && 'stonks.mp4', tem('virada') && 'heroi.webp', tem('virada') && 'boxeador.webp'];
+    lista.forEach((f) => { if (f) void fetch(`/retro/${f}`).catch(() => {}); });
+    const premios = cenas.find((y) => y.tipo === 'premios');
+    if (premios?.tipo === 'premios') premios.trofeus.forEach((x) => { new Image().src = trofeuSrc(x.id); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (pausa) relogio.pausar(); else relogio.iniciar(); }, [pausa, relogio]);
   useEffect(() => {
@@ -95,6 +106,7 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
   }, []);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
+      if (document.querySelector('[data-vitrine]')) return; // o troféu aberto por cima responde sozinho
       if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowRight') ir(1);
       else if (e.key === 'ArrowLeft') ir(-1);
@@ -109,9 +121,10 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
     <div ref={box} role="dialog" aria-modal="true" aria-label="Retrospectiva" tabIndex={-1} className={cx('fixed inset-0 z-[90] overflow-hidden outline-none select-none', COR.abertura, pausa && 'parada')}>
       <AnimatePresence initial={false}>
         <m.div key={i} exit={{ opacity: 0.999 }} transition={{ duration: 0.75 }} className="absolute inset-0"
-          onPointerDown={() => { segura.current = { pausou: false, timer: setTimeout(() => { segura.current.pausou = true; setPausa(true); }, 260) }; }}
+          onPointerDown={(e) => { if (!e.currentTarget.contains(e.target as Node)) return; segura.current = { pausou: false, timer: setTimeout(() => { segura.current.pausou = true; setPausa(true); }, 260) }; }}
           onPointerCancel={solta}
           onPointerUp={(e) => {
+            if (!e.currentTarget.contains(e.target as Node)) return;
             const segurou = segura.current.pausou;
             solta();
             if (!segurou) { if (pausa) setPausa(false); else ir(e.clientX < window.innerWidth / 3 ? -1 : 1); }

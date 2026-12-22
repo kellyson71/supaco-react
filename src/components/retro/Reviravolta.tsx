@@ -8,6 +8,7 @@ import { Fill } from '../Fill';
 import { cx } from '../ui';
 import type { Quem } from './Cenas';
 import { Cartao, Mandar } from './Final';
+import { useMemes } from './Memes';
 import { Chamada, em, Fala, FATO, golpe, Letras, Palco, PRONTA, surge, tom, useBatida } from './tempo';
 
 type Virada = Extract<Cena, { tipo: 'virada' }>;
@@ -33,7 +34,7 @@ export function Detalhes({ linhas, entra, some }: { linhas: Linhas; entra: numbe
 const linhasDa = (c: Virada): Linhas => [['Matéria', `${c.nome}, ${c.semestre}`], ['Primeira nota', String(c.de)], [c.final !== null ? nomeDaProva() : 'Última nota', String(c.para)]];
 
 export function Reviravolta({ c, t, quem }: { c: Virada; t: Texto; quem: Quem }) {
-  const b = useBatida(), pronta = b === PRONTA;
+  const b = useBatida(), pronta = b === PRONTA, memes = useMemes();
   const [esconde, setEsconde] = useState(false);
   const cartao = useRef<HTMLDivElement>(null);
 
@@ -42,7 +43,7 @@ export function Reviravolta({ c, t, quem }: { c: Virada; t: Texto; quem: Quem })
     <>
       <Chamada s={t.antes} />
       {b >= FATO && <span aria-hidden className={cx('absolute inset-0 -z-10', tom('orange'))}><Fill value={0.62} dir="up" className="opacity-20" /></span>}
-      <div className="h-full text-[var(--c-orange-on)]"><Palco em="justify-center"><Fala t={t} frase={9} depois={<Detalhes entra={11} linhas={linhasDa(c)} />} /></Palco></div>
+      <div className="h-full text-[var(--c-orange-on)]">{memes && b >= 6 && <m.img src="/retro/boxeador.webp" alt="" aria-hidden draggable={false} initial={{ y: '100%' }} animate={{ y: 0 }} transition={{ type: 'spring', stiffness: 90, damping: 16 }} className="recortado pointer-events-none absolute right-0 bottom-0 w-[min(88vw,42rem)] max-md:opacity-95" />}<Palco em={memes ? 'justify-start md:justify-center' : 'justify-center'}><Fala t={t} frase={9} depois={<Detalhes entra={11} linhas={linhasDa(c)} />} /></Palco></div>
     </>
   );
 
@@ -55,6 +56,8 @@ export function Reviravolta({ c, t, quem }: { c: Virada; t: Texto; quem: Quem })
           <m.span aria-hidden initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: em(1), ease: 'easeOut' }} className="absolute inset-x-0 top-[40%] origin-left border-t-[3px] border-dashed border-current opacity-55" />
           <m.svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" initial={pronta ? false : { clipPath: 'inset(0 100% 0 0)' }} animate={{ clipPath: b >= 9 ? 'inset(0 0% 0 0)' : 'inset(0 48% 0 0)' }} transition={{ duration: em(b >= 9 ? 2.6 : 4), ease: b >= 9 ? [0.5, 0, 0.6, 1] : [0.3, 0, 0.3, 1] }} className="absolute inset-0 size-full text-[#ff8552]"><path d={LINHA} {...traco} style={{ strokeWidth: 'clamp(14px,2.6vw,36px)' }} /></m.svg>
           <m.span aria-hidden {...surge} className="absolute top-[calc(40%-2.25rem)] right-6 text-lg font-semibold md:right-16 md:text-2xl">média</m.span>
+          {/* Quem apanhou vai se levantando no escuro: primeiro um joelho, depois quase de pé */}
+          {memes && b >= 6 && b < VIROU + 2 && <m.img src="/retro/heroi.webp" alt="" aria-hidden draggable={false} initial={{ y: '100%', rotate: 14 }} animate={b >= 9 ? { y: '30%', rotate: 4 } : { y: '66%', rotate: 11 }} transition={{ type: 'spring', stiffness: 46, damping: 15 }} className="pointer-events-none absolute right-[-6%] bottom-0 h-[62dvh] origin-bottom md:right-[8%] md:h-[88dvh]" style={{ filter: 'brightness(0) invert(.27)' }} />}
           {b >= 6 && b < VIROU && <m.p key={b >= 9 ? 'mas' : 'fundo'} aria-hidden {...surge} className="absolute bottom-14 left-6 text-4xl leading-none font-semibold tracking-[-0.04em] md:bottom-20 md:left-16 md:text-7xl">{b >= 9 ? 'só que…' : 'estava feio'}</m.p>}
         </>
       )}
@@ -62,7 +65,9 @@ export function Reviravolta({ c, t, quem }: { c: Virada; t: Texto; quem: Quem })
         <m.div initial={pronta ? false : { clipPath: 'circle(0% at 74% 40%)' }} animate={{ clipPath: 'circle(150% at 74% 40%)' }} transition={{ duration: em(1.6), ease: [0.5, 0, 0.2, 1] }} className={cx('absolute inset-0 overflow-hidden', tom('orange'))}>
           <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full opacity-10"><path d={LINHA} {...traco} style={{ strokeWidth: 'clamp(28px,6vw,90px)' }} /></svg>
           <Palco em="justify-center">
-            <div className="max-w-[74rem]">
+            <div className={cx('max-w-[74rem]', memes && 'relative -mt-10 pt-[28dvh] md:mt-0 md:pt-0')}>
+              {/* De pé, na frente do próprio título */}
+              {memes && b >= 13 && <m.img src="/retro/heroi.webp" alt="" aria-hidden draggable={false} initial={pronta ? false : { y: '70%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 80, damping: 15, opacity: { duration: 0.15 } }} className="heroi pointer-events-none absolute top-0 right-[2%] z-10 h-[37dvh] md:fixed md:top-auto md:right-[5vw] md:bottom-0 md:h-[90dvh]" />}
               <Letras s={t.titulo} atraso={em(0.8)} className="text-[min(17vw,12rem,19dvh)] leading-[0.92] font-semibold tracking-[-0.05em]" />
               <m.p initial={false} animate={b >= 14 ? { y: 0, opacity: 1 } : { y: 24, opacity: 0 }} transition={golpe} className="mt-5 max-w-[38rem] text-xl leading-7 font-medium text-pretty md:mt-7 md:text-3xl md:leading-10">{t.depois}</m.p>
               <Detalhes entra={16} linhas={linhasDa(c)} some={esconde} />

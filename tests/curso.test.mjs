@@ -6,7 +6,8 @@ import { conquistas } from '../src/lib/conquistas.ts';
 import { comparar } from '../src/lib/comparacoes.ts';
 import { ler } from '../src/lib/ritmo.ts';
 import { caminhoDoConvite, lerConvite, PERFIS, TIPOS } from '../src/lib/perfis.ts';
-import { assuntosDoAno, placar, roteiro, texto } from '../src/lib/retro.ts';
+import { placar, roteiro, texto } from '../src/lib/retro.ts';
+import { assuntosDoAno } from '../src/lib/retro-fatos.ts';
 import { TELAS, telaDe } from '../src/lib/telas.ts';
 
 const P = (ano, periodo) => ({ ano, periodo, label: `${ano}.${periodo}` });
@@ -47,12 +48,22 @@ const ganhas = (over) => {
 };
 test('conquistas: cada regra ganha pelo motivo certo', () => {
   const g = ganhas();
-  assert.deepEqual([...g.values()].filter((x) => x.feita).map((x) => x.id).sort(), ['cravou', 'dez-dias', 'final', 'inteira', 'limpo', 'noventa', 'primeira', 'revanche', 'subida']);
+  assert.deepEqual([...g.values()].filter((x) => x.feita).map((x) => x.id).sort(), ['cinco-dias', 'cravou', 'dez-dias', 'final', 'inteira', 'limpo', 'noventa', 'primeira', 'revanche', 'subida']);
   assert.equal(g.get('primeira').onde, 'Matéria A, 2025.2', 'a primeira é a mais antiga, em qualquer ordem que o boletim venha');
   assert.equal(g.get('revanche').onde, 'Matéria B, 2026.1');
   assert.deepEqual(g.get('metade').passo, { n: 37, de: 50 });
   assert.equal(g.has('album'), false, 'álbum só para quem ligou os memes');
   assert.equal(ganhas({ album: { n: 27, de: 27 } }).get('album').feita, true);
+});
+test('conquistas: as de nota alta e de constância contam certo', () => {
+  const n = (periodo, name, media) => ({ ...boletins.find((x) => x.media !== null), periodo, name, sigla: name, media, status: 'Aprovado' });
+  const g = (cursadas, sequencia = 0) => new Map(conquistas({ cursadas, degraus: [], sequencia, curso: 0 }).map((x) => [x.id, x]));
+  const separadas = g([n('2025.1', 'A', 92), n('2025.2', 'B', 95)]), juntas = g([n('2025.1', 'A', 92), n('2025.2', 'B', 95), n('2025.2', 'C', 90)], 50);
+  assert.equal(separadas.get('dobradinha').feita, false);
+  assert.deepEqual([juntas.get('dobradinha').feita, juntas.get('dobradinha').onde], [true, '2025.2']);
+  assert.deepEqual([juntas.get('cinco-noventas').passo, juntas.get('cinquenta-dias').feita], [{ n: 3, de: 5 }, true]);
+  assert.equal(g([n('2025.1', 'A', 89)]).get('por-um').feita, true);
+  assert.equal(juntas.get('por-um').feita, false);
 });
 test('conquistas: conta nova não ganha nada', () => {
   assert.equal(conquistas({ cursadas: [], degraus: [], sequencia: 0, curso: 0 }).some((x) => x.feita), false);
@@ -84,7 +95,7 @@ test('retrospectiva: pessoas diferentes, histórias diferentes', () => {
   const b = roteiro({ ...base, feriados: [{ date: '2026-08-10', name: 'Dia Inventado' }], semestres: [{ label: '2026.2', subjects: [mat('1', [30, 92]), mat('2', [60, 61], { absences: 9 }), mat('3', [88, 90], { absences: 3 })], aulas: aulas('1', 15, 3) }] });
   assert.equal(a.find((x) => x.tipo === 'perfil').perfil, 'relogio');
   assert.ok(tipos(a).includes('sequencia') && !tipos(a).includes('semana'));
-  assert.ok(tipos(b).includes('virada') && tipos(b).includes('raspando') && tipos(b).includes('faltas'));
+  assert.ok(tipos(b).includes('virada') && tipos(b).includes('semana') && b.find((x) => x.tipo === 'premios').trofeus.some((x) => /raspou|cravou/.test(x.id)));
   assert.notDeepEqual(tipos(a), tipos(b));
 });
 test('retrospectiva: abre, fecha, cabe no tempo e não tem texto quebrado', () => {
@@ -180,7 +191,7 @@ test('retrospectiva: quem estava perdido e passou ganha a reviravolta, sem a mat
   assert.deepEqual([v(final).salvou, v(final).final], [true, 78]);
   assert.equal(v(subiu).salvou, false);
   assert.equal(v(caiu), undefined);
-  assert.equal(tipos(salvo).indexOf('virada'), salvo.length - 3, 'é a última antes do tipo de estudante');
+  assert.equal(tipos(salvo).slice(tipos(salvo).indexOf('virada') + 1).join().replace('premios,', ''), 'perfil,fim', 'fecha os fatos: depois dela só vêm os prêmios e o tipo');
   for (const r of [salvo, final, subiu]) for (const zueira of [true, false]) for (const semente of ['a', 'b', 'c', 'd']) {
     const t = Object.values(texto(v(r), { nome: 'Ana', zueira, semente })).join(' ');
     assert.doesNotMatch(t, /Matéria \d|\d/, t);

@@ -3,13 +3,21 @@
 import { currentAverage, outlook, overallAverage, PASS } from './grades';
 import { inst } from './instituicao';
 import { hash, mix } from './memes';
-import { presenceByDay, retrospective, streaks, type DayPresence } from './semester';
-import { isoDay, parseDay } from './dates';
-import { aulaMatchesSubject, type Aula, type Frequencia, type Subject } from './suap';
+import { presenceByDay, retrospective, streaks } from './semester';
+import { parseDay } from './dates';
+import { assuntosDoAno, emendas, maiorSequencia, professoresDoAno, reprises, saltosDoAno, semanas } from './retro-fatos';
+import { anoInteiro, TROFEUS, trofeus, type DiaDoAno, type Trofeu } from './trofeus';
+import type { Aula, Frequencia, Parcial, Subject } from './suap';
 import { comparar, type Comparacao } from './comparacoes';
 import { nomeDoPerfil, PERFIS, type Perfil } from './perfis';
 
-export type SemestreRetro = { label: string; subjects: Subject[]; aulas: Aula[]; freq?: Frequencia };
+export type SemestreRetro = {
+  label: string; subjects: Subject[]; aulas: Aula[]; freq?: Frequencia;
+  /** Cada avaliação lançada, por código de diário. */
+  parciais?: Record<string, Parcial[]>;
+  /** O período letivo já acabou. */
+  encerrado?: boolean;
+};
 /** Uma matéria e o semestre em que ela foi feita. O ano junta dois semestres, então a cena sempre diz de qual é. */
 export type Materia = { nome: string; semestre: string };
 /** Um dia no calendário da sequência: foi a tudo, faltou, ou não teve aula. */
@@ -28,7 +36,7 @@ type Base =
   /** A nota subiu muito. `salvou`: estava abaixo da média e mesmo assim passou; `final` é a nota da prova final, se precisou dela. */
   | ({ tipo: 'virada'; de: number; para: number; salvou: boolean; final: number | null } & Materia)
   | ({ tipo: 'raspando'; media: number } & Materia)
-  | { tipo: 'mes'; mes: number; faltas: number; total: number }
+  | { tipo: 'mapa'; ano: number; dias: DiaDoAno[]; aula: number; falta: number; livre: number }
   | { tipo: 'professor'; nome: string; foto: string; aulas: number; materias: Materia[] }
   | { tipo: 'assunto'; palavras: { word: string; count: number }[] }
   | { tipo: 'placar'; a: string; b: string; rounds: Round[] };
@@ -37,7 +45,7 @@ export type Resumo = {
   ano: number; aulas: number; perfil: Perfil; dia: number | null; comparacao: Comparacao | null;
   materias: string[]; assuntos: string[]; destaques: { valor: string; nome: string }[];
 };
-export type Cena = Base | { tipo: 'abertura'; ano: number; ferias: boolean } | { tipo: 'perfil'; ano: number; perfil: Perfil; dia: number | null } | { tipo: 'fim'; resumo: Resumo };
+export type Cena = Base | { tipo: 'abertura'; ano: number; ferias: boolean } | { tipo: 'premios'; ano: number; trofeus: Trofeu[] } | { tipo: 'perfil'; ano: number; perfil: Perfil; dia: number | null } | { tipo: 'fim'; resumo: Resumo };
 
 export type DadosRetro = {
   /** Varia as comparações de uma pessoa para outra. */
@@ -49,100 +57,28 @@ export type DadosRetro = {
   /** Professor de cada matéria, pelo código do diário. */
   professores: Record<string, { nome: string; foto: string }[]>;
   ferias: boolean;
+  hoje?: string;
 };
 
-const MAX = 8;
+/** O troféu que conta a mesma coisa que uma cena. */
+const REPETE: Partial<Record<Base['tipo'], string[]>> = {
+  sequencia: ['maratona'], virada: ['reviravolta', 'evolucao', 'final'], placar: ['stonks'], reprise: ['reprise'], professor: ['amigo'],
+  semana: ['sumico'], raspando: ['raspou', 'cravou'], assunto: ['assunto', 'django'], faltas: ['fiel'], emenda: ['feriado'],
+};
+/** Os três primeiros sobem ao palco: os que a história ainda não contou, com pelo menos um das aulas quando houver. */
+function noPalco(todos: Trofeu[], cenas: Base[]): Trofeu[] {
+  const ditos = new Set(cenas.flatMap((c) => REPETE[c.tipo] ?? []));
+  const novos = [...todos.filter((t) => !ditos.has(t.id)), ...todos.filter((t) => ditos.has(t.id))];
+  const palco = novos.slice(0, 3), aula = novos.find((t) => TROFEUS[t.id].lado === 'aulas' && !ditos.has(t.id));
+  if (aula && !palco.includes(aula)) palco[2] = aula;
+  return [...palco, ...todos.filter((t) => !palco.includes(t))];
+}
+
+const MAX = 7;
 const cap = (v: number, max = 1) => Math.max(0, Math.min(max, v));
 
-/** A maior sequência de dias de aula sem falta, com o começo e o fim. */
-function maiorSequencia(dias: DayPresence[]) {
-  let ini = 0, melhor = { dias: 0, de: '', ate: '' };
-  dias.forEach((d, i) => {
-    if (d.absences > 0) { ini = i + 1; return; }
-    if (i - ini + 1 > melhor.dias) melhor = { dias: i - ini + 1, de: dias[ini].date, ate: d.date };
-  });
-  return melhor;
-}
-
-const soma = (iso: string, n: number) => { const d = parseDay(iso)!; d.setDate(d.getDate() + n); return isoDay(d); };
-const fimDeSemana = (iso: string) => { const n = parseDay(iso)!.getDay(); return n === 0 || n === 6; };
-
-/** As semanas em volta da sequência, de segunda a sexta (e sábado, se teve aula), para desenhar o calendário. */
-function semanas(dias: DayPresence[], de: string, ate: string): DiaRetro[] {
-  const mapa = new Map(dias.map((d) => [d.date, d.absences > 0 ? 'faltou' as const : 'foi' as const]));
-  const inicio = soma(de, -((parseDay(de)!.getDay() + 6) % 7)), fim = soma(ate, 7 - ((parseDay(ate)!.getDay() + 6) % 7));
-  const sabado = dias.some((d) => d.date >= inicio && d.date < fim && parseDay(d.date)!.getDay() === 6);
-  const out: DiaRetro[] = [];
-  for (let d = inicio; d < fim; d = soma(d, 1)) {
-    const n = parseDay(d)!.getDay();
-    if (n === 0 || (n === 6 && !sabado)) continue;
-    out.push({ data: d, estado: mapa.get(d) ?? 'sem' });
-  }
-  return out;
-}
-
-/**
- * O feriado que a pessoa esticou: os dias seguidos sem aparecer em volta dele (faltas, fim de semana e outros feriados).
- * Feriado que cai no fim de semana não conta: ninguém emenda um domingo.
- */
-function emendas(dias: DayPresence[], feriados: DadosRetro['feriados']) {
-  const faltou = new Map(dias.filter((d) => d.absences >= d.lessons).map((d) => [d.date, d.absences]));
-  const teveAula = new Set(dias.map((d) => d.date)), folga = new Set(feriados.map((f) => f.date));
-  return feriados.filter((f) => !fimDeSemana(f.date)).map((f) => {
-    const tira: { data: string; tipo: 'feriado' | 'falta' | 'fds' }[] = [{ data: f.date, tipo: 'feriado' }];
-    let faltas = 0;
-    for (const passo of [-1, 1]) for (let n = 1, d = soma(f.date, passo); n <= 10; n++, d = soma(d, passo)) {
-      const tipo = faltou.has(d) ? 'falta' : folga.has(d) ? 'feriado' : fimDeSemana(d) && !teveAula.has(d) ? 'fds' : null;
-      if (!tipo) break;
-      faltas += faltou.get(d) ?? 0;
-      tira[passo < 0 ? 'unshift' : 'push']({ data: d, tipo });
-    }
-    return { feriado: f.name, tira, faltas };
-  }).filter((e) => e.faltas > 0).sort((a, b) => b.tira.length - a.tira.length)[0];
-}
-
-/** A aula que mais se repetiu no diário: o mesmo conteúdo, em dias diferentes. */
-function reprises(aulas: Aula[], materias: { s: Subject; semestre: string }[]) {
-  const vistas = new Map<string, { conteudo: string; dias: Set<string>; aula: Aula }>();
-  aulas.forEach((a) => {
-    const conteudo = (a.conteudo ?? '').replace(/\s+/g, ' ').trim().replace(/[.;,\s]+$/, '');
-    if (conteudo.length < 4 || conteudo.length > 70 || !/\p{L}{3}/u.test(conteudo)) return;
-    const k = `${a.disciplina}|${conteudo.toLowerCase()}`;
-    const x = vistas.get(k) ?? { conteudo, dias: new Set<string>(), aula: a };
-    x.dias.add(a.data);
-    vistas.set(k, x);
-  });
-  const x = [...vistas.values()].sort((a, b) => b.dias.size - a.dias.size)[0];
-  const m = x && materias.find((y) => aulaMatchesSubject(x.aula, y.s));
-  return m && x.dias.size >= 3 ? { conteudo: x.conteudo, vezes: x.dias.size, materia: { nome: m.s.name, semestre: m.semestre } } : null;
-}
-
-const VAZIAS = /^(?:aulas?|atividades?|continua[cç][aã]o|introdu[cç][aã]o|apresenta[cç][aã]o|revis[aã]o|exerc[ií]cios?|conte[uú]dos?|resolu[cç][aã]o|corre[cç][aã]o|pr[aá]tica|teoria|parte|unidade|cap[ií]tulo|semana|tema|sobre|primeir[ao]|segund[ao]|terceir[ao]|[uú]ltim[ao]|\d+[ªº]?|[ivx]+|d[aeo]s?|[aàeo]s?|ao|em|n[ao]s?|com|para|por|um|uma)$/i;
-
-/** Os assuntos do ano como a pessoa os chamaria ("listas encadeadas"): os trechos que mais se repetem no diário. */
-export function assuntosDoAno(aulas: Aula[], palavras: { word: string; count: number }[]) {
-  const vistos = new Map<string, { word: string; count: number }>();
-  aulas.forEach((a) => {
-    const daAula = new Set<string>();
-    (a.conteudo ?? '').split(/[.,;:()/\n–—]|\s-\s/).forEach((trecho) => {
-      const w = trecho.trim().split(/\s+/).filter(Boolean);
-      while (w.length && VAZIAS.test(w[0])) w.shift();
-      while (w.length && VAZIAS.test(w[w.length - 1])) w.pop();
-      const s = w.join(' '), k = s.toLowerCase();
-      if (w.length > 4 || s.length < 3 || s.length > 28 || !/\p{L}{3}/u.test(s) || daAula.has(k)) return;
-      daAula.add(k);
-      const x = vistos.get(k) ?? { word: s[0].toUpperCase() + s.slice(1), count: 0 };
-      x.count += 1;
-      vistos.set(k, x);
-    });
-  });
-  const trechos = [...vistos.values()].filter((x) => x.count >= 2).sort((a, b) => b.count - a.count).slice(0, 8);
-  // Diário escrito em frases longas quase não repete trecho: completa com as palavras que ainda não apareceram
-  const resto = palavras.filter((p) => !trechos.some((x) => x.word.toLowerCase().includes(p.word.toLowerCase()))).map((p) => ({ ...p, word: p.word[0].toUpperCase() + p.word.slice(1) }));
-  return [...trechos, ...resto].slice(0, 8);
-}
-
-export function roteiro({ ano, semestres, feriados, professores, ferias, semente = '' }: DadosRetro): Cena[] | null {
+export function roteiro(dados: DadosRetro): Cena[] | null {
+  const { ano, semestres, feriados, professores, ferias, semente = '' } = dados;
   const aulas = semestres.flatMap((s) => s.aulas), subjects = semestres.flatMap((s) => s.subjects);
   if (!aulas.length) return null;
   const dias = presenceByDay(aulas);
@@ -159,6 +95,9 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
   const assistidas = total - faltas, horas = Math.round((assistidas * inst.minutosAula) / 60);
   const comparacoes = comparar(horas, semente);
   add(9, { tipo: 'horas', aulas: assistidas, dias: dias.length, horas, comparacoes });
+
+  const mapa = anoInteiro(dados), conta = (...e: string[]) => mapa.filter((d) => e.includes(d.estado)).length;
+  add(8.5, { tipo: 'mapa', ano, dias: mapa, aula: conta('aula', 'falta'), falta: conta('falta'), livre: conta('livre', 'feriado') });
 
   // As mais assistidas, como num top 5 de músicas
   const carga = materias.map(({ s, semestre }) => ({ nome: s.name, semestre, total: s.workloadDone, faltas: s.absences, aulas: Math.max(0, s.workloadDone - s.absences) })).filter((x) => x.aulas > 0).sort((a, b) => b.aulas - a.aulas);
@@ -189,34 +128,14 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
   const alta = notas[0], baixa = notas[notas.length - 1];
   const nota = (x: typeof alta) => ({ nome: x.nome, semestre: x.semestre, media: Math.round(x.media) });
   if (notas.length >= 3 && alta.media - baixa.media >= 10) add(0.7 + cap((alta.media - baixa.media) / 50, 0.9), { tipo: 'duelo', alta: nota(alta), baixa: nota(baixa) });
-  const saltos = materias.flatMap(({ s, semestre }) => {
-    const g = s.grades.filter((x, i): x is number => x !== null && !s.partial?.[i]);
-    if (!g.length || (g.length < 2 && s.finalExam === null)) return [];
-    const de = Math.round(g[0]), final = s.finalExam === null ? null : Math.round(s.finalExam), para = final ?? Math.round(g[g.length - 1]);
-    const passou = outlook(s).kind === 'passed';
-    return [{ nome: s.name, semestre, de, para, final, salvou: passou && (final !== null || (de < PASS && para - de >= 12)) }];
-  }).filter((x) => x.salvou || x.para >= PASS) // subir sem chegar à média não é virada
-    .sort((a, b) => Number(b.salvou) - Number(a.salvou) || b.para - b.de - (a.para - a.de));
+  const saltos = saltosDoAno(materias);
   // Quem estava perdido e passou tem a história do ano: ela sempre entra
   if (saltos[0] && (saltos[0].salvou || saltos[0].para - saltos[0].de >= 12)) add(saltos[0].salvou ? 8 : 1 + cap((saltos[0].para - saltos[0].de) / 40, 1), { tipo: 'virada', ...saltos[0] });
   const raspadas = notas.filter((x) => outlook(x.s).kind === 'passed' && x.media < PASS + 5);
   if (raspadas.length) add(1.3, { tipo: 'raspando', ...nota(raspadas[raspadas.length - 1]) });
 
-  const meses = new Map<number, number>();
-  dias.forEach((d) => { if (d.absences) { const n = parseDay(d.date)!.getMonth(); meses.set(n, (meses.get(n) ?? 0) + d.absences); } });
-  const mes = [...meses].sort((a, b) => b[1] - a[1])[0];
-  if (mes && meses.size > 1 && mes[1] >= 6 && mes[1] / lancadas > 0.35) add(0.9, { tipo: 'mes', mes: mes[0], faltas: mes[1], total: lancadas });
-
-  // Com quem passou mais tempo: só conta se a matéria tem um professor só
-  const profs = new Map<string, { foto: string; aulas: number; materias: Materia[] }>();
-  materias.forEach(({ s, semestre }) => {
-    const p = professores[s.code];
-    if (p?.length !== 1) return;
-    const x = profs.get(p[0].nome) ?? { foto: '', aulas: 0, materias: [] };
-    profs.set(p[0].nome, { foto: x.foto || p[0].foto, aulas: x.aulas + Math.max(0, s.workloadDone - s.absences), materias: [...x.materias, { nome: s.name, semestre }] });
-  });
-  const prof = [...profs].sort((a, b) => b[1].aulas - a[1].aulas)[0];
-  if (prof && prof[1].aulas >= 20) add(1.3 + (prof[1].materias.length > 1 ? 0.6 : 0), { tipo: 'professor', nome: prof[0], ...prof[1] });
+  const [prof] = professoresDoAno(materias, professores);
+  if (prof && prof.aulas >= 20) add(1.3 + (prof.materias.length > 1 ? 0.6 : 0), { tipo: 'professor', ...prof });
   const assuntos = assuntosDoAno(aulas, geral.words);
   if (assuntos.length >= 4) add(1, { tipo: 'assunto', palavras: assuntos });
 
@@ -234,7 +153,7 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
   }
 
   // As aulas abrem, a disputa entre os semestres e a reviravolta fecham, e o resto vai do mais leve ao mais forte, para a história crescer
-  const fixa = (t: Base['tipo']) => ({ horas: -2, top: -1, assunto: 1, placar: 2 } as Partial<Record<Base['tipo'], number>>)[t] ?? 0;
+  const fixa = (t: Base['tipo']) => ({ horas: -3, mapa: -2, top: -1, assunto: 1, placar: 2 } as Partial<Record<Base['tipo'], number>>)[t] ?? 0;
   const lugar = (c: Base) => (c.tipo === 'virada' && c.salvou ? 3 : fixa(c.tipo));
   const cenas = fatos.sort((a, b) => b.peso - a.peso).slice(0, MAX).sort((a, b) => lugar(a.cena) - lugar(b.cena) || a.peso - b.peso).map((f) => f.cena);
 
@@ -254,6 +173,7 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
     notas.length >= 3 && alta.media >= 85 && alta.media - resto >= 12 ? 'apaixonado' : 'constante';
   const diaDoPerfil = perfil === 'fantasma' ? dia : null;
 
+  const premios = noPalco(trofeus(dados), cenas);
   const recorde = Math.max(seq.dias, streaks(dias).best);
   const destaques = [
     presenca >= 0.85 && { valor: `${Math.round(presenca * 100)}%`, nome: 'de presença' },
@@ -266,6 +186,7 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
   return [
     { tipo: 'abertura', ano, ferias },
     ...cenas,
+    ...(premios.length >= 3 ? [{ tipo: 'premios' as const, ano, trofeus: premios }] : []),
     { tipo: 'perfil', ano, perfil, dia: diaDoPerfil },
     { tipo: 'fim', resumo: { ano, aulas: assistidas, perfil, dia: diaDoPerfil, comparacao: comparacoes[0] ?? null, materias: carga.slice(0, 5).map((x) => x.nome), assuntos: assuntos.slice(0, 5).map((w) => w.word), destaques } },
   ];
@@ -328,9 +249,12 @@ export function texto(c: Cena, { nome, zueira, semente }: { nome: string; zueira
     case 'raspando': return zueira
       ? t('teve uma matéria que foi por um triz', 'passou raspando', uma(['quem tira mais que isso está desperdiçando', 'eficiência é entregar o necessário', `a média era ${inst.media} e você respeitou a média`]))
       : t('Teve uma matéria que foi por pouco', 'Passou raspando', 'Foi apertado, mas valeu.');
-    case 'mes': return zueira
-      ? t('o mês em que você sumiu', MES[c.mes], `${c.faltas} das ${c.total} faltas. ${uma(['chegaram a guardar seu lugar', 'espero que tenha sido uma viagem', 'a gente não vai perguntar'])}`)
-      : t('Seu mês mais difícil', MES[c.mes], `${c.faltas} das suas ${c.total} faltas foram nele.`);
+    case 'mapa': return zueira
+      ? t(`seu ${c.ano} inteiro, dia por dia`, `${c.dias.length} dias`, uma([`${c.livre} livres. e você jurando que não teve tempo`, `${c.aula} com aula. o resto foi "amanhã eu estudo"`, 'olhando de longe até parece organizado']))
+      : t(`Seu ${c.ano} inteiro, dia por dia`, `${c.dias.length} dias`, `Teve aula em ${c.aula} deles.`);
+    case 'premios': return zueira
+      ? t(`e o prêmio supaco ${c.ano} vai para…`, `${c.trofeus.length} troféus`, uma(['nenhum deles vale nota. eu conferi', 'discurso de agradecimento até 30 segundos', 'pode colocar no lattes']))
+      : t(`Os prêmios do seu ${c.ano}`, `${c.trofeus.length} troféus`, 'Toque em um deles para ver de perto.');
     case 'professor': return zueira
       ? t('quem mais aguentou você', primeiro(c.nome), `${c.aulas} aulas juntos. ${uma(['já dá pra chamar pro aniversário', 'tem casamento que dura menos', 'manda um feliz natal'])}`)
       : t('Com quem você mais teve aula', primeiro(c.nome), `Foram ${c.aulas} aulas juntos.`);

@@ -1,14 +1,29 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { animate, AnimatePresence, m, useMotionValue, useReducedMotion } from 'motion/react';
-import type { Conquista } from '../lib/conquistas';
 import { compartilharCartao } from '../lib/compartilhar';
 import { flor, recorte } from '../lib/formas';
 import { useThemeState } from '../lib/theme';
 import { useVoz } from '../lib/vibe';
 import { golpe, Letras, tamanho } from './Cinetico';
-import { fundoDe, Medalha, METAIS, metalDe, Verso } from './Medalha';
+import { fundoDe, Medalha, METAIS, metalDe, Verso, type Metal } from './Medalha';
 import { cx, EMPHASIZED, Icon, Shape, type ShapeName } from './ui';
+
+/** O que a vitrine precisa saber de uma peça: serve para uma conquista e para um troféu do ano. */
+export type Vitrinavel = {
+  id: string; nome: string; como: string; zueira: string; feita: boolean; onde?: string; passo?: { n: number; de: number };
+  valor?: string; medida?: string; professor?: { nome: string; foto: string };
+};
+/** Como cada tipo de peça se desenha. */
+export type TipoDePeca = {
+  nome: string; largura: string; cartao: string; fundo: (id: string) => string; metal: (id: string) => Metal;
+  frente: (c: Vitrinavel, modo?: 'opaca' | 'falta' | 'imagem') => ReactNode; verso: (c: Vitrinavel, quem: string) => ReactNode;
+};
+const MEDALHA: TipoDePeca = {
+  nome: 'Medalha', largura: 'w-[min(72vw,40dvh,24rem)]', cartao: 'w-[220px]', fundo: fundoDe, metal: metalDe,
+  frente: (c, modo) => <Medalha id={c.id} apagada={modo === 'falta' ? true : modo === 'opaca' && modo} brilha={!modo} className="w-full" />,
+  verso: (c, quem) => <Verso id={c.id} nome={c.nome} quem={quem} onde={c.onde} />,
+};
 
 /** Os atos da entrega: a peça apagada cai, treme juntando luz, e estoura. */
 type Ato = 'cai' | 'treme' | 'aberta';
@@ -18,15 +33,15 @@ const QUANDO = { treme: 560, aberta: 1960 };
  * Uma medalha em tela cheia, que gira com o dedo e tem o verso gravado. Com `entrega`, ela é desbloqueada na frente da
  * pessoa. Serve para a galeria (setas passam para a vizinha) e para a fila de medalhas novas.
  */
-export function Vitrine({ itens, inicio = 0, entrega = false, aviso, quem, onClose, onVista }: {
-  itens: Conquista[]; inicio?: number; entrega?: boolean; aviso?: string; quem: string; onClose: () => void; onVista?: (id: string) => void;
+export function Vitrine({ itens, peca = MEDALHA, inicio = 0, entrega = false, aviso, quem, onClose, onVista }: {
+  itens: Vitrinavel[]; peca?: TipoDePeca; inicio?: number; entrega?: boolean; aviso?: string; quem: string; onClose: () => void; onVista?: (id: string) => void;
 }) {
   const v = useVoz();
   const { prefs } = useThemeState();
   const parado = !!(useReducedMotion() || prefs.reduceMotion);
   const [[i, vez], setI] = useState([inicio, 0]);
   const c = itens[i];
-  const comeca = (x: Conquista, abrir: boolean): Ato => (abrir && x.feita && !parado ? 'cai' : 'aberta');
+  const comeca = (x: Vitrinavel, abrir: boolean): Ato => (abrir && x.feita && !parado ? 'cai' : 'aberta');
   const [ato, setAto] = useState<Ato>(() => comeca(c, entrega));
   const [festa, setFesta] = useState(entrega);
   const [estado, setEstado] = useState<'' | 'indo' | 'salva' | 'erro'>('');
@@ -68,10 +83,10 @@ export function Vitrine({ itens, inicio = 0, entrega = false, aviso, quem, onClo
     try { setEstado(await compartilharCartao(cartao.current, `supaco-${c.id}.png`) === 'salva' ? 'salva' : ''); } catch { setEstado('erro'); }
   };
 
-  const metal = METAIS[metalDe(c.id)];
-  const cor = `color-mix(in srgb, ${fundoDe(c.id)} ${c.feita ? 46 : 12}%, #0a0c10)`;
+  const metal = METAIS[peca.metal(c.id)];
+  const cor = `color-mix(in srgb, ${peca.fundo(c.id)} ${c.feita ? 46 : 12}%, #0a0c10)`;
   return createPortal(
-    <m.div ref={box} role="dialog" aria-modal="true" aria-label={aberta ? c.nome : 'Conquista nova'} tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}
+    <m.div ref={box} role="dialog" aria-modal="true" aria-label={aberta ? c.nome : `${peca.nome} nova`} data-vitrine tabIndex={-1} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}
       onClick={() => { if (!aberta) setAto('aberta'); }} className="fixed inset-0 z-[95] overflow-hidden bg-[#0a0c10] text-white outline-none select-none">
       <AnimatePresence initial={false}>
         {/* A cor da medalha toma a tela quando ela abre */}
@@ -80,14 +95,14 @@ export function Vitrine({ itens, inicio = 0, entrega = false, aviso, quem, onClo
       <Raios ligado={c.feita && ato !== 'cai'} aberta={aberta} cor={metal.cor[0]} key={`r${vez}`} />
 
       <div className="relative flex h-full flex-col items-center justify-center gap-7 px-6 pt-14 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:gap-9">
-        <div className="relative w-[min(72vw,40dvh,24rem)]">
-          {aberta && festa && c.feita && !parado && <Estouro key={`e${vez}`} cores={[...metal.cor.slice(0, 3), fundoDe(c.id), '#ffffff']} />}
+        <div className={cx('relative', peca.largura)}>
+          {aberta && festa && c.feita && !parado && <Estouro key={`e${vez}`} cores={[...metal.cor.slice(0, 3), peca.fundo(c.id), '#ffffff']} />}
           {aberta
-            ? <Peca key={`p${vez}`} c={c} quem={quem} gira={festa && c.feita && !parado} />
+            ? <Peca key={`p${vez}`} c={c} peca={peca} quem={quem} gira={festa && c.feita && !parado} />
             : (
               <m.div key={`f${vez}`} initial={{ y: '-90vh', rotate: -30 }} animate={ato === 'cai' ? { y: 0, rotate: 0 } : { y: 0, rotate: [0, -3, 3, -5, 5, -8, 8, -11, 11, 0], x: [0, 3, -3, 5, -5, 8, -8, 11, -11, 0], scale: [1, 1, 0.98, 0.97, 0.95, 0.93, 0.91, 0.88, 0.84, 0.74] }}
                 transition={ato === 'cai' ? { type: 'spring', stiffness: 210, damping: 17 } : { duration: (QUANDO.aberta - QUANDO.treme) / 1000, ease: 'easeIn' }}>
-                <Medalha id={c.id} apagada="opaca" className="w-full" />
+                {peca.frente(c, 'opaca')}
               </m.div>
             )}
           {/* Clarão no instante em que abre */}
@@ -98,16 +113,18 @@ export function Vitrine({ itens, inicio = 0, entrega = false, aviso, quem, onClo
           {aberta && (
             <m.div key={`t${vez}`} className="flex w-full flex-col items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: festa ? 0.25 : 0 }}>
               <p className="flex items-center gap-2 text-[15px] font-semibold" style={{ color: c.feita ? metal.cor[0] : undefined }}>
-                <span aria-hidden className="size-3 rounded-full" style={{ background: `linear-gradient(135deg, ${metal.cor[0]}, ${metal.cor[1]} 55%, ${metal.cor[2]})` }} />{metal.nome}{aviso && entrega ? `, ${aviso}` : ''}
+                <span aria-hidden className="size-3 rounded-full" style={{ background: `linear-gradient(135deg, ${metal.cor[0]}, ${metal.cor[1]} 55%, ${metal.cor[2]})` }} />{peca === MEDALHA ? metal.nome : `Troféu ${metal.nome === 'Lendária' ? 'lendário' : `de ${metal.nome.toLowerCase()}`}`}{aviso && entrega ? `, ${aviso}` : ''}
               </p>
               <h2 className="mt-2 w-full">
                 <span className="sr-only">{c.nome}</span>
                 <Letras s={c.nome} atraso={festa ? 0.3 : 0} className="leading-[1] font-semibold tracking-[-0.04em]" style={tamanho(c.nome, 11, 4.6)} />
               </h2>
+              {c.medida && <p className="mt-3 text-xl leading-7 font-semibold text-balance"><span className="num text-3xl" style={{ color: metal.cor[0] }}>{c.valor}</span> {c.medida}</p>}
               <p className="mt-3 max-w-md text-lg leading-7 font-medium text-pretty">{v(c.como, c.zueira)}</p>
               {c.feita ? c.onde && <p className="mt-1 text-[15px] leading-6 text-white/75">{c.onde}</p> : c.passo && c.passo.n > 0 && (
                 <div className="mt-4 flex w-full max-w-xs items-center gap-3"><span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/15"><m.span initial={{ width: 0 }} animate={{ width: `${(c.passo.n / c.passo.de) * 100}%` }} transition={{ duration: 0.9, ease: EMPHASIZED }} className="block h-full rounded-full bg-white" /></span><b className="font-semibold tabular">{c.passo.n} de {c.passo.de}</b></div>
               )}
+              {c.professor && <p className="mt-4 flex items-center gap-3 rounded-full bg-white/12 py-1.5 pr-5 pl-1.5 text-left text-[15px] leading-5 font-semibold"><Foto src={c.professor.foto} />{c.professor.nome}</p>}
               {c.feita && (
                 <div className="mt-6 flex flex-wrap justify-center gap-2">
                   {entrega && resta > 0 && <Acao cheia onClick={() => ir(i + 1)}>Próxima{resta > 1 ? ` (${resta})` : ''}</Acao>}
@@ -132,8 +149,8 @@ export function Vitrine({ itens, inicio = 0, entrega = false, aviso, quem, onClo
       {/* O cartão que vira imagem fica fora da tela */}
       <div aria-hidden className="pointer-events-none fixed top-0 left-[200vw]">
         <div ref={cartao} className="relative flex h-[450px] w-[360px] flex-col items-center justify-between overflow-hidden px-7 pt-9 pb-6 text-center text-white" style={{ background: cor }}>
-          <Medalha id={c.id} className="w-[220px]" />
-          <div><p className="text-[34px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">{c.nome}</p><p className="mt-2.5 text-[15px] leading-5 font-medium text-balance">{v(c.como, c.zueira)}</p></div>
+          <div className={peca.cartao}>{peca.frente(c, 'imagem')}</div>
+          <div><p className="text-[34px] leading-[1.02] font-semibold tracking-[-0.035em] text-balance">{c.nome}</p>{c.medida && <p className="mt-2 text-[17px] leading-5 font-semibold text-balance">{c.valor} {c.medida}</p>}<p className="mt-2 text-[15px] leading-5 font-medium text-balance">{v(c.como, c.zueira)}</p></div>
           <p className="text-[13px] font-semibold opacity-80">{quem} no supaco.vercel.app</p>
         </div>
       </div>
@@ -147,22 +164,28 @@ const Seta = ({ lado, icon, label, off, onClick }: { lado: 'left' | 'right'; ico
   <button type="button" aria-label={label} disabled={off} onClick={onClick} className={cx('state absolute top-[34%] flex size-12 items-center justify-center rounded-full disabled:opacity-0 md:top-1/2 md:size-14', lado === 'left' ? 'left-1 md:left-8' : 'right-1 md:right-8')}><Icon name={icon} size={34} /></button>
 );
 
-/** A medalha com frente e verso. Arrastar gira; ao soltar, ela para na face mais próxima. */
-function Peca({ c, quem, gira }: { c: Conquista; quem: string; gira: boolean }) {
+/** A foto do professor, que nem sempre existe ou abre. */
+function Foto({ src }: { src: string }) {
+  const [ok, setOk] = useState(!!src);
+  return ok ? <img src={src} alt="" onError={() => setOk(false)} className="size-10 rounded-full object-cover object-[50%_20%]" /> : <span className="flex size-10 items-center justify-center rounded-full bg-white/15"><Icon name="school" size={22} fill /></span>;
+}
+
+/** A peça com frente e verso. Arrastar gira; ao soltar, ela para na face mais próxima. */
+function Peca({ c, peca, quem, gira }: { c: Vitrinavel; peca: TipoDePeca; quem: string; gira: boolean }) {
   const y = useMotionValue(gira ? -1440 : 0);
   const alvo = useRef(0);
   const vai = (para: number, velocity = 0) => { alvo.current = para; return animate(y, para, { type: 'spring', stiffness: 62, damping: 13, velocity }); };
   useEffect(() => { if (gira) { const ctl = animate(y, 0, { type: 'spring', stiffness: 26, damping: 9.5 }); return () => ctl.stop(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const face: CSSProperties = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' };
-  if (!c.feita) return <m.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={golpe}><Medalha id={c.id} apagada className="w-full" /></m.div>;
+  if (!c.feita) return <m.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={golpe}>{peca.frente(c, 'falta')}</m.div>;
   return (
     <m.div initial={gira ? { scale: 0.3 } : { scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 190, damping: 12 }} className="cursor-grab touch-pan-y active:cursor-grabbing"
       onPan={(_, info) => y.set(y.get() + info.delta.x * 0.7)}
       onPanEnd={(_, info) => vai(Math.round((y.get() + info.velocity.x * 0.16) / 180) * 180, info.velocity.x * 0.7)}
       onTap={() => vai(alvo.current + 180)}>
-      <m.div role="img" aria-label={`Medalha ${c.nome}. Toque para ver o verso`} style={{ rotateY: y, transformPerspective: 1100, transformStyle: 'preserve-3d' }} className="relative">
-        <div style={face}><Medalha id={c.id} brilha className="w-full drop-shadow-[0_24px_30px_rgb(0_0_0/.4)]" /></div>
-        <div style={{ ...face, transform: 'rotateY(180deg)' }} className="absolute inset-0"><Verso id={c.id} nome={c.nome} quem={quem} onde={c.onde} /></div>
+      <m.div role="img" aria-label={`${peca.nome} ${c.nome}. Toque para ver o verso`} style={{ rotateY: y, transformPerspective: 1100, transformStyle: 'preserve-3d' }} className="relative">
+        <div style={face} className="drop-shadow-[0_24px_30px_rgb(0_0_0/.4)]">{peca.frente(c)}</div>
+        <div style={{ ...face, transform: 'rotateY(180deg)' }} className="absolute inset-0">{peca.verso(c, quem)}</div>
       </m.div>
     </m.div>
   );

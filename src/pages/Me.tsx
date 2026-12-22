@@ -39,6 +39,7 @@ const REQ_LABELS: Record<string, string> = {
 };
 
 const SigaaEstrutura = lazy(() => import('../components/SigaaEstrutura'));
+const SigaaCartao = lazy(() => import('../components/SigaaCartao'));
 
 export function Me() {
   const { data: msgs } = useMensagens();
@@ -70,6 +71,7 @@ export function Me() {
       {/* No celular os atalhos vêm logo depois do bilhete e a conta fica por último; em telas largas dividem a coluna */}
       <div className="max-lg:contents lg:col-span-5 lg:flex lg:flex-col lg:gap-10">
         <Item className="max-lg:order-1">
+          {ehSigaa() && <div className="mb-8"><Suspense fallback={null}><SigaaCartao /></Suspense></div>}
           <SectionHeader title="Atalhos" />
           <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-2xl">
             {!ehSigaa() && <><Tile to="/mensagens" icon="mail" label="Mensagens" sub={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Caixa de entrada'} alert={unread > 0} />

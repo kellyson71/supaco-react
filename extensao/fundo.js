@@ -33,3 +33,15 @@ chrome.runtime.onMessage.addListener((m, quem, responder) => {
   if (m.tipo === 'buscar') { buscarNoSigaa(m.fonte, m.caminho, m.corpo).then(responder); return true; }
   if (m.tipo === 'entrar') { entrar(quem.tab, m.fonte).then(() => responder({ ok: true }), () => responder({ erro: 'rede' })); return true; }
 });
+
+// Acabou de ser instalada: volta sozinha para a página do Supaco que estava esperando por ela.
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason !== 'install') return;
+  const casas = chrome.runtime.getManifest().content_scripts[0].matches.map((x) => x.replace(/\*$/, 'sigaa'));
+  const [aba] = await chrome.tabs.query({ url: casas });
+  if (!aba) return void chrome.tabs.create({ url: casas[0] });
+  await chrome.tabs.reload(aba.id);
+  await chrome.tabs.update(aba.id, { active: true });
+  // Sem janela em foco o Chrome recusa; a aba já está escolhida
+  chrome.windows.update(aba.windowId, { focused: true }).catch(() => {});
+});

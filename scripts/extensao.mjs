@@ -23,8 +23,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const zip = 'public/extensao/supaco-sigaa.zip';
   mkdirSync('public/extensao', { recursive: true });
   rmSync(zip, { force: true });
-  // -X tira data e dono dos arquivos; a pasta vai junto para a pessoa só extrair e escolher
-  execFileSync('zip', ['-Xqr', zip, 'extensao'], { stdio: 'inherit' });
+  // -X tira data e dono dos arquivos. O manifesto fica na raiz: ao extrair, a pasta criada já é a que o navegador pede
+  execFileSync('zip', ['-Xqr', fileURLToPath(new URL(zip, raiz)), '.'], { stdio: 'inherit', cwd: new URL('extensao/', raiz) });
   writeFileSync(new URL('src/lib/sigaa/favorito.gen.ts', raiz), gerarFavorito());
   console.log(zip, 'e src/lib/sigaa/favorito.gen.ts');
 }
