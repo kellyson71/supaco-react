@@ -45,8 +45,8 @@ export const PERFIS: Record<Perfil, InfoPerfil> = {
   },
   minimalista: {
     nome: 'Minimalista', serio: 'Você entregou o necessário para passar, sem desperdício.',
-    zueira: ['quem tira mais que 60 está desperdiçando', 'você respeitou a média. a média era 60'],
-    poder: ['Saber a conta exata', 'calcular a nota antes de estudar'], fraco: ['Arredondamento para baixo', 'o 59,4'], frase: ['“Quanto eu preciso?”', '“quanto falta pra 60?”'],
+    zueira: ['quem tira mais que a média está desperdiçando', 'você respeitou a média, e ela te respeitou de volta'],
+    poder: ['Saber a conta exata', 'calcular a nota antes de estudar'], fraco: ['Arredondamento para baixo', 'o décimo que faltou'], frase: ['“Quanto eu preciso?”', '“quanto falta pra passar?”'],
     par: 'foguete', porque: ['Sobra ponto de um lado e falta do outro', 'ele tem ponto sobrando. pede com jeitinho'],
   },
   estrategista: {
@@ -115,7 +115,7 @@ export function lerConvite(caminho: string): Convite | null {
 /** Título, texto e imagem da prévia do link. */
 export const paginaDoConvite = (c: Convite): PageMeta => ({
   path: caminhoDoConvite(c), name: 'Retrospectiva', title: tituloDoConvite(c), faq: [], particular: true,
-  description: `E você, que tipo de estudante do IFRN foi em ${c.ano}? Entre com o SUAP e veja a sua retrospectiva.`,
+  description: `E você, que tipo de estudante foi em ${c.ano}? Entre no Supaco e veja a sua retrospectiva.`,
   imagem: { url: `/tipos/${c.perfil}.jpg`, alt: `${PERFIS[c.perfil].nome}, um dos 12 tipos de estudante` },
 });
 export const tituloDoConvite = (c: Convite) => `${c.nome ? `A retrospectiva ${c.ano} de ${c.nome}` : `Retrospectiva ${c.ano}`}: ${nomeDoPerfil(c.perfil, c.dia)}`;

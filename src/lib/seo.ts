@@ -26,7 +26,7 @@ const HOME: PageMeta = {
     { q: 'O Supaco é o aplicativo oficial do IFRN?', a: 'Não. É um projeto independente, feito por estudante, que usa a API do próprio SUAP para mostrar os seus dados de um jeito mais rápido.' },
     { q: 'É de graça?', a: 'É. Não tem plano pago, anúncio nem cadastro: você entra com a conta do SUAP que já tem.' },
     { q: 'Funciona no celular e sem internet?', a: 'Funciona em qualquer navegador e dá para instalar como app. Depois da primeira vez, abre até sem internet, com os últimos dados que baixou.' },
-    { q: 'Funciona para outros Institutos Federais?', a: 'Por enquanto só para o IFRN: o login é feito no SUAP do IFRN e as regras de nota e de falta são as da instituição.' },
+    { q: 'Funciona para outras instituições?', a: 'Para outros institutos, ainda não. Além do IFRN, quem estuda na UFRN ou na UFERSA já pode testar pelo SIGAA, no computador, sem instalar nada.' },
   ],
 };
 

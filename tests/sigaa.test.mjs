@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { parseHTML } from 'linkedom';
@@ -53,7 +54,7 @@ test('SIGAA: professores entram, colegas nem são guardados', () => {
   assert.ok(!JSON.stringify(r).includes('Colega') && !JSON.stringify(r).includes('2025010999'));
 });
 test('SIGAA: avaliações do portal e da turma não se repetem', () => {
-  assert.deepEqual(r.avaliacoes.map((a) => a.data), ['2026-10-15', '2026-10-16', '2026-10-16', '2026-10-17']);
+  assert.deepEqual(r.avaliacoes.map((a) => a.data), ['2026-10-09', '2026-10-15', '2026-10-16', '2026-10-16', '2026-10-17']);
 });
 test('UFERSA: 7,0 passa direto, 3,5 dá direito à final, e a final pesa 4', () => {
   const g = (...n) => ({ stages: 3, grades: n, status: 'Cursando', average: null, finalAverage: null, finalExam: null });
@@ -73,4 +74,45 @@ test('SIGAA: a estrutura para conserto leva os títulos e nenhum dado da pessoa'
   const e = estrutura(paginas(), doc);
   for (const t of ['Unid.', 'Matrícula', 'Situação', 'id="trAval"', 'Frequência', 'Boletim no menu: sim']) assert.ok(e.includes(t), t);
   for (const t of ['MARINA', 'DUARTE', 'COLEGA', 'ANTÔNIA', '2025010', 'CÁLCULO', 'EXA0126', '6,5', 'exemplo.br', 'ABC1', 'j_id', 'Prova 1', 'Listas']) assert.ok(!e.includes(t), t);
+});
+test('SIGAA: o semestre anterior do ano entra com faltas e professor, e a leitura seguinte não perde', async () => {
+  const { montar } = await import('../src/lib/sigaa/retrato.ts');
+  const f = m('EXA0110', '2026.1');
+  assert.deepEqual([f.absences, f.workloadDone, r.turmas['EXA0110-2026.1'].professores[0].nome], [10, 6, 'José Marcos de Lima']);
+  assert.equal(r.aulas.filter((a) => a.data < '2026-07-01').length, 6);
+  const depois = montar({ ...paginas(), anteriores: null }, doc, new Date(2026, 9, 7), r);
+  assert.equal(depois.aulas.length, r.aulas.length);
+  assert.equal(depois.materias['2026.1'].find((s) => s.sigla === 'EXA0110').workloadDone, 6);
+});
+test('SIGAA: o semestre começa e termina pelas datas dos horários', () => {
+  assert.deepEqual(['2026.1', '2026.2'].map((l) => [r.calendarios[l].data_inicio, r.calendarios[l].data_fim]), [['2026-03-02', '2026-07-10'], ['2026-08-03', '2026-12-18']]);
+});
+test('SIGAA: o código da turma não vem do menu Trocar de Turma', () => {
+  assert.deepEqual(r.materias['2026.2'].map((s) => s.sigla).sort(), ['EXA0126', 'EXA0131', 'PEX1241']);
+});
+test('SIGAA: o favorito publicado é o que sai dos arquivos da extensão', async () => {
+  const { gerarFavorito } = await import('../scripts/extensao.mjs');
+  assert.equal(readFileSync(new URL('../src/lib/sigaa/favorito.gen.ts', import.meta.url), 'utf8'), gerarFavorito(), 'rode npm run extensao');
+});
+test('UFRN: aulas de 50 minutos, com os horários do Anexo I do regulamento', async () => {
+  const { horario } = await import('../src/lib/sigaa/retrato.ts');
+  assert.deepEqual(horario('35M34 6N12', '', '2026-10-06', 'ufrn').map((s) => [s.day, s.start, s.end]), [[2, '08:50', '10:30'], [4, '08:50', '10:30'], [5, '18:40', '20:20']]);
+});
+test('UFRN: passa com média 6 e pelo menos 4 em cada unidade; a reposição troca a menor', async () => {
+  const { entrarPeloSigaa } = await import('../src/lib/api.ts'), g = await import('../src/lib/grades.ts');
+  entrarPeloSigaa('1', 'ufrn');
+  assert.equal((await import('../src/lib/instituicao.ts')).inst.id, 'ufrn');
+  const o = (grades) => g.outlook({ stages: 3, grades, status: 'Cursando', average: null, finalAverage: null, finalExam: null });
+  assert.equal(o([60, 60, 60]).kind, 'passed');
+  // Média 7,3, mas com 3,0 numa unidade: reposição, e 4,0 nela já resolve
+  assert.deepEqual([o([30, 90, 100]).kind, o([30, 90, 100]).needed], ['final', 40]);
+  // Média 4,0: (0→x, 50, 70) precisa chegar a 5,0
+  assert.deepEqual([o([0, 50, 70]).kind, o([0, 50, 70]).needed], ['final', 40]);
+  assert.deepEqual([o([30, 40, 45]).kind, o([30, 40, 45]).needed], ['final', 65]);
+  assert.equal(o([20, 30, 35]).kind, 'failed');
+  // Já garantiu a média, mas ainda precisa de 4 na última
+  assert.deepEqual([o([95, 95, null]).kind, o([95, 95, null]).needed], ['needs', 40]);
+  assert.ok(o([35, 90, null]).needed > 100);
+  entrarPeloSigaa('1', 'ufersa');
+  assert.equal(o([30, 90, 100]).kind, 'passed');
 });

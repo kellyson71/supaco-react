@@ -95,11 +95,17 @@ O Classroom usa o fluxo de token do Google Identity Services (sem client secret)
 - Deploy novo: o service worker baixa a versão em segundo plano e o app mostra "Tem versão nova do Supaco"; ela também assume sozinha na próxima vez que o app for aberto do zero.
 - Ícones em `public/icons` (gerados a partir de `public/icon.svg`) e capturas da loja em `public/screenshots`, usadas na tela de instalação do Android/desktop.
 
-## SIGAA (UFERSA, em teste)
+## SIGAA (UFRN e UFERSA, em teste)
 
-Quem estuda na UFERSA conecta pela página `/sigaa`, com a extensão de navegador da pasta `extensao/`. A pessoa entra no site da própria universidade; a extensão só tem acesso a `sigaa.ufersa.edu.br` (a página de login fica em outro endereço), lê as telas do aluno e entrega o HTML ao Supaco, que interpreta tudo no navegador (`src/lib/sigaa/`). Nada disso passa pelo servidor.
+Quem estuda na UFRN ou na UFERSA conecta pela página `/sigaa`, no computador. A pessoa entra no site da própria universidade, e o Supaco lê as telas do aluno e interpreta tudo no navegador (`src/lib/sigaa/`). A senha não passa pelo Supaco, e as notas e faltas não passam pelo servidor. Há dois jeitos, com o mesmo leitor (`extensao/busca.js` e `extensao/leitor.js`):
 
-- `npm run extensao` gera `public/extensao/supaco-sigaa.zip`; rode depois de mudar algo em `extensao/`.
-- Os detalhes das páginas da UFERSA (formulários que fecham antes dos campos, onde ficam turmas, índices e atividades) seguem o [mcp-sigaa-ufersa](https://github.com/allefrodrigo/mcp-sigaa-ufersa), licença MIT.
+- **Favorito "Levar ao Supaco"** (padrão): nada para instalar. É um link guardado na barra de favoritos (`scripts/favorito.js`) que só roda quando a pessoa clica nele dentro do SIGAA e entrega as páginas à aba do Supaco. Para atualizar os dados, ela clica de novo.
+- **Extensão** (pasta `extensao/`): atualiza sozinha. Só tem acesso a `sigaa.ufrn.br` e `sigaa.ufersa.edu.br`; as páginas de login ficam em outros endereços.
+
+Outros detalhes:
+
+- `npm run extensao` gera `public/extensao/supaco-sigaa.zip` e `src/lib/sigaa/favorito.gen.ts`; rode depois de mudar algo em `extensao/` ou `scripts/favorito.js` (um teste confere). Quem já guardou o favorito continua com o código antigo até arrastar de novo.
+- A primeira leitura inclui os semestres anteriores do mesmo ano, que a retrospectiva usa. Eles são lidos uma vez só.
+- A estrutura das páginas segue o [sigaa-mcp](https://github.com/Pedromaia0/sigaa-mcp) (UFRN) e o [mcp-sigaa-ufersa](https://github.com/allefrodrigo/mcp-sigaa-ufersa) (UFERSA), ambos com licença MIT.
 - `tests/sigaa-falso.mjs` é um SIGAA de mentira com a estrutura das páginas, usado nos testes da leitura.
 - As regras de nota e os horários de cada instituição ficam em `src/lib/instituicao.ts` e `src/lib/schedule.ts`.

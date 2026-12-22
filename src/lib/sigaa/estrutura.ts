@@ -35,6 +35,7 @@ export function estrutura(p: Paginas, html: (s: string) => Document): string {
   return [
     `Boletim no menu: ${/relatorioNotasAluno/.test(p.portal) ? 'sim' : 'não'}; turmas: ${p.turmas.length}`,
     tela('portal', p.portal), tela('notas de todos os semestres', p.notas), tela('turmas anteriores', p.historico),
-    ...p.turmas.flatMap((t, i) => (['capa', 'notas', 'frequencia', 'avaliacoes', 'participantes'] as const).map((k) => tela(`turma ${i + 1}, ${k}`, t[k]))),
+    ...p.turmas.flatMap((t, i) => (['capa', 'notas', 'frequencia', 'avaliacoes', 'tarefas', 'participantes'] as const).map((k) => tela(`turma ${i + 1}, ${k}`, t[k]))),
+    ...(p.anteriores ?? []).slice(0, 2).flatMap((t, i) => (['capa', 'frequencia', 'participantes'] as const).map((k) => tela(`turma anterior ${i + 1}, ${k}`, t[k]))),
   ].join('\n');
 }

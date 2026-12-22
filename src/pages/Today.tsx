@@ -607,10 +607,10 @@ function PassBoard({ subjects }: { subjects: Subject[] }) {
           let big: ReactNode = '–', caption = '', tone = 'text-on-surface', bar: number | null = null;
           switch (o.kind) {
             case 'needs':
-              if (o.needed > 100) { big = <Icon name="trending_down" size={30} />; caption = 'rumo à final'; tone = 'text-error'; bar = 100; }
+              if (o.needed > 100) { big = <Icon name="trending_down" size={30} />; caption = `rumo à ${inst.prova}`; tone = 'text-error'; bar = 100; }
               else { big = o.needed; caption = o.stagesLeft > 1 ? 'em cada etapa' : `na N${etapa}`; tone = o.needed > 75 ? 'text-warning' : 'text-on-surface'; bar = o.needed; }
               break;
-            case 'final': big = o.needed ?? '–'; caption = 'na prova final'; tone = 'text-warning'; bar = o.needed; break;
+            case 'final': big = o.needed ?? '–'; caption = `na ${inst.prova}`; tone = 'text-warning'; bar = o.needed; break;
             case 'secured': big = <Icon name="verified" size={30} fill />; caption = 'garantida'; tone = 'text-success'; break;
             case 'passed': big = Math.round(o.average); caption = 'aprovado'; tone = 'text-success'; break;
             case 'failed': big = <Icon name="cancel" size={30} fill />; caption = 'reprovado'; tone = 'text-error'; break;

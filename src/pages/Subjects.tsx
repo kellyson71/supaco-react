@@ -1,4 +1,4 @@
-import { inst } from '../lib/instituicao';
+import { inst, nomeDaProva } from '../lib/instituicao';
 import { useMemo, useState } from 'react';
 import { useAulas, useDisciplinas, useParciais, usePendencias, usePeriod } from '../lib/data';
 import { absenceLevel, currentAverage, gradeTone, hasPartial, outlook, passPlan, type GradeOutlook } from '../lib/grades';
@@ -116,10 +116,10 @@ export function outlookLabel(o: GradeOutlook, etapa?: number | null): { text: st
   switch (o.kind) {
     case 'passed': return { text: 'Aprovado', tone: 'text-success', icon: 'verified' };
     case 'failed': return { text: 'Reprovado', tone: 'text-error', icon: 'cancel' };
-    case 'final': return { text: 'Prova final', tone: 'text-warning', icon: 'edit_note' };
+    case 'final': return { text: nomeDaProva(), tone: 'text-warning', icon: 'edit_note' };
     case 'secured': return { text: 'Média garantida', tone: 'text-success', icon: 'verified' };
     case 'needs': return o.needed > 100
-      ? { text: 'Vai para a final', tone: 'text-error', icon: 'trending_down' }
+      ? { text: `Vai para a ${inst.prova === 'prova final' ? 'final' : inst.prova}`, tone: 'text-error', icon: 'trending_down' }
       : { text: `Precisa de ${o.needed} ${o.stagesLeft > 1 ? 'por etapa' : etapa ? `na N${etapa}` : 'na próxima'}`, tone: o.needed > 75 ? 'text-warning' : 'text-on-surface-variant', icon: 'target' };
     default: return { text: 'Sem notas ainda', tone: 'text-on-surface-variant', icon: 'hourglass_empty' };
   }

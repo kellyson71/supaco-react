@@ -1,4 +1,5 @@
 // O fim da retrospectiva: a roleta dos tipos de estudante e o resumo do ano, os dois prontos para compartilhar.
+import { inst } from '../../lib/instituicao';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from 'react';
 import { m } from 'motion/react';
 import { compartilharCartao, compartilharLink } from '../../lib/compartilhar';
@@ -82,7 +83,7 @@ function Roleta({ fita, alvo, dia }: { fita: Perfil[]; alvo: number; dia: number
 /** Os dois jeitos de compartilhar: a imagem (com o link na legenda) e só o link, que abre com a prévia do tipo. */
 export function Mandar({ cartao, arquivo, convite, style, aoTocar, frase: dita }: { cartao: RefObject<HTMLDivElement | null>; arquivo: string; convite: Convite; style: CSSProperties; aoTocar?: () => void; frase?: string }) {
   const [estado, setEstado] = useState<'' | 'indo' | 'salva' | 'copiado' | 'erro'>('');
-  const url = SITE_URL + caminhoDoConvite(convite), frase = dita ?? `Na minha retrospectiva ${convite.ano} do IFRN deu ${nomeDoPerfil(convite.perfil, convite.dia)}. E você?`;
+  const url = SITE_URL + caminhoDoConvite(convite), frase = dita ?? `Na minha retrospectiva de ${convite.ano} deu ${nomeDoPerfil(convite.perfil, convite.dia)}. E você?`;
   const mandar = async (oque: 'imagem' | 'link') => {
     if (estado === 'indo') return;
     aoTocar?.();
@@ -114,7 +115,7 @@ function CartaoTipo({ ref, perfil, dia, ano, nome, frase, poder, fraco }: { ref:
   return (
     <Cartao ref={ref} perfil={perfil} fonte="9px">
       <div className="flex h-full flex-col p-[2.6em]">
-        <p className="flex justify-between font-semibold"><span className="text-[1.7em]">{nome}, {ano}</span><span className="text-[1.7em]">IFRN</span></p>
+        <p className="flex justify-between font-semibold"><span className="text-[1.7em]">{nome}, {ano}</span><span className="text-[1.7em]">{inst.sigla}</span></p>
         <Personagem tipo={perfil} className="mx-auto min-h-0 w-[26em] flex-1" />
         <p className="leading-[0.95] font-semibold tracking-[-0.045em]"><span style={{ fontSize: `${Math.min(6, 62 / Math.max(...titulo.split(' ').map((w) => w.length), titulo.length / 2)).toFixed(2)}em` }}>{titulo}</span></p>
         <p className="mt-[0.6em] text-[1.75em] leading-[1.25] font-medium">{frase}</p>
@@ -135,7 +136,7 @@ function CartaoAno({ ref, r, nome }: { ref: Ref<HTMLDivElement>; r: Resumo; nome
     <Cartao ref={ref} perfil={r.perfil} fonte="calc(var(--f) / 50)">
       <p aria-hidden className="num absolute -top-[0.06em] -left-[0.04em] text-[12em] opacity-15">{r.ano}</p>
       <div className="relative flex h-[16.5em] items-end justify-between px-[2.4em]">
-        <div className="min-w-0 flex-1 pb-[0.4em]"><p className="text-[1.6em] font-semibold">{nome} no IFRN</p><p className="mt-[0.2em] leading-[0.96] font-semibold tracking-[-0.04em]"><span style={{ fontSize: titulo.length > 20 ? '3em' : '3.6em' }}>{titulo}</span></p></div>
+        <div className="min-w-0 flex-1 pb-[0.4em]"><p className="text-[1.6em] font-semibold">{nome} {inst.em}</p><p className="mt-[0.2em] leading-[0.96] font-semibold tracking-[-0.04em]"><span style={{ fontSize: titulo.length > 20 ? '3em' : '3.6em' }}>{titulo}</span></p></div>
         <Personagem tipo={r.perfil} className="-mr-[1em] h-[17em] w-[17em] shrink-0" />
       </div>
       <div className="relative mt-[1.3em] grid gap-[1.6em] px-[2.4em]" style={{ gridTemplateColumns: listas.length > 1 ? '1.35fr 1fr' : '1fr' }}>

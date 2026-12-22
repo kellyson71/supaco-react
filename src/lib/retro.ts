@@ -1,6 +1,7 @@
 // O roteiro da retrospectiva do ano: junta os fatos que os dados daquela pessoa contam, dá um peso a cada um pelo quanto
 // foge do comum, e monta a história com os mais fortes. Duas pessoas quase nunca veem as mesmas cenas.
 import { currentAverage, outlook, overallAverage, PASS } from './grades';
+import { inst } from './instituicao';
 import { hash, mix } from './memes';
 import { presenceByDay, retrospective, streaks, type DayPresence } from './semester';
 import { isoDay, parseDay } from './dates';
@@ -155,7 +156,7 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
 
   const fatos: { peso: number; cena: Base }[] = [];
   const add = (peso: number, cena: Base) => { if (peso > 0) fatos.push({ peso, cena }); };
-  const assistidas = total - faltas, horas = Math.round((assistidas * 45) / 60);
+  const assistidas = total - faltas, horas = Math.round((assistidas * inst.minutosAula) / 60);
   const comparacoes = comparar(horas, semente);
   add(9, { tipo: 'horas', aulas: assistidas, dias: dias.length, horas, comparacoes });
 
@@ -198,7 +199,7 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
     .sort((a, b) => Number(b.salvou) - Number(a.salvou) || b.para - b.de - (a.para - a.de));
   // Quem estava perdido e passou tem a história do ano: ela sempre entra
   if (saltos[0] && (saltos[0].salvou || saltos[0].para - saltos[0].de >= 12)) add(saltos[0].salvou ? 8 : 1 + cap((saltos[0].para - saltos[0].de) / 40, 1), { tipo: 'virada', ...saltos[0] });
-  const raspadas = notas.filter((x) => outlook(x.s).kind === 'passed' && x.media < 65);
+  const raspadas = notas.filter((x) => outlook(x.s).kind === 'passed' && x.media < PASS + 5);
   if (raspadas.length) add(1.3, { tipo: 'raspando', ...nota(raspadas[raspadas.length - 1]) });
 
   const meses = new Map<number, number>();
@@ -288,7 +289,7 @@ export function texto(c: Cena, { nome, zueira, semente }: { nome: string; zueira
   switch (c.tipo) {
     case 'abertura': return zueira
       ? t(c.ferias ? 'parabéns, você está de férias' : 'senta que lá vem história', `${nome}, seu ${c.ano}`, uma(['eu anotei tudo. as faltas também', 'nada aqui é invenção. infelizmente', 'prepara o coração e o histórico']))
-      : t(c.ferias ? 'Parabéns, você está de férias' : 'Até aqui', `${nome}, seu ${c.ano}`, 'O ano que você viveu no IFRN, contado pelos seus dados.');
+      : t(c.ferias ? 'Parabéns, você está de férias' : 'Até aqui', `${nome}, seu ${c.ano}`, `O ano que você viveu ${inst.em}, contado pelos seus dados.`);
     case 'horas': return zueira
       ? t('você assistiu a', `${c.aulas} aulas`, uma(['a coluna mandou lembranças', 'e ainda pergunta pra onde foi o ano', 'e teve gente que chamou isso de descanso']))
       : t('Você assistiu a', `${c.aulas} aulas`, `Foram ${c.dias} dias de aula no ano.`);
@@ -320,12 +321,12 @@ export function texto(c: Cena, { nome, zueira, semente }: { nome: string; zueira
     case 'virada': return c.salvou
       ? zueira
         ? t('teve uma matéria que já estava perdida', 'reviravolta acadêmica', uma(['nem o roteirista acreditou. você acreditou?', 'dado como morto na primeira etapa, visto vivo na última', 'o susto fez efeito. e que efeito']))
-        : t('Teve uma matéria que parecia perdida', 'Reviravolta acadêmica', c.final !== null ? 'Foi até a prova final, e você passou.' : 'Você começou abaixo da média e terminou aprovado.')
+        : t('Teve uma matéria que parecia perdida', 'Reviravolta acadêmica', c.final !== null ? `Foi até a ${inst.prova}, e você passou.` : 'Você começou abaixo da média e terminou aprovado.')
       : zueira
         ? t('teve uma matéria em que você acordou', 'evolução repentina', uma(['alguém descobriu onde ficava o caderno', 'medo também é método de estudo']))
         : t('Teve uma matéria em que você cresceu', 'Subida e tanto', 'A última nota foi bem maior do que a primeira.');
     case 'raspando': return zueira
-      ? t('teve uma matéria que foi por um triz', 'passou raspando', uma(['quem tira mais que isso está desperdiçando', 'eficiência é entregar o necessário', 'a média era 60 e você respeitou a média']))
+      ? t('teve uma matéria que foi por um triz', 'passou raspando', uma(['quem tira mais que isso está desperdiçando', 'eficiência é entregar o necessário', `a média era ${inst.media} e você respeitou a média`]))
       : t('Teve uma matéria que foi por pouco', 'Passou raspando', 'Foi apertado, mas valeu.');
     case 'mes': return zueira
       ? t('o mês em que você sumiu', MES[c.mes], `${c.faltas} das ${c.total} faltas. ${uma(['chegaram a guardar seu lugar', 'espero que tenha sido uma viagem', 'a gente não vai perguntar'])}`)

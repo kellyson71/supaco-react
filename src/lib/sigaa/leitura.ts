@@ -14,7 +14,7 @@ export type Portal = {
 export type LinhaBoletim = { periodo: string; codigo: string; nome: string; unidades: (number | null)[]; final: number | null; resultado: number | null; faltas: number | null; situacao: string };
 export type LinhaTurma = { periodo: string; codigo: string; nome: string; ch: number; horario: string };
 export type NotasTurma = { unidades: (number | null)[]; final: number | null; resultado: number | null; faltas: number | null; situacao: string; parciais: Parcial[] };
-export type FrequenciaTurma = { dias: { data: string; faltas: number | null }[]; maximo: number | null };
+export type FrequenciaTurma = { dias: { data: string; faltas: number | null }[]; maximo: number | null; total: number | null };
 
 const txt = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const semAcento = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -137,10 +137,13 @@ export function lerHistorico(doc: Document): LinhaTurma[] {
   return out;
 }
 
-/** Cabeçalho da turma: "PEX0101 - CÁLCULO I (60h) (2026.2)". */
-export const lerCapa = (doc: Document) => {
-  const m = /\b([A-Z]{2,5}\d{2,5})\s*-\s*([^()]+?)\s*(?:\((\d+)\s*h\w*\))/.exec(txt(doc.body));
-  return m ? { codigo: m[1], nome: titulo(m[2]), ch: Number(m[3]) } : null;
+/** Código e carga horária da turma: "PEX0101 - CÁLCULO I (60h) (2026.2)". O menu "Trocar de Turma" lista todas assim, então vale a que tem o nome dela. */
+export const lerCapa = (doc: Document, nome: string) => {
+  const alvo = semAcento(nome).replace(/\s+/g, ' ').trim();
+  const m = [...txt(doc.body).matchAll(/\b([A-Z]{2,5}\d{2,5})\s*-\s*(.{3,120}?)\s*\((\d+)\s*h\w*\)/g)].find((x) => semAcento(x[2]) === alvo);
+  if (m) return { codigo: m[1], ch: Number(m[3]) };
+  const codigo = /^[A-Z]{2,5}\d{2,5}/.exec(txt(doc.querySelector('#linkCodigoTurma')))?.[0];
+  return codigo ? { codigo, ch: 0 } : null;
 };
 
 /** Tópicos de aula da turma: o conteúdo de cada dia. */
@@ -176,12 +179,22 @@ export function lerFrequencia(doc: Document): FrequenciaTurma {
     // "2 Falta(s)" diz quantas; só "Falta" vale o dia todo, que quem monta as aulas sabe quanto é
     return [{ data, faltas: s.startsWith('presen') ? 0 : /falta|ausen/.test(s) ? inteiro(/(\d+)/.exec(s)?.[1]) : 0 }];
   }) : [];
-  return { dias, maximo };
+  // "Total de Faltas Justificadas" é outra linha
+  return { dias, maximo, total: inteiro(/total de faltas\s*:?\s*(\d+)/i.exec(txt(doc.body))?.[1]) };
 }
 
 export function lerAvaliacoes(doc: Document) {
   const t = folhas(doc).find((x) => { const h = semAcento(txt(x.querySelector('tr'))); return h.includes('data') && h.includes('descricao'); });
   return t ? todos(t, 'tr').flatMap((r) => { const c = todos(r, 'td').map(txt), data = iso(c[0] ?? ''); return data && c.length > 1 ? [{ data, descricao: c[c.length - 1] || c[1] }] : []; }) : [];
+}
+
+/** Tarefas da turma: uma linha com o título e o prazo ("de 01/10/2026 a 09/10/2026"), e a descrição na linha de baixo. */
+export function lerTarefas(doc: Document) {
+  const quadro = todos(doc, 'fieldset').find((f) => /^tarefas$/i.test(txt(f.querySelector('legend'))));
+  return quadro ? todos(quadro, 'tr').flatMap((r) => {
+    const c = todos(r, 'td').map(txt), datas = [...(c[1] ?? '').matchAll(/\d{2}\/\d{2}\/\d{4}/g)], data = iso(datas.at(-1)?.[0] ?? '');
+    return c.length > 1 && c[0] && data ? [{ data, descricao: c[0] }] : [];
+  }) : [];
 }
 
 /** Só os professores: quem tem matrícula de aluno fica de fora e nem é guardado. */

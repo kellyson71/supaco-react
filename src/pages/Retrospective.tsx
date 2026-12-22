@@ -55,7 +55,7 @@ export function Retrospective() {
               <Ring value={r.presence} size={88} stroke={9} color="currentColor" track="rgb(0 0 0 / .12)">
                 <span className="text-xl font-semibold tabular">{Math.round(r.presence * 100)}%</span>
               </Ring>
-              <p className="max-w-xs text-sm opacity-85">{r.presence >= 0.9 ? 'Presença de dar inveja. Continua assim!' : r.presence >= 0.75 ? 'Acima dos 75% que o IFRN exige.' : 'Abaixo dos 75%: bora recuperar nas próximas semanas.'}</p>
+              <p className="max-w-xs text-sm opacity-85">{r.presence >= 0.9 ? 'Presença de dar inveja. Continua assim!' : r.presence >= 0.75 ? 'Acima dos 75% exigidos.' : 'Abaixo dos 75%: bora recuperar nas próximas semanas.'}</p>
             </div>
           </Slide>
 
@@ -148,7 +148,7 @@ function Capa() {
       <Shape shape="sunny" size={520} spin className="absolute -top-40 -right-44 -z-10 opacity-15" />
       <p aria-hidden className="num absolute -right-[0.06em] bottom-[-0.16em] -z-10 text-[clamp(11rem,32vw,28rem)] opacity-15">{ano}</p>
       <div>
-        <h1 className="text-[clamp(2.75rem,8vw,6.5rem)] leading-[0.95] font-semibold tracking-[-0.04em] text-balance">{v(`Seu ${ano} no IFRN`, `seu ${ano}, sem cortes`)}</h1>
+        <h1 className="text-[clamp(2.75rem,8vw,6.5rem)] leading-[0.95] font-semibold tracking-[-0.04em] text-balance">{v(`Seu ${ano} ${inst.em}`, `seu ${ano}, sem cortes`)}</h1>
         <p className="mt-4 max-w-[30rem] text-lg leading-7 font-medium text-pretty md:text-xl">{v('Uma história curta, montada só com o que aconteceu com você.', 'eu guardei tudo. as faltas também')}</p>
       </div>
       <button type="button" disabled={!cenas} onClick={() => cenas && setTocando(cenas)} className="state mt-10 inline-flex h-16 w-fit items-center gap-3 rounded-full bg-on-primary pr-8 pl-6 text-lg font-semibold text-primary disabled:opacity-70">
@@ -193,7 +193,7 @@ function ShareCard({ r, label }: { r: Retro; label: string }) {
       <div ref={ref} className="relative flex aspect-[4/5] w-full max-w-[320px] shrink-0 flex-col overflow-hidden rounded-[28px] bg-primary p-7 text-on-primary">
         <Shape shape="sunny" size={260} className="pointer-events-none absolute -top-20 -right-24 opacity-20" />
         <Shape shape="flower" size={180} className="pointer-events-none absolute -bottom-16 -left-14 opacity-15" />
-        <p className="relative text-sm font-medium opacity-85">Meu {label} no IFRN</p>
+        <p className="relative text-sm font-medium opacity-85">Meu {label} {inst.em}</p>
         <p className="relative mt-1 text-2xl font-semibold tracking-tight">{eu?.nome_usual ?? ''}</p>
         <div className="relative mt-auto grid grid-cols-2 gap-x-4 gap-y-5">
           <Stat value={`${Math.round(r.presence * 100)}%`} label="de presença" />

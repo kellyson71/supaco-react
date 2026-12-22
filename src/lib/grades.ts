@@ -28,6 +28,11 @@ export type GradeOutlook =
   | { kind: 'secured'; stagesLeft: number }
   | { kind: 'empty' };
 
+/** Já saiu uma unidade abaixo do mínimo que a instituição exige em cada uma: a média sozinha não aprova mais. */
+export const unidadeBaixa = (grades: (number | null)[]) => grades.some((g) => g !== null && g < inst.minimoUnidade);
+/** Passa direto com estas notas? */
+export const passaDireto = (media: number, grades: (number | null)[]) => media >= PASS && !unidadeBaixa(grades);
+
 /** Nota mínima (igual em todas as etapas restantes) para passar direto, sem final. */
 export function neededGrade(s: Pick<Subject, 'stages' | 'grades'>): { needed: number; stagesLeft: number } | null {
   const w = weightsFor(s.stages);
@@ -36,7 +41,9 @@ export function neededGrade(s: Pick<Subject, 'stages' | 'grades'>): { needed: nu
   const total = w.reduce((a, b) => a + b, 0);
   const done = s.grades.reduce<number>((acc, g, i) => acc + (g ?? 0) * w[i], 0);
   const wLeft = left.reduce((acc, i) => acc + w[i], 0);
-  return { needed: Math.max(0, Math.ceil((PASS * total - done) / wLeft)), stagesLeft: left.length };
+  // Com unidade baixa não há nota que aprove direto: passa de 100, como quando a média já não alcança
+  if (unidadeBaixa(s.grades)) return { needed: 101, stagesLeft: left.length };
+  return { needed: Math.max(inst.minimoUnidade, Math.ceil((PASS * total - done) / wLeft)), stagesLeft: left.length };
 }
 
 /** Menor nota na avaliação final que aprova. No IFRN, a MFD é a maior entre (MD+NAF)/2 e a média trocando uma etapa pela NAF. */
@@ -66,23 +73,26 @@ export function outlook(s: Graded): GradeOutlook {
   }
 
   const md = s.average ?? weighted(grades as number[], weightsFor(s.stages));
-  if (md >= PASS) return { kind: 'passed', average: md };
+  if (passaDireto(md, grades)) return { kind: 'passed', average: md };
   if (md < FINAL_MIN) return { kind: 'failed', average: md };
   return { kind: 'final', average: md, needed: s.finalExam !== null ? null : neededFinal({ stages: s.stages, grades }) };
 }
+
+/** Por que não dá mais para passar direto. */
+export const porQueVaiParaAProva = (grades: (number | null)[], onde: string) => (unidadeBaixa(grades) ? `Uma unidade ficou abaixo de ${inst.minimoUnidade}` : `Nem com 100 ${onde} a média chega a ${PASS}`);
 
 /** A situação da matéria em uma frase, para quem está cursando. */
 export function outlookText(o: GradeOutlook, s: Pick<Subject, 'grades'> & Pick<Partial<Subject>, 'partial'>): string {
   switch (o.kind) {
     case 'passed': return `Aprovado com média ${Math.round(o.average)}.`;
-    case 'failed': return o.average !== null && o.average < FINAL_MIN ? `Média abaixo de ${FINAL_MIN}: sem direito à prova final.` : 'Reprovado nesta matéria.';
+    case 'failed': return o.average !== null && o.average < FINAL_MIN ? `Média abaixo de ${FINAL_MIN}: sem direito à ${inst.prova}.` : 'Reprovado nesta matéria.';
     case 'secured': return `Média ${PASS} garantida, mesmo tirando zero no que falta.`;
     case 'empty': return `Nenhuma nota lançada ainda. Para passar direto, a média precisa chegar a ${PASS}.`;
     case 'needs': {
       const which = o.stagesLeft === 1 ? `na N${officialGrades(s).findIndex((g) => g === null) + 1}` : `em cada uma das ${o.stagesLeft} etapas que faltam`;
-      return o.needed > 100 ? `Nem com 100 ${which} fecha ${PASS}: vai para a prova final.` : `Você precisa de ${o.needed} ${which} para passar direto.`;
+      return o.needed > 100 ? `${porQueVaiParaAProva(s.grades, which)}: vai para a ${inst.prova}.` : `Você precisa de ${o.needed} ${which} para passar direto.`;
     }
-    case 'final': return o.needed !== null ? `Média ${Math.round(o.average)}: prova final, e precisa de ${o.needed} nela.` : `Média ${Math.round(o.average)}: prova final.`;
+    case 'final': return o.needed !== null ? `Média ${Math.round(o.average)}: ${inst.prova}, e precisa de ${o.needed} nela.` : `Média ${Math.round(o.average)}: ${inst.prova}.`;
   }
 }
 

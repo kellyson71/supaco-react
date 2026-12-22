@@ -18,11 +18,11 @@ export function Convite({ c }: { c: Dados }) {
       <section className="flex min-h-dvh flex-col justify-center gap-6 px-6 py-10 md:flex-row-reverse md:items-center md:gap-14 md:px-16">
         <m.div initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 150, damping: 12 }} className="mx-auto w-[min(74vw,42dvh)] md:w-[min(42vw,70dvh)]"><Personagem tipo={c.perfil} className="w-full" /></m.div>
         <div className="md:flex-1">
-          <p className="text-lg font-semibold text-balance md:text-2xl">{c.nome ? `A retrospectiva ${c.ano} de ${c.nome} no IFRN` : `Retrospectiva ${c.ano} no IFRN`}</p>
+          <p className="text-lg font-semibold text-balance md:text-2xl">{c.nome ? `A retrospectiva ${c.ano} de ${c.nome}` : `Retrospectiva ${c.ano}`}</p>
           <h1 aria-label={titulo}><Letras s={titulo} className="mt-2 leading-[0.96] font-semibold tracking-[-0.045em] text-balance" style={tamanho(titulo, 13, 7.5)} /></h1>
           <p className="mt-4 max-w-[34rem] text-lg leading-7 font-medium text-pretty md:text-2xl md:leading-9">{p.zueira[0][0].toUpperCase() + p.zueira[0].slice(1)}.</p>
           <div className="mt-8">{botao}</div>
-          <p className="mt-4 text-sm font-medium">Você entra com o seu SUAP. É de graça.</p>
+          <p className="mt-4 text-sm font-medium">Entre com a conta do IFRN, da UFRN ou da UFERSA. É de graça.</p>
         </div>
       </section>
       <section className="bg-surface px-6 py-14 text-on-surface md:px-16 md:py-20">

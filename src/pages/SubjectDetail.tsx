@@ -1,7 +1,7 @@
-import { inst } from '../lib/instituicao';
+import { inst, nomeDaProva } from '../lib/instituicao';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAulas, useDisciplinas, useParciais, usePeriod } from '../lib/data';
-import { absenceLevel, currentAverage, FINAL_MIN, gradeTone, hasPartial, neededFinal, officialGrades, outlook, passPlan, PASS, weightsFor } from '../lib/grades';
+import { absenceLevel, currentAverage, FINAL_MIN, gradeTone, hasPartial, neededFinal, officialGrades, outlook, passaDireto, passPlan, PASS, porQueVaiParaAProva, weightsFor } from '../lib/grades';
 import { WEEKDAYS } from '../lib/schedule';
 import { back } from '../lib/router';
 import { aulaMatchesSubject, subjectTone, type Aula, type Parcial, type Subject } from '../lib/suap';
@@ -89,8 +89,8 @@ function Hero({ s, parciais }: { s: Subject; parciais?: Parcial[] }) {
     case 'needs':
       if (o.needed > 100) {
         big = <Icon name="trending_down" size={96} />;
-        caption = 'rumo à prova final';
-        detail = `Nem com 100 ${o.stagesLeft > 1 ? 'nas etapas que faltam' : `na N${etapa}`} a média chega a ${PASS}.`;
+        caption = `rumo à ${inst.prova}`;
+        detail = `${porQueVaiParaAProva(officialGrades(s), o.stagesLeft > 1 ? 'nas etapas que faltam' : `na N${etapa}`)}.`;
       } else {
         big = o.needed;
         caption = o.stagesLeft > 1 ? `em cada uma das ${o.stagesLeft} etapas que faltam` : `na N${etapa} para passar direto`;
@@ -108,7 +108,7 @@ function Hero({ s, parciais }: { s: Subject; parciais?: Parcial[] }) {
       break;
     case 'final':
       big = o.needed ?? '–';
-      caption = 'na prova final';
+      caption = `na ${inst.prova}`;
       detail = `Média ${Math.round(o.average)}. ${inst.explicaFinal}`;
       break;
     case 'passed':
@@ -217,7 +217,7 @@ function Grades({ s, parciais }: { s: Subject; parciais?: Parcial[] }) {
         {s.finalExam !== null && (
           <div className="relative flex min-h-64 flex-col overflow-hidden rounded-sm bg-warning-container p-4 text-on-warning-container">
             <Fill value={s.finalExam / 100} dir="up" />
-            <p className="relative text-[13px] font-medium">Prova final</p>
+            <p className="relative text-[13px] font-medium">{nomeDaProva()}</p>
             <p className="num relative mt-2.5 text-[40px] md:text-[48px]">{s.finalExam}</p>
           </div>
         )}
@@ -238,8 +238,8 @@ function Grades({ s, parciais }: { s: Subject; parciais?: Parcial[] }) {
           </div>
           <p className="shrink-0 sm:w-40 sm:border-l sm:border-outline-variant/60 sm:pl-6" aria-live="polite">
             <span className="block text-[13px] text-on-surface-variant">a média fica em</span>
-            <span className={cx('num mt-2 block text-[44px]', simAvg >= PASS ? 'text-success' : simAvg >= FINAL_MIN ? 'text-warning' : 'text-error')}>{Math.round(simAvg)}</span>
-            <span className="mt-2 block text-sm font-medium">{simAvg >= PASS ? 'passa direto' : simAvg >= FINAL_MIN ? `na final, precisa de ${neededFinal({ ...s, grades })}` : 'sem direito à final'}</span>
+            <span className={cx('num mt-2 block text-[44px]', passaDireto(simAvg, grades) ? 'text-success' : simAvg >= FINAL_MIN ? 'text-warning' : 'text-error')}>{Math.round(simAvg)}</span>
+            <span className="mt-2 block text-sm font-medium">{passaDireto(simAvg, grades) ? 'passa direto' : simAvg >= FINAL_MIN ? `na ${inst.prova}, precisa de ${neededFinal({ ...s, grades })}` : `sem direito à ${inst.prova}`}</span>
           </p>
         </div>
       )}

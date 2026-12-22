@@ -1,5 +1,6 @@
 // A reviravolta acadêmica: a cena de quem estava perdido numa matéria e passou. A matéria e as notas aparecem; na hora de
 // compartilhar, dá para escondê-las, e a imagem sai sem elas.
+import { inst, nomeDaProva } from '../../lib/instituicao';
 import { useRef, useState, type Ref } from 'react';
 import { m } from 'motion/react';
 import type { Cena, Texto } from '../../lib/retro';
@@ -29,7 +30,7 @@ export function Detalhes({ linhas, entra, some }: { linhas: Linhas; entra: numbe
   );
 }
 
-const linhasDa = (c: Virada): Linhas => [['Matéria', `${c.nome}, ${c.semestre}`], ['Primeira nota', String(c.de)], [c.final !== null ? 'Prova final' : 'Última nota', String(c.para)]];
+const linhasDa = (c: Virada): Linhas => [['Matéria', `${c.nome}, ${c.semestre}`], ['Primeira nota', String(c.de)], [c.final !== null ? nomeDaProva() : 'Última nota', String(c.para)]];
 
 export function Reviravolta({ c, t, quem }: { c: Virada; t: Texto; quem: Quem }) {
   const b = useBatida(), pronta = b === PRONTA;
@@ -83,7 +84,7 @@ function CartaoVirada({ ref, c, quem, frase, esconde }: { ref: Ref<HTMLDivElemen
   return (
     <Cartao ref={ref} perfil="virada" fonte="9px">
       <div className="flex h-full flex-col">
-        <p className="flex justify-between px-[1.55em] pt-[1.55em] text-[1.7em] font-semibold"><span>{quem.nome}, {quem.convite.ano}</span><span>IFRN</span></p>
+        <p className="flex justify-between px-[1.55em] pt-[1.55em] text-[1.7em] font-semibold"><span>{quem.nome}, {quem.convite.ano}</span><span>{inst.sigla}</span></p>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="mt-[1em] min-h-0 w-full flex-1">
           <path d="M0 40 H100" {...traco} strokeWidth="2" strokeDasharray="7 7" opacity=".6" />
           <path d={LINHA} {...traco} strokeWidth="18" />

@@ -1,4 +1,5 @@
 // Página inicial de quem não entrou: apresenta o Supaco, deixa testar a conta de nota e tem o login no topo.
+import { navigate } from '../lib/router';
 import { useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { m } from 'motion/react';
 import { login, session } from '../lib/api';
@@ -35,7 +36,7 @@ function Hero() {
       <Wrap className="grid items-center gap-10 pt-6 pb-4 lg:grid-cols-[1.1fr_minmax(380px,440px)] lg:gap-16 lg:pt-16 lg:pb-8">
         <div>
           <p className="inline-flex items-center gap-1.5 rounded-lg bg-secondary-container px-3 py-1.5 text-sm font-medium text-on-secondary-container">
-            <Icon name="school" size={18} fill /> Para estudantes do IFRN
+            <Icon name="school" size={18} fill /> Para quem é do IFRN, UFRN ou UFERSA
           </p>
           <h1 className="mt-4 text-[40px] leading-[46px] font-semibold tracking-tight sm:text-[52px] sm:leading-[58px] lg:text-[68px] lg:leading-[72px]">
             Seu SUAP, <span className="text-primary">rápido</span> e sem enrolação.
@@ -50,6 +51,9 @@ function Hero() {
     </section>
   );
 }
+
+/** Quem chegou por um link (o da retrospectiva, por exemplo) volta para ele depois de conectar o SIGAA. */
+const irParaSigaa = () => { if (location.pathname !== '/') sessionStorage.setItem('supaco:volta', location.pathname + location.hash); navigate('/sigaa'); };
 
 function LoginCard() {
   // Quem já entrou neste aparelho volta com a matrícula preenchida
@@ -112,6 +116,8 @@ function LoginCard() {
         <Button type="submit" size="lg" disabled={busy} icon={busy ? undefined : 'login'} className="mt-6 w-full">
           {busy ? <span className="flex items-center gap-2"><Spinner />Entrando…</span> : 'Entrar com o SUAP'}
         </Button>
+
+        <Button variant="outlined" size="lg" onClick={irParaSigaa} icon="school" className="mt-2 w-full">Sou da UFRN ou da UFERSA</Button>
 
         <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-on-surface-variant">
           <Icon name="lock" size={16} className="mt-px shrink-0" />
