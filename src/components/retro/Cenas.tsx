@@ -2,36 +2,64 @@
 import { useState, type CSSProperties } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { vezes, type Comparacao } from '../../lib/comparacoes';
+import type { Convite } from '../../lib/perfis';
 import { parseDay } from '../../lib/dates';
+import { BATIDA, ler } from '../../lib/ritmo';
 import { placar, type Cena, type Materia, type Texto } from '../../lib/retro';
 import { WEEKDAYS_SHORT } from '../../lib/schedule';
 import type { Tone } from '../../lib/tones';
-import { golpe, Letras, tamanho } from '../Cinetico';
 import { Fill } from '../Fill';
 import { cx, EMPHASIZED, Icon, Shape } from '../ui';
-import { Arte } from './Arte';
-import { Chamada, Conta, em, Fala, FATO, Palco, PRONTA, Selo, surge, tom, useBatida } from './tempo';
+import { Cartaz as Desenho, CENARIOS } from './Cartazes';
+import { Detalhes, Reviravolta } from './Reviravolta';
+import { Chamada, Conta, em, Fala, FATO, FRASE, golpe, Letras, Palco, PRONTA, Selo, surge, tom, useBatida } from './tempo';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 type De<T extends Cena['tipo']> = { c: Extract<Cena, { tipo: T }>; t: Texto };
 
-/** Quantas batidas cada cena dura (o resto dura 16). */
-export function duracao(c: Cena): number {
-  switch (c.tipo) {
-    case 'abertura': return 12;
-    case 'horas': return 12 + c.comparacoes.length * 4;
-    case 'sequencia': case 'faltas': return 20;
-    case 'placar': return 12 + c.rounds.length * 4;
-    case 'perfil': return 40;
-    default: return 16;
-  }
+const falaDe = (x: Comparacao, zueira: boolean) => (zueira ? x.zueira : x.serio);
+/** Em que batida cada comparação entra e, no fim da lista, em que batida a última sai. */
+const entradas = (l: Comparacao[], zueira: boolean) => l.reduce((a, x) => [...a, a[a.length - 1] + Math.ceil((ler(x.antes, x.nome, vezes(x.vezes), falaDe(x, zueira)) + DESENHO) / BATIDA)], [8]);
+/** Batidas de cada round, e os segundos a mais para olhar um desenho. */
+const ROUND = 5, DESENHO = 0.9;
+
+/** O cenário que está na tela numa batida da cena das aulas, se houver um. */
+export const cenarioEm = (c: Extract<Cena, { tipo: 'horas' }>, b: number, zueira: boolean) => {
+  const quando = entradas(c.comparacoes, zueira), x = c.comparacoes.find((_, n) => b >= quando[n] && b < quando[n + 1]);
+  return x && CENARIOS[x.arte];
+};
+
+/** Os segundos da chamada e da cena inteira. Depois da chamada, os fatos entram batida a batida; no fim, sobra o tempo de ler o último. */
+export function tempos(c: Cena, t: Texto, zueira: boolean): { chamada: number; total: number } {
+  const chamada = c.tipo === 'abertura' ? 2.2 : Math.max(1.5, ler(t.antes));
+  // A batida em que entra o último texto, e o que falta ver a partir dali
+  const [ultima, resta] = ((): [number, number] => {
+    switch (c.tipo) {
+      case 'abertura': return [7, ler(t.depois)];
+      case 'horas': return [entradas(c.comparacoes, zueira)[c.comparacoes.length], ler(t.depois)];
+      case 'top': return [10, ler(t.depois) + DESENHO];
+      case 'reprise': return [FRASE, ler(t.depois, c.materia.nome) + 1.2];
+      case 'sequencia': return [13, ler(t.depois) + DESENHO];
+      case 'faltas': return [15, ler(t.depois) + DESENHO];
+      case 'placar': return [FATO + c.rounds.length * ROUND + 2, ler(t.depois)];
+      case 'virada': return [c.salvou ? 18 : 11, ler(c.nome) + 1.6];
+      case 'raspando': return [10, ler(c.nome) + 0.6];
+      case 'professor': return [9 + Math.min(3, c.materias.length), ler(c.materias[0].nome) + 0.6];
+      case 'perfil': return [30, 4];
+      case 'semana': case 'emenda': case 'duelo': return [9, ler(t.depois) + DESENHO];
+      case 'assunto': return [9, ler(t.depois) + 0.5];
+      default: return [FRASE, ler(t.depois)];
+    }
+  })();
+  return { chamada, total: chamada + (ultima - FATO) * BATIDA + resta };
 }
 
-export function Tela({ c, t }: { c: Exclude<Cena, { tipo: 'perfil' | 'fim' }>; t: Texto }) {
+export type Quem = { nome: string; zueira: boolean; convite: Convite; pausar: () => void };
+export function Tela({ c, t, quem }: { c: Exclude<Cena, { tipo: 'perfil' | 'fim' }>; t: Texto; quem: Quem }) {
   const fato = useBatida() >= FATO;
   switch (c.tipo) {
     case 'abertura': return <Abertura ano={c.ano} t={t} />;
-    case 'horas': return <Horas c={c} t={t} />;
+    case 'horas': return <Horas c={c} t={t} zueira={quem.zueira} />;
     case 'top': return <Top c={c} t={t} />;
     case 'reprise': return <Reprise c={c} t={t} />;
     case 'semana': return <Semana c={c} t={t} />;
@@ -41,24 +69,7 @@ export function Tela({ c, t }: { c: Exclude<Cena, { tipo: 'perfil' | 'fim' }>; t
     case 'professor': return <Professor c={c} t={t} />;
     case 'placar': return <Placar c={c} t={t} />;
     case 'duelo': return <Copos t={t} itens={[{ ...c.alta, cls: tom('teal') }, { ...c.baixa, cls: tom('orange') }]} />;
-    case 'virada': return (
-      <>
-        <Chamada s={t.antes} />
-        {fato && (
-          <m.svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" initial={{ clipPath: 'inset(0 100% 0 0)' }} animate={{ clipPath: 'inset(0 0% 0 0)' }} transition={{ duration: em(4), ease: [0.2, 0.6, 0.2, 1] }} className="absolute inset-0 -z-10 size-full opacity-20">
-            <path d="M-4 92 C22 92 24 82 40 82 S62 62 70 46 S86 12 104 8" fill="none" stroke="currentColor" vectorEffect="non-scaling-stroke" style={{ strokeWidth: 'clamp(28px,6vw,90px)' }} />
-          </m.svg>
-        )}
-        <Palco em="justify-center">
-          <Fala t={t} frase={9}>
-            <p aria-hidden className="num mt-3 flex items-baseline gap-[0.18em] text-[clamp(7rem,24vw,20rem)]">
-              <m.span initial={{ opacity: 0 }} animate={{ opacity: 0.45 }} transition={{ delay: em(4), duration: 0.2 }} className="text-[0.32em] line-through decoration-[0.08em]">{c.de}</m.span>
-              <m.span initial={{ scale: 0.55 }} animate={{ scale: 1 }} transition={{ duration: em(4), ease: [0.2, 0.6, 0.2, 1] }} className="inline-block origin-bottom-left"><Conta de={c.de} ate={c.para} batidas={4} /></m.span>
-            </p>
-          </Fala>
-        </Palco>
-      </>
-    );
+    case 'virada': return <Reviravolta c={c} t={t} quem={quem} />;
     case 'raspando': return (
       <>
         <Chamada s={t.antes} />
@@ -69,7 +80,7 @@ export function Tela({ c, t }: { c: Exclude<Cena, { tipo: 'perfil' | 'fim' }>; t
             <span aria-hidden className="num absolute right-6 bottom-[calc(60%+0.75rem)] -z-10 text-2xl md:right-16 md:text-4xl">60</span>
           </>
         )}
-        <Palco><Fala t={t} /></Palco>
+        <Palco><Fala t={t} depois={<Detalhes entra={10} linhas={[['Matéria', `${c.nome}, ${c.semestre}`], ['Média', String(c.media)]]} />} /></Palco>
       </>
     );
     case 'mes': return (
@@ -121,36 +132,31 @@ function Abertura({ ano, t }: { ano: number; t: Texto }) {
   );
 }
 
-/** O total de aulas e, a cada compasso, um cartaz com outra coisa que caberia no mesmo tempo. */
-function Horas({ c, t }: De<'horas'>) {
-  const b = useBatida(), fim = 8 + c.comparacoes.length * 4;
+/** O total de aulas e, em seguida, um cenário para cada coisa que caberia no mesmo tempo. */
+function Horas({ c, t, zueira }: De<'horas'> & { zueira: boolean }) {
+  const b = useBatida(), quando = entradas(c.comparacoes, zueira), fim = quando[c.comparacoes.length];
   return (
     <>
       <Chamada s={t.antes} />
       <Palco em="justify-center"><Fala t={{ ...t, depois: b >= fim || !c.comparacoes.length ? t.depois : `São ${c.horas} horas. Nesse tempo…` }} num frase={6} /></Palco>
       <AnimatePresence>
-        {b >= 8 && b < fim && c.comparacoes.map((x, n) => b >= 8 + n * 4 && <Cartaz key={n} x={x} cls={tom((['sky', 'yellow', 'pink'] as Tone[])[n])} n={n} />)}
+        {b >= 8 && b < fim && c.comparacoes.map((x, n) => b >= quando[n] && b <= quando[n + 1] + 1 && <Cartaz key={n} x={x} fala={falaDe(x, zueira)} n={n} />)}
       </AnimatePresence>
       {b === PRONTA && <ul className="absolute inset-x-6 bottom-10 space-y-1 text-lg font-semibold md:inset-x-16 md:text-2xl">{c.comparacoes.map((x) => <li key={x.nome}>{x.nome}: {vezes(x.vezes)}</li>)}</ul>}
     </>
   );
 }
 const LADOS = ['inset(100% 0 0 0)', 'inset(0 0 0 100%)', 'inset(0 0 100% 0)'];
-function Cartaz({ x, cls, n }: { x: Comparacao; cls: string; n: number }) {
-  // Até 12 vezes, um desenho para cada; acima disso, um só, bem grande
-  const muitos = x.vezes > 12, q = muitos ? 1 : x.vezes;
+function Cartaz({ x, fala, n }: { x: Comparacao; fala: string; n: number }) {
+  const { fundo, tinta } = CENARIOS[x.arte];
   return (
-    <m.div initial={{ clipPath: LADOS[n % 3] }} animate={{ clipPath: 'inset(0 0 0 0)' }} exit={{ clipPath: 'inset(0 0 100% 0)' }} transition={{ duration: 0.42, ease: [0.5, 0, 0.1, 1] }} className={cx('absolute inset-0 flex flex-col justify-between gap-6 px-6 pt-24 pb-12 md:flex-row md:items-center md:px-16 md:pt-28', cls)}>
-      <div className="min-w-0 md:w-[54%]">
+    <m.div initial={{ clipPath: LADOS[n % 3] }} animate={{ clipPath: 'inset(0 0 0 0)' }} exit={{ opacity: 0.999 }} transition={{ duration: 0.6, ease: [0.5, 0, 0.1, 1] }} style={{ background: fundo, color: tinta, zIndex: n }} className="absolute inset-0 overflow-hidden">
+      <Desenho arte={x.arte} className="absolute bottom-0 left-1/2 size-[min(100vw,48dvh)] -translate-x-1/2 md:left-auto md:right-[4vw] md:size-[min(50vw,88dvh)] md:translate-x-0" />
+      <div className="relative px-6 pt-24 md:flex md:h-full md:w-[50vw] md:flex-col md:justify-center md:pt-0 md:pb-[14dvh] md:pl-16">
         <m.p {...surge} transition={{ ...golpe, delay: 0.16 }} className="text-xl font-semibold md:text-3xl">{x.antes}</m.p>
-        <Letras s={x.nome} atraso={0.2} passo={0.016} className="mt-2 leading-[0.98] font-semibold tracking-[-0.045em] text-balance" style={tamanho(x.nome, 11, 6)} />
-        <m.p aria-hidden initial={{ scale: 0, rotate: -8 }} animate={{ scale: 1, rotate: -3 }} transition={{ type: 'spring', stiffness: 300, damping: 16, delay: em(1.5) }} className="num mt-5 inline-block origin-left rounded-3xl bg-[#1d1a22] px-5 py-3 text-[clamp(2.4rem,8vw,6rem)] text-white md:mt-8 md:px-8 md:py-5">{vezes(x.vezes)}</m.p>
-      </div>
-      <div aria-hidden className="flex min-h-0 flex-1 flex-wrap content-center items-center justify-center gap-3 md:gap-5">
-        {Array.from({ length: q }, (_, k) => (
-          <m.span key={k} initial={{ y: '60vh', rotate: k % 2 ? 40 : -40 }} animate={{ y: 0, rotate: (k % 2 ? 1 : -1) * (q > 1 ? 5 : 7) }} transition={{ type: 'spring', stiffness: 170, damping: 17, delay: em(0.5) + k * (em(1.5) / q) }}
-            className={q === 1 ? 'w-[min(60vw,34vh)] md:w-[min(32vw,56vh)]' : q <= 4 ? 'w-[min(30vw,17vh)] md:w-[min(15vw,28vh)]' : 'w-[min(19vw,11vh)] md:w-[min(9vw,18vh)]'}><Arte nome={x.arte} className="w-full" /></m.span>
-        ))}
+        <Letras s={x.nome} atraso={0.2} passo={0.022} className="mt-1 leading-[1] font-semibold tracking-[-0.04em] text-balance md:mt-2" style={{ fontSize: 'min(9.2vw, 7.4dvh, 4.8rem)' }} />
+        <m.p {...surge} transition={{ ...golpe, delay: 0.95 }} className="mt-3 flex flex-wrap items-baseline gap-x-3 md:mt-6"><b className={cx('num', x.vezes > 999 ? 'text-[min(10.4vw,8.5dvh,6.4rem)]' : 'text-[min(15vw,8.5dvh,8rem)]')}>{vezes(x.vezes)}</b></m.p>
+        <m.p {...surge} transition={{ ...golpe, delay: 1.5 }} className="mt-2 text-lg leading-6 font-medium text-balance md:mt-4 md:text-3xl md:leading-10">{fala}</m.p>
       </div>
     </m.div>
   );
@@ -312,7 +318,7 @@ const pontos = (n: number) => {
 /** Cada aula do ano é um ponto. À esquerda, a matéria que mais perdeu pontos; à direita, a que menos perdeu. */
 function Faltas({ c, t }: De<'faltas'>) {
   const b = useBatida();
-  const lados = [{ x: c.mais, titulo: 'a que você mais faltou', cls: tom('orange'), entra: FATO }, { x: c.menos, titulo: 'a que você menos faltou', cls: tom('teal'), entra: 9 }];
+  const lados = [{ x: c.mais, titulo: 'a que você mais faltou', cls: tom('orange'), entra: FATO }, { x: c.menos, titulo: 'a que você menos faltou', cls: tom('teal'), entra: 10 }];
   return (
     <>
       <Chamada s={t.antes} />
@@ -342,7 +348,7 @@ function Faltas({ c, t }: De<'faltas'>) {
               </m.div>
             ))}
           </div>
-          <m.p initial={{ height: 0 }} animate={{ height: b >= 14 ? 'auto' : 0 }} transition={{ type: 'spring', stiffness: 200, damping: 26 }} className="overflow-hidden bg-inverse-surface text-inverse-on-surface"><span className="block px-6 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-lg font-semibold text-balance md:px-12 md:py-7 md:text-3xl">{t.depois}</span></m.p>
+          <m.p initial={{ height: 0 }} animate={{ height: b >= 15 ? 'auto' : 0 }} transition={{ type: 'spring', stiffness: 200, damping: 26 }} className="overflow-hidden bg-inverse-surface text-inverse-on-surface"><span className="block px-6 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-lg font-semibold text-balance md:px-12 md:py-7 md:text-3xl">{t.depois}</span></m.p>
         </div>
       )}
     </>
@@ -377,8 +383,8 @@ function Professor({ c, t }: De<'professor'>) {
 /** Cabo de guerra entre os semestres: a divisa anda a cada round, e no fim o vencedor toma a tela. */
 function Placar({ c, t }: De<'placar'>) {
   const b = useBatida(), n = c.rounds.length, total = placar(c.rounds);
-  const k = Math.min(n - 1, Math.floor((b - FATO) / 4)), acabou = b >= FATO + n * 4, r = c.rounds[Math.max(0, k)];
-  const pende = Math.max(-24, Math.min(24, ((r.a - r.b) / Math.max(1, r.a, r.b)) * 130)), solto = (b - FATO) % 4 >= 2;
+  const k = Math.min(n - 1, Math.floor((b - FATO) / ROUND)), acabou = b >= FATO + n * ROUND, r = c.rounds[Math.max(0, k)];
+  const pende = Math.max(-24, Math.min(24, ((r.a - r.b) / Math.max(1, r.a, r.b)) * 130)), solto = (b - FATO) % ROUND >= 2;
   const divisa = acabou ? (total.a > total.b ? 100 : total.a < total.b ? 0 : 50) : solto ? 50 + pende : 50;
   const feitos = acabou ? n : k + (solto ? 1 : 0);
   const cores = [tom('sky'), tom('orange')];
@@ -409,7 +415,7 @@ function Placar({ c, t }: De<'placar'>) {
           )}
         </>
       )}
-      {acabou && <div className={cx('absolute inset-0', total.b > total.a ? 'text-[var(--c-orange-on)]' : 'text-[var(--c-sky-on)]')}><Palco em="justify-center"><Fala t={t} inicio={0} frase={FATO + n * 4 + 2} /></Palco></div>}
+      {acabou && <div className={cx('absolute inset-0', total.b > total.a ? 'text-[var(--c-orange-on)]' : 'text-[var(--c-sky-on)]')}><Palco em="justify-center"><Fala t={t} inicio={0} frase={FATO + n * ROUND + 2} /></Palco></div>}
     </>
   );
 }

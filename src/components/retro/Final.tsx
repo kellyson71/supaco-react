@@ -6,15 +6,14 @@ import { vezes } from '../../lib/comparacoes';
 import { caminhoDoConvite, nomeDoPerfil, PERFIS, TIPOS, type Convite, type Perfil } from '../../lib/perfis';
 import type { Resumo, Texto } from '../../lib/retro';
 import { SITE_URL } from '../../lib/seo';
-import { CREDITO } from '../../lib/trilha';
 import { contarAcao } from '../../lib/uso';
-import { golpe, Letras, tamanho } from '../Cinetico';
+import { tamanho } from '../Cinetico';
 import { CORES, Personagem } from '../Personagem';
 import { Icon } from '../ui';
-import { Chamada, em, FATO, PRONTA, surge, useBatida } from './tempo';
+import { Chamada, em, FATO, golpe, Letras, PRONTA, surge, useBatida } from './tempo';
 
 /** Poucos cartões e sem arrancada: menos de três trocas de cor por segundo, para não cansar a vista. */
-const PAROU = 15, ALVO = 6;
+const PAROU = 13, ALVO = 6;
 const cor = (p: Perfil): CSSProperties => ({ background: CORES[p].fundo, color: CORES[p].tinta });
 
 /** A roleta corre devagar o bastante para dar para ver cada um, e o escolhido abre em tela cheia. */
@@ -34,19 +33,19 @@ export function Tipo({ perfil, dia, ano, t, nome, zueira, pausar }: { perfil: Pe
             <div className="min-w-0 md:flex-1">
               <m.p {...surge} className="text-lg font-semibold md:text-2xl">{t.antes}</m.p>
               <Letras s={t.titulo} atraso={0.15} className="mt-1 leading-[0.96] font-semibold tracking-[-0.045em] text-balance" style={tamanho(t.titulo, 12, 7)} />
-              <m.p initial={false} animate={b >= 18 ? { y: 0, opacity: 1 } : { y: 24, opacity: 0 }} transition={golpe} className="mt-3 max-w-[34rem] text-lg leading-6 font-medium text-pretty md:mt-5 md:text-2xl md:leading-8">{t.depois}</m.p>
+              <m.p initial={false} animate={b >= 16 ? { y: 0, opacity: 1 } : { y: 24, opacity: 0 }} transition={golpe} className="mt-3 max-w-[34rem] text-lg leading-6 font-medium text-pretty md:mt-5 md:text-2xl md:leading-8">{t.depois}</m.p>
               <dl className="mt-4 grid gap-1.5 md:mt-7 md:gap-2.5">
                 {linhas.map(([icone, k, x], n) => (
-                  <m.div key={k} initial={false} animate={b >= 21 + n ? { x: 0, opacity: 1 } : { x: -30, opacity: 0 }} transition={golpe} className="flex items-baseline gap-2.5 md:gap-3">
+                  <m.div key={k} initial={false} animate={b >= 21 + n * 2 ? { x: 0, opacity: 1 } : { x: -30, opacity: 0 }} transition={golpe} className="flex items-baseline gap-2.5 md:gap-3">
                     <Icon name={icone} size={20} fill className="translate-y-1" /><dt className="shrink-0 text-sm font-semibold md:text-lg">{k}</dt><dd className="text-sm leading-5 font-medium text-pretty md:text-lg md:leading-6">{x}</dd>
                   </m.div>
                 ))}
               </dl>
-              <m.div initial={false} animate={b >= 25 ? { y: 0, opacity: 1 } : { y: 24, opacity: 0 }} transition={golpe} className="mt-4 flex items-center gap-3 md:mt-6">
+              <m.div initial={false} animate={b >= 28 ? { y: 0, opacity: 1 } : { y: 24, opacity: 0 }} transition={golpe} className="mt-4 flex items-center gap-3 md:mt-6">
                 <span style={cor(p.par)} className="size-14 shrink-0 overflow-hidden rounded-2xl md:size-20"><Personagem tipo={p.par} className="size-full" /></span>
                 <p className="text-sm leading-5 md:text-lg md:leading-6"><b className="font-semibold">Combina com {PERFIS[p.par].nome}.</b> {p.porque[v]}</p>
               </m.div>
-              <m.div initial={false} animate={b >= 27 ? { y: 0, opacity: 1 } : { y: 24, opacity: 0 }} transition={golpe} inert={b < 27} className="mt-4 md:mt-7">
+              <m.div initial={false} animate={b >= 30 ? { y: 0, opacity: 1 } : { y: 24, opacity: 0 }} transition={golpe} inert={b < 30} className="mt-4 md:mt-7">
                 <Mandar cartao={cartao} arquivo={`supaco-${ano}-${perfil}.png`} convite={{ ano, perfil, dia, nome }} style={{ background: CORES[perfil].tinta, color: CORES[perfil].fundo }} aoTocar={pausar} />
               </m.div>
             </div>
@@ -81,9 +80,9 @@ function Roleta({ fita, alvo, dia }: { fita: Perfil[]; alvo: number; dia: number
 }
 
 /** Os dois jeitos de compartilhar: a imagem (com o link na legenda) e só o link, que abre com a prévia do tipo. */
-function Mandar({ cartao, arquivo, convite, style, aoTocar }: { cartao: RefObject<HTMLDivElement | null>; arquivo: string; convite: Convite; style: CSSProperties; aoTocar?: () => void }) {
+export function Mandar({ cartao, arquivo, convite, style, aoTocar, frase: dita }: { cartao: RefObject<HTMLDivElement | null>; arquivo: string; convite: Convite; style: CSSProperties; aoTocar?: () => void; frase?: string }) {
   const [estado, setEstado] = useState<'' | 'indo' | 'salva' | 'copiado' | 'erro'>('');
-  const url = SITE_URL + caminhoDoConvite(convite), frase = `Na minha retrospectiva ${convite.ano} do IFRN deu ${nomeDoPerfil(convite.perfil, convite.dia)}. E você?`;
+  const url = SITE_URL + caminhoDoConvite(convite), frase = dita ?? `Na minha retrospectiva ${convite.ano} do IFRN deu ${nomeDoPerfil(convite.perfil, convite.dia)}. E você?`;
   const mandar = async (oque: 'imagem' | 'link') => {
     if (estado === 'indo') return;
     aoTocar?.();
@@ -106,7 +105,7 @@ function Mandar({ cartao, arquivo, convite, style, aoTocar }: { cartao: RefObjec
 }
 
 /** Cartão de 40 por 50, com tudo medido em `em`: a imagem sai igual em qualquer tela. */
-const Cartao = ({ ref, perfil, fonte, children }: { ref: Ref<HTMLDivElement>; perfil: Perfil; fonte: string; children: ReactNode }) => (
+export const Cartao = ({ ref, perfil, fonte, children }: { ref: Ref<HTMLDivElement>; perfil: Perfil; fonte: string; children: ReactNode }) => (
   <div style={{ fontSize: fonte }}><div ref={ref} style={cor(perfil)} className="relative flex h-[50em] w-[40em] flex-col overflow-hidden">{children}</div></div>
 );
 
@@ -167,7 +166,7 @@ export function Fim({ r, t, nome }: { r: Resumo; t: Texto; nome: string }) {
         <Letras s={t.titulo} atraso={em(1)} className="text-3xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance md:text-6xl" />
         <p className="mt-2 text-base leading-6 font-medium text-pretty md:mt-5 md:text-2xl md:leading-8">{t.depois}</p>
         <div className="mt-4 md:mt-8"><Mandar cartao={cartao} arquivo={`supaco-${r.ano}.png`} convite={{ ano: r.ano, perfil: r.perfil, dia: r.dia, nome }} style={{ background: 'var(--md-on-primary)', color: 'var(--md-primary)' }} /></div>
-        <p className="mt-1 text-xs leading-5 md:text-sm" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>O link leva só o primeiro nome, o ano e o tipo. Música: <a href={CREDITO.url} target="_blank" rel="noreferrer" className="underline">{CREDITO.titulo}</a>, de {CREDITO.autor} ({CREDITO.licenca}).</p>
+        <p className="mt-1 text-xs leading-5 md:text-sm">O link leva só o primeiro nome, o ano e o tipo.</p>
       </div>
     </div>
   );

@@ -24,7 +24,8 @@ type Base =
   | { tipo: 'emenda'; feriado: string; tira: { data: string; tipo: 'feriado' | 'falta' | 'fds' }[]; faltas: number }
   | { tipo: 'faltas'; mais: Materia & { aulas: number; faltas: number }; menos: Materia & { aulas: number; faltas: number } }
   | { tipo: 'duelo'; alta: Materia & { media: number }; baixa: Materia & { media: number } }
-  | ({ tipo: 'virada'; de: number; para: number } & Materia)
+  /** A nota subiu muito. `salvou`: estava abaixo da média e mesmo assim passou; `final` é a nota da prova final, se precisou dela. */
+  | ({ tipo: 'virada'; de: number; para: number; salvou: boolean; final: number | null } & Materia)
   | ({ tipo: 'raspando'; media: number } & Materia)
   | { tipo: 'mes'; mes: number; faltas: number; total: number }
   | { tipo: 'professor'; nome: string; foto: string; aulas: number; materias: Materia[] }
@@ -49,7 +50,7 @@ export type DadosRetro = {
   ferias: boolean;
 };
 
-const MAX = 9;
+const MAX = 8;
 const cap = (v: number, max = 1) => Math.max(0, Math.min(max, v));
 
 /** A maior sequência de dias de aula sem falta, com o começo e o fim. */
@@ -189,9 +190,14 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
   if (notas.length >= 3 && alta.media - baixa.media >= 10) add(0.7 + cap((alta.media - baixa.media) / 50, 0.9), { tipo: 'duelo', alta: nota(alta), baixa: nota(baixa) });
   const saltos = materias.flatMap(({ s, semestre }) => {
     const g = s.grades.filter((x, i): x is number => x !== null && !s.partial?.[i]);
-    return g.length >= 2 ? [{ nome: s.name, semestre, de: Math.round(g[0]), para: Math.round(g[g.length - 1]) }] : [];
-  }).filter((x) => x.para >= 60).sort((a, b) => b.para - b.de - (a.para - a.de)); // subir sem chegar à média não é virada
-  if (saltos[0] && saltos[0].para - saltos[0].de >= 12) add(1 + cap((saltos[0].para - saltos[0].de) / 40, 1), { tipo: 'virada', ...saltos[0] });
+    if (!g.length || (g.length < 2 && s.finalExam === null)) return [];
+    const de = Math.round(g[0]), final = s.finalExam === null ? null : Math.round(s.finalExam), para = final ?? Math.round(g[g.length - 1]);
+    const passou = outlook(s).kind === 'passed';
+    return [{ nome: s.name, semestre, de, para, final, salvou: passou && (final !== null || (de < 60 && para - de >= 12)) }];
+  }).filter((x) => x.salvou || x.para >= 60) // subir sem chegar à média não é virada
+    .sort((a, b) => Number(b.salvou) - Number(a.salvou) || b.para - b.de - (a.para - a.de));
+  // Quem estava perdido e passou tem a história do ano: ela sempre entra
+  if (saltos[0] && (saltos[0].salvou || saltos[0].para - saltos[0].de >= 12)) add(saltos[0].salvou ? 8 : 1 + cap((saltos[0].para - saltos[0].de) / 40, 1), { tipo: 'virada', ...saltos[0] });
   const raspadas = notas.filter((x) => outlook(x.s).kind === 'passed' && x.media < 65);
   if (raspadas.length) add(1.3, { tipo: 'raspando', ...nota(raspadas[raspadas.length - 1]) });
 
@@ -226,9 +232,10 @@ export function roteiro({ ano, semestres, feriados, professores, ferias, semente
     if (rounds.length >= 2) add(7, { tipo: 'placar', a: partes[0].label, b: partes[1].label, rounds: decididos.length >= 2 ? decididos : rounds });
   }
 
-  // As aulas abrem, a disputa entre os semestres fecha, e o resto vai do mais leve ao mais forte, para a história crescer
+  // As aulas abrem, a disputa entre os semestres e a reviravolta fecham, e o resto vai do mais leve ao mais forte, para a história crescer
   const fixa = (t: Base['tipo']) => ({ horas: -2, top: -1, assunto: 1, placar: 2 } as Partial<Record<Base['tipo'], number>>)[t] ?? 0;
-  const cenas = fatos.sort((a, b) => b.peso - a.peso).slice(0, MAX).sort((a, b) => fixa(a.cena.tipo) - fixa(b.cena.tipo) || a.peso - b.peso).map((f) => f.cena);
+  const lugar = (c: Base) => (c.tipo === 'virada' && c.salvou ? 3 : fixa(c.tipo));
+  const cenas = fatos.sort((a, b) => b.peso - a.peso).slice(0, MAX).sort((a, b) => lugar(a.cena) - lugar(b.cena) || a.peso - b.peso).map((f) => f.cena);
 
   const noLimite = subjects.filter((s) => s.limit > 0 && s.absences / s.limit >= 0.7 && s.absences <= s.limit).length;
   const resto = notas.slice(1).reduce((a, x) => a + x.media, 0) / Math.max(1, notas.length - 1);
@@ -272,7 +279,6 @@ export const placar = (rounds: Round[]) => ({ a: rounds.filter((r) => r.a > r.b)
 
 export type Texto = { antes: string; titulo: string; depois: string };
 const dm = (iso: string) => { const d = parseDay(iso)!; return `${d.getDate()} de ${MES[d.getMonth()]}`; };
-const rotulo = (m: Materia) => `${m.nome}, em ${m.semestre}`;
 const primeiro = (s: string) => s.split(' ').slice(0, 2).join(' ');
 
 /** O que cada cena diz. A piada escolhida depende da pessoa e do ano: é sempre a mesma para ela, e varia entre colegas. */
@@ -310,12 +316,17 @@ export function texto(c: Cena, { nome, zueira, semente }: { nome: string; zueira
     case 'duelo': return zueira
       ? t('uma te amou, a outra nem tanto', `${c.alta.media} × ${c.baixa.media}`, uma(['mesma pessoa, mesmo cérebro, mesmo ano', 'relacionamento é isso: uns dão certo', 'uma foi vocação, a outra foi trauma']))
       : t('Sua maior e sua menor média do ano', `${c.alta.media} × ${c.baixa.media}`, 'Duas matérias, dois resultados.');
-    case 'virada': return zueira
-      ? t(rotulo(c), `${c.de} → ${c.para}`, uma(['o susto da primeira prova fez efeito', 'alguém descobriu onde ficava o caderno', 'medo também é método de estudo']))
-      : t(rotulo(c), `${c.de} → ${c.para}`, `Você subiu ${c.para - c.de} pontos entre a primeira e a última etapa.`);
+    // Nestas duas, a matéria e as notas ficam fora do texto, porque a pessoa pode escondê-las ao compartilhar
+    case 'virada': return c.salvou
+      ? zueira
+        ? t('teve uma matéria que já estava perdida', 'reviravolta acadêmica', uma(['nem o roteirista acreditou. você acreditou?', 'dado como morto na primeira etapa, visto vivo na última', 'o susto fez efeito. e que efeito']))
+        : t('Teve uma matéria que parecia perdida', 'Reviravolta acadêmica', c.final !== null ? 'Foi até a prova final, e você passou.' : 'Você começou abaixo da média e terminou aprovado.')
+      : zueira
+        ? t('teve uma matéria em que você acordou', 'evolução repentina', uma(['alguém descobriu onde ficava o caderno', 'medo também é método de estudo']))
+        : t('Teve uma matéria em que você cresceu', 'Subida e tanto', 'A última nota foi bem maior do que a primeira.');
     case 'raspando': return zueira
-      ? t(rotulo(c), `passou com ${c.media}`, uma(['quem tira mais que isso está desperdiçando', 'eficiência é entregar o necessário', 'a média era 60 e você respeitou a média']))
-      : t(rotulo(c), `Passou com ${c.media}`, 'Foi apertado, mas valeu.');
+      ? t('teve uma matéria que foi por um triz', 'passou raspando', uma(['quem tira mais que isso está desperdiçando', 'eficiência é entregar o necessário', 'a média era 60 e você respeitou a média']))
+      : t('Teve uma matéria que foi por pouco', 'Passou raspando', 'Foi apertado, mas valeu.');
     case 'mes': return zueira
       ? t('o mês em que você sumiu', MES[c.mes], `${c.faltas} das ${c.total} faltas. ${uma(['chegaram a guardar seu lugar', 'espero que tenha sido uma viagem', 'a gente não vai perguntar'])}`)
       : t('Seu mês mais difícil', MES[c.mes], `${c.faltas} das suas ${c.total} faltas foram nele.`);

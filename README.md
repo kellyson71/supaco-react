@@ -14,7 +14,7 @@ Cliente web do SUAP (IFRN) focado no que o aluno precisa ver rápido: aula de ag
 - **Semestre novo** (`/semestre`) — as matérias que chegaram, a prévia da grade (dia livre, dia pesado, janelas) e quem você reencontra.
 - **Linha do tempo do curso** (`/curso`) — uma escada com um degrau por semestre, das matérias já feitas até a formatura prevista.
 - **Conquistas** (`/conquistas`) — medalhas calculadas do boletim e das aulas, com entrega animada quando sai uma nova.
-- **Retrospectiva** (`/retrospectiva`) — o ano em cenas montadas com os dados da pessoa, no ritmo da música.
+- **Retrospectiva** (`/retrospectiva`) — o ano em cenas montadas com os dados da pessoa.
 - **Administração** (`/admin`) — só para a matrícula de `SUPACO_PESSOAL_MATRICULA`: quem usa, por campus, curso e turma, e o que mais abre.
 
 Abertas, sem login:
@@ -55,7 +55,7 @@ O Classroom usa o fluxo de token do Google Identity Services (sem client secret)
 
 - **Contagem de uso** (`src/lib/uso.ts`, `api/uso.ts`): diferente das métricas da Vercel, esta fica no nosso banco e alimenta a tela de administração. Por matrícula ficam campus, curso, semestre de ingresso, período, turno, tipo de aparelho e os dias em que abriu o app (até 400 dias); as telas abertas são somadas por campus, sem dizer de quem. Nome, notas e faltas não vão. Em Você dá para desligar a contagem e apagar tudo que o servidor guarda.
 - **Conquistas** (`src/lib/conquistas.ts`): nada é guardado além de quais medalhas já foram entregues (`src/lib/medalhas.ts`). Conquista nova precisa de um desenho em `src/components/Medalha.tsx`.
-- **Retrospectiva** (`src/lib/retro.ts` escolhe as cenas, `src/components/Stories.tsx` mostra): tudo segue o relógio de `src/lib/trilha.ts`, em batidas de 110 por minuto. Para trocar a música, ajuste `BATIDA`, `INICIO`, `VOLTA`, `FIM` e `CREDITO` lá. A atual é "Siesta", de Jahzzar, com licença CC BY-SA 3.0 (o crédito aparece na capa e no fim), de https://freemusicarchive.org/music/Jahzzar/Travellers_Guide/Siesta/. As cenas ficam em `src/components/retro/`, as comparações em `src/lib/comparacoes.ts` e os 12 tipos de estudante em `src/lib/perfis.ts` (desenhos em `src/components/Personagem.tsx`).
+- **Retrospectiva** (`src/lib/retro.ts` escolhe as cenas, `src/components/Stories.tsx` mostra): cada tela dura o tempo de ler o texto dela, com um pouco mais onde há desenho (`tempos`, em `src/components/retro/Cenas.tsx`; a velocidade de leitura e o passo das animações ficam em `src/lib/ritmo.ts`). As cenas ficam em `src/components/retro/`, as comparações em `src/lib/comparacoes.ts` (cenários em `retro/Cartazes.tsx`) e os 12 tipos de estudante em `src/lib/perfis.ts` (desenhos em `src/components/Personagem.tsx`).
 - **Link da retrospectiva** (`/r/2026-fantasma5-Marina`): leva só ano, tipo e primeiro nome. A `api/r.ts` devolve o app com a prévia do tipo (imagens em `public/tipos/`), e `src/pages/Convite.tsx` é a página.
 
 ## Para ser encontrado (busca, prévias de link e assistentes)

@@ -182,18 +182,19 @@ select option { background-color: var(--md-surface-container-high); color: var(-
 .reduce-motion .boia, .reduce-motion .ferias-onda .edge-x { animation: none; }
 @media (prefers-reduced-motion: reduce) { .boia { animation: none; } }
 
-/* Retrospectiva: a barra enche no tempo da cena, e o fundo pulsa a cada batida (110 por minuto, em lib/trilha.ts).
-   --fase alinha a pulsação com a música quando a cena começa no meio de uma batida. */
+/* Retrospectiva: a barra enche no tempo da cena. */
 @keyframes cena { from { transform: scaleX(0); } }
 .cena { animation: cena 7.5s linear both; transform-origin: left; }
-@keyframes pulso { from { scale: 1.035; } to { scale: 1; } }
-.pulso { animation: pulso .545455s cubic-bezier(.15,.75,.3,1) infinite; animation-delay: var(--fase, 0s); }
+@keyframes neve { from { translate: 0 -30px; } to { translate: -24px 40px; } }
+.neve { animation: neve 7s ease-in-out infinite alternate; }
+@keyframes onda { to { translate: 26px 6px; } }
+.onda { animation: onda 3.4s ease-in-out infinite alternate; }
 @keyframes corre { to { transform: translateX(-50%); } }
 .corre { animation: corre 22s linear infinite; }
 .corre-volta { animation: corre 22s linear infinite reverse; }
-.parada .cena, .parada .pulso, .parada .corre, .parada .corre-volta { animation-play-state: paused; }
-.reduce-motion .pulso, .reduce-motion .corre, .reduce-motion .corre-volta { animation: none; }
-@media (prefers-reduced-motion: reduce) { .pulso, .corre, .corre-volta { animation: none; } }
+.parada .cena, .parada :is(.neve, .onda), .parada .corre, .parada .corre-volta { animation-play-state: paused; }
+.reduce-motion :is(.neve, .onda), .reduce-motion .corre, .reduce-motion .corre-volta { animation: none; }
+@media (prefers-reduced-motion: reduce) { :is(.neve, .onda), .corre, .corre-volta { animation: none; } }
 
 /* Medalhas: o reflexo atravessa a peça ao passar o mouse, ou sozinho quando ela está em destaque */
 @keyframes reflexo { 0% { transform: skewX(-18deg) translateX(0); } 45%, 100% { transform: skewX(-18deg) translateX(390px); } }
@@ -215,7 +216,7 @@ select option { background-color: var(--md-surface-container-high); color: var(-
 @keyframes corrida { 50% { transform: translateY(-5px) rotate(-2deg); } }
 .corrida { transform-origin: 120px 160px; animation: corrida .545455s ease-in-out infinite; }
 @keyframes bate { 30% { transform: scale(1.12); } }
-.bate { animation: bate 1.090909s ease-out infinite; }
+.bate { animation: bate 1.666667s ease-out infinite; }
 .parada :is(.flutua, .pisca, .ponteiro, .chama, .corrida, .bate) { animation-play-state: paused; }
 .reduce-motion :is(.flutua, .pisca, .ponteiro, .chama, .corrida, .bate) { animation: none; }
 @media (prefers-reduced-motion: reduce) { .flutua, .pisca, .ponteiro, .chama, .corrida, .bate { animation: none; } }

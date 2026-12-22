@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { escada } from '../src/lib/curso.ts';
 import { conquistas } from '../src/lib/conquistas.ts';
 import { comparar } from '../src/lib/comparacoes.ts';
+import { ler } from '../src/lib/ritmo.ts';
 import { caminhoDoConvite, lerConvite, PERFIS, TIPOS } from '../src/lib/perfis.ts';
 import { assuntosDoAno, placar, roteiro, texto } from '../src/lib/retro.ts';
 import { TELAS, telaDe } from '../src/lib/telas.ts';
@@ -169,4 +170,25 @@ test('telas: detalhe não leva o código, e o painel não conta a si mesmo', () 
   assert.equal(telaDe('/servidores/1111111'), 'servidor');
   assert.equal(telaDe('/admin'), null);
   assert.ok(Object.keys(TELAS).every((k) => !/\d/.test(k)));
+});
+
+test('retrospectiva: quem estava perdido e passou ganha a reviravolta, sem a matéria nem a nota no texto', () => {
+  const cena = (notas, over) => roteiro({ ...base, semestres: [{ label: '2026.2', subjects: [mat('1', notas, over), mat('2', [80, 82]), mat('3', [88, 90])], aulas: aulas('1', 15, 3) }] });
+  const salvo = cena([22, 91]), final = cena([40, 50], { finalExam: 78 }), subiu = cena([65, 90]), caiu = cena([22, 40], { status: 'Reprovado' });
+  const v = (r) => r.find((x) => x.tipo === 'virada');
+  assert.deepEqual([v(salvo).salvou, v(salvo).de, v(salvo).para], [true, 22, 91]);
+  assert.deepEqual([v(final).salvou, v(final).final], [true, 78]);
+  assert.equal(v(subiu).salvou, false);
+  assert.equal(v(caiu), undefined);
+  assert.equal(tipos(salvo).indexOf('virada'), salvo.length - 3, 'é a última antes do tipo de estudante');
+  for (const r of [salvo, final, subiu]) for (const zueira of [true, false]) for (const semente of ['a', 'b', 'c', 'd']) {
+    const t = Object.values(texto(v(r), { nome: 'Ana', zueira, semente })).join(' ');
+    assert.doesNotMatch(t, /Matéria \d|\d/, t);
+  }
+});
+
+test('retrospectiva: o tempo de leitura cresce com o texto', () => {
+  assert.ok(ler('uma frase curta') < 2);
+  assert.ok(ler('uma frase bem mais comprida, dessas que pedem uns segundos a mais de quem lê') > 4);
+  assert.equal(ler('duas partes', 'somam'), ler('duas partes somam'));
 });

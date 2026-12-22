@@ -1,14 +1,18 @@
-// O tempo e o texto das cenas da retrospectiva. Tudo é contado em batidas da música. Uma cena tem três atos: a chamada
-// ocupa a tela (0), o fato entra com a arte (FATO) e a frase fecha (FRASE). A cena sempre troca na cabeça de um compasso.
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+// O tempo e o texto das cenas da retrospectiva. Tudo é contado em batidas (`lib/ritmo.ts`). Uma cena tem três atos: a chamada
+// ocupa a tela (0), o fato entra com a arte (FATO) e a frase fecha (FRASE). 
+import { createContext, useContext, useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import { animate, AnimatePresence, m } from 'motion/react';
 import type { Texto } from '../../lib/retro';
 import { TONES, type Tone } from '../../lib/tones';
-import { BATIDA } from '../../lib/trilha';
-import { golpe, Letras, tamanho } from '../Cinetico';
+import { BATIDA } from '../../lib/ritmo';
+import { Letras as LetrasBase, tamanho } from '../Cinetico';
 import { cx } from '../ui';
 
 export const FATO = 4, FRASE = 8;
+/** O movimento das cenas: chega e assenta, sem tranco. */
+export const golpe = { type: 'spring', stiffness: 210, damping: 26, mass: 0.9 } as const;
+/** As letras entram mais devagar aqui do que na entrega das medalhas. */
+export const Letras = (p: ComponentProps<typeof LetrasBase>) => <LetrasBase passo={0.045} {...p} />;
 /** Com as animações desligadas, a cena já nasce no fim. */
 export const PRONTA = 99;
 /** Quantas batidas já passaram nesta cena. */
@@ -21,15 +25,15 @@ export const surge = { initial: { y: 36, opacity: 0 }, animate: { y: 0, opacity:
 /** O primeiro ato: a frase de chamada enche a tela, uma palavra a cada meia batida, e sai para dar lugar ao fato. */
 export function Chamada({ s, ate = FATO }: { s: string; ate?: number }) {
   const b = useBatida();
-  const palavras = s.split(' '), passo = Math.min(0.5, (ate - 1.6) / palavras.length);
+  const palavras = s.split(' '), passo = Math.min(0.4, (ate - 2.4) / palavras.length);
   return (
     <AnimatePresence>
       {b < ate && (
-        <m.div key="chamada" aria-hidden initial={{ scale: 1 }} animate={{ scale: 1.035 }} exit={{ y: '-10vh', opacity: 0, transition: { duration: 0.13, ease: 'easeIn' } }} transition={{ duration: em(ate), ease: 'linear' }} className="absolute inset-0 flex origin-left items-center px-6 md:px-16">
+        <m.div key="chamada" aria-hidden initial={{ scale: 1 }} animate={{ scale: 1.035 }} exit={{ y: '-10vh', opacity: 0, transition: { duration: 0.3, ease: 'easeIn' } }} transition={{ duration: em(ate), ease: 'linear' }} className="absolute inset-0 flex origin-left items-center px-6 md:px-16">
           <p className="max-w-[82rem] leading-[1] font-semibold tracking-[-0.045em] text-balance" style={tamanho(s, s.length > 48 ? 9 : s.length > 30 ? 12 : 15, s.length > 48 ? 6 : s.length > 30 ? 8 : 11)}>
             {palavras.map((w, n) => (
               <span key={n} className="mr-[0.22em] inline-block [clip-path:inset(-0.1em_-0.3em_-0.2em)]">
-                <m.span initial={{ y: '1.2em', rotate: 5 }} animate={{ y: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 24, mass: 0.8, delay: em(n * passo) }} className="inline-block origin-bottom-left">{w}</m.span>
+                <m.span initial={{ y: '1.2em', rotate: 5 }} animate={{ y: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 24, mass: 0.8, delay: em(n * passo) }} className="inline-block origin-bottom-left">{w}</m.span>
               </span>
             ))}
           </p>

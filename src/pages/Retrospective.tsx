@@ -10,7 +10,6 @@ import { back } from '../lib/router';
 import { session } from '../lib/api';
 import { compartilharCartao } from '../lib/compartilhar';
 import { useRetro } from '../lib/retro-dados';
-import { CREDITO, prepararTrilha } from '../lib/trilha';
 import { useNow } from '../lib/hooks';
 import { contarAcao } from '../lib/uso';
 import { useVoz } from '../lib/vibe';
@@ -140,8 +139,6 @@ function Capa() {
     setPediu(false);
     history.replaceState(history.state, '', window.location.pathname);
   }, [pediu, cenas]);
-  // A música desce junto com a capa, para o play já começar com som
-  useEffect(() => { if (cenas) void prepararTrilha(); }, [cenas]);
   const nome = eu ? eu.primeiro_nome || eu.nome_usual.split(' ')[0] : '';
   if (cenas === null || !ano) return <h1 className="text-[36px] leading-[44px] font-semibold tracking-tight md:text-[57px] md:leading-[64px]">Sua retrospectiva</h1>;
 
@@ -151,12 +148,11 @@ function Capa() {
       <p aria-hidden className="num absolute -right-[0.06em] bottom-[-0.16em] -z-10 text-[clamp(11rem,32vw,28rem)] opacity-15">{ano}</p>
       <div>
         <h1 className="text-[clamp(2.75rem,8vw,6.5rem)] leading-[0.95] font-semibold tracking-[-0.04em] text-balance">{v(`Seu ${ano} no IFRN`, `seu ${ano}, sem cortes`)}</h1>
-        <p className="mt-4 max-w-[30rem] text-lg leading-7 font-medium text-pretty md:text-xl">{v('Uma história curta, montada só com o que aconteceu com você. Tem música.', 'eu guardei tudo. as faltas também. liga o som')}</p>
+        <p className="mt-4 max-w-[30rem] text-lg leading-7 font-medium text-pretty md:text-xl">{v('Uma história curta, montada só com o que aconteceu com você.', 'eu guardei tudo. as faltas também')}</p>
       </div>
       <button type="button" disabled={!cenas} onClick={() => cenas && setTocando(cenas)} className="state mt-10 inline-flex h-16 w-fit items-center gap-3 rounded-full bg-on-primary pr-8 pl-6 text-lg font-semibold text-primary disabled:opacity-70">
         <Icon name={cenas ? 'play_arrow' : 'progress_activity'} size={30} fill />{cenas ? 'Assistir' : 'Preparando'}
       </button>
-      <p className="mt-4 text-sm">Música: <a href={CREDITO.url} target="_blank" rel="noreferrer" className="underline">{CREDITO.titulo}</a>, de {CREDITO.autor} ({CREDITO.licenca})</p>
       {tocando && <Stories cenas={tocando} nome={nome} semente={`${session.user}:${ano}`} onClose={() => setTocando(null)} />}
     </header>
   );
