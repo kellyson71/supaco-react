@@ -77,7 +77,7 @@ const Celular = ({ src, alt }: { src: string; alt: string }) => (
 const TELAS = [
   { t: 'A aula de agora, a sala e quanto falta para acabar.', src: 'hoje', alt: 'Tela Hoje: aula de agora, laboratório, professor e 1h10 para acabar', cor: '#cfc3ff', tinta: '#1d1148' },
   { t: 'A semana inteira numa olhada.', src: 'horario', alt: 'Tela Horário: as aulas da semana em blocos coloridos', cor: '#ffb59c', tinta: '#3a0b00' },
-  { t: 'Quanto tirar em cada matéria.', src: 'materias', alt: 'Tela Matérias: média até agora e a nota que falta na N2', cor: '#8fe3da', tinta: '#00302b' },
+  { t: 'Quanto tirar em cada matéria.', src: 'materias', alt: 'Tela Matérias: a média de cada matéria em colunas e a linha dos 60', cor: '#8fe3da', tinta: '#00302b' },
 ];
 /** No computador, cada painel para no alto e o seguinte sobe por cima dele. */
 export function Telas() {

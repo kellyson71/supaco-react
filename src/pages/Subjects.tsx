@@ -8,7 +8,8 @@ import { TONES } from '../lib/tones';
 import { Fill } from '../components/Fill';
 import { piada } from '../lib/graca';
 import { useVoz } from '../lib/vibe';
-import { AbsenceMeter, Card, Chip, cx, Empty, ErrorNote, Icon, Item, Segmented, Skeleton, Stagger, Tap, TopTitle } from '../components/ui';
+import { AbsenceMeter, Card, cx, Empty, ErrorNote, Icon, Item, Skeleton, Stagger, Tap } from '../components/ui';
+import { Medias } from '../components/Medias';
 import { PeriodSelect } from '../components/PeriodSelect';
 import { Link } from '../components/Link';
 import { ParcialValue, stageItems } from '../components/Partials';
@@ -17,6 +18,15 @@ type Sort = 'nome' | 'faltas' | 'media';
 type Filter = 'todas' | 'risco' | 'final' | 'ok';
 
 const isRisk = (s: Subject) => { const l = absenceLevel(s); return l === 'critical' || l === 'over' || l === 'caution'; };
+const isFinal = (s: Subject) => { const o = outlook(s); return o.kind === 'final' || (o.kind === 'needs' && o.needed > 100); };
+const isOk = (s: Subject) => { const o = outlook(s); return o.kind === 'passed' || o.kind === 'secured'; };
+
+const ORDENS: Record<Sort, string> = { nome: 'A–Z', media: 'Menor média', faltas: 'Mais faltas' };
+const FILTROS: { id: Exclude<Filter, 'todas'>; rotulo: () => string; cor: string }[] = [
+  { id: 'risco', rotulo: () => 'Muitas faltas', cor: 'bg-error text-on-error' },
+  { id: 'final', rotulo: () => `Rumo à ${inst.prova === 'prova final' ? 'final' : inst.prova}`, cor: 'bg-warning-container text-on-warning-container' },
+  { id: 'ok', rotulo: () => 'Garantidas', cor: 'bg-primary text-on-primary' },
+];
 
 export function Subjects() {
   const v = useVoz();
@@ -32,37 +42,57 @@ export function Subjects() {
     const l = data ?? [];
     return {
       risco: l.filter(isRisk).length,
-      final: l.filter((s) => { const o = outlook(s); return o.kind === 'final' || (o.kind === 'needs' && o.needed > 100); }).length,
-      ok: l.filter((s) => { const o = outlook(s); return o.kind === 'passed' || o.kind === 'secured'; }).length,
+      final: l.filter(isFinal).length,
+      ok: l.filter(isOk).length,
     };
   }, [data]);
 
-  const list = useMemo(() => {
-    let l = [...(data ?? [])];
-    if (filter === 'risco') l = l.filter(isRisk);
-    if (filter === 'final') l = l.filter((s) => { const o = outlook(s); return o.kind === 'final' || (o.kind === 'needs' && o.needed > 100); });
-    if (filter === 'ok') l = l.filter((s) => { const o = outlook(s); return o.kind === 'passed' || o.kind === 'secured'; });
+  const dentro = (s: Subject) => filter === 'todas' || (filter === 'risco' ? isRisk(s) : filter === 'final' ? isFinal(s) : isOk(s));
+  const ordenadas = useMemo(() => {
+    const l = [...(data ?? [])];
     if (sort === 'faltas') l.sort((a, b) => (a.limit - a.absences) - (b.limit - b.absences));
     if (sort === 'media') l.sort((a, b) => (currentAverage(a) ?? 101) - (currentAverage(b) ?? 101));
     return l;
-  }, [data, sort, filter]);
+  }, [data, sort]);
+  const list = ordenadas.filter(dentro);
+  // O que ainda falta refazer vem antes das matérias; o que já está sendo refeito é só lembrete e vai para o fim
+  const devendo = !!pending?.some((p) => p.status === 'devendo');
+  const pendentes = period?.label === current?.label && pending && pending.length > 0 ? <Pending list={pending} /> : null;
 
   return (
     <>
-      <TopTitle title="Matérias" sub={data ? `${data.length} neste período` : ' '} right={<PeriodSelect />} />
+      <header className="mb-4 flex items-center justify-between gap-3">
+        <h1 className="text-[min(9.4vw,40px)] leading-none font-bold tracking-[-0.045em] md:text-[56px]">Matérias</h1>
+        <PeriodSelect />
+      </header>
 
-      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          <Chip label="Todas" selected={filter === 'todas'} onClick={() => setFilter('todas')} />
-          <Chip label={`Faltas em risco · ${counts.risco}`} icon="warning" selected={filter === 'risco'} onClick={() => setFilter('risco')} />
-          <Chip label={`Rumo à final · ${counts.final}`} icon="edit_note" selected={filter === 'final'} onClick={() => setFilter('final')} />
-          <Chip label={`Garantidas · ${counts.ok}`} icon="verified" selected={filter === 'ok'} onClick={() => setFilter('ok')} />
-        </div>
-        <Segmented<Sort> value={sort} onChange={setSort} className="self-start"
-          options={[{ value: 'nome', label: 'A–Z' }, { value: 'faltas', label: 'Faltas' }, { value: 'media', label: 'Média' }]} />
-      </div>
+      {loading && <Skeleton className="mb-6 h-80" />}
+      {data && data.length > 0 && (
+        <section aria-label="Médias" className="mb-6 rounded-[32px] bg-surface-container p-4 pt-5 sm:p-6">
+          <Medias list={ordenadas} dentro={dentro} />
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            {FILTROS.filter((f) => counts[f.id] > 0).map((f) => {
+              const on = filter === f.id;
+              return (
+                <button key={f.id} type="button" aria-pressed={on} onClick={() => setFilter(on ? 'todas' : f.id)}
+                  className={cx('state flex h-11 items-center gap-2 rounded-full pr-4 pl-1.5 text-sm font-semibold transition-colors', on ? 'bg-on-surface text-surface' : 'bg-surface-container-highest text-on-surface')}>
+                  <span className={cx('num grid size-8 place-items-center rounded-full text-base', f.cor)}>{counts[f.id]}</span>
+                  {f.rotulo()}{on && <Icon name="close" size={18} />}
+                </button>
+              );
+            })}
+            <label className="state relative ml-auto inline-flex h-11 items-center gap-1 rounded-full pr-2 pl-3 text-sm font-semibold text-on-surface-variant">
+              {ORDENS[sort]}<Icon name="arrow_drop_down" size={20} />
+              <span className="sr-only">Ordenar por</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="absolute inset-0 w-full cursor-pointer opacity-0">
+                {(Object.keys(ORDENS) as Sort[]).map((o) => <option key={o} value={o}>{ORDENS[o]}</option>)}
+              </select>
+            </label>
+          </div>
+        </section>
+      )}
 
-      {period?.label === current?.label && pending && pending.length > 0 && <Pending list={pending} />}
+      {devendo && pendentes}
 
       {error && !data && <ErrorNote error={error} onRetry={refresh} />}
       {loading && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-96" />)}</div>}
@@ -73,6 +103,7 @@ export function Subjects() {
           {list.map((s) => <Item key={s.code}><SubjectCard s={s} last={aulas?.find((a) => aulaMatchesSubject(a, s))} parciais={parciais?.[s.code]} /></Item>)}
         </Stagger>
       )}
+      {!devendo && pendentes && <div className="mt-6">{pendentes}</div>}
     </>
   );
 }
