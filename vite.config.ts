@@ -57,6 +57,8 @@ const prerender = (): Plugin => {
           const app: { routes: string[]; render: (path: string) => { head: string; html: string }; sitemap: (day: string) => string } =
             await server.ssrLoadModule('/src/prerender.tsx');
           const shell = readFileSync(join(outDir, 'index.html'), 'utf8');
+          // Sem página pronta dentro: a api/r.ts usa para montar a prévia do link da retrospectiva
+          writeFileSync(join(outDir, 'app.html'), shell);
           for (const path of app.routes) {
             const { head, html } = app.render(path);
             const file = path === '/' ? 'index.html' : `${path.slice(1)}/index.html`;

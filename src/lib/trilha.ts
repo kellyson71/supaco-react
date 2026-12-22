@@ -1,12 +1,14 @@
 // A trilha da retrospectiva e o relógio dela. As cenas não seguem o áudio: as duas coisas seguem o mesmo relógio,
 // que começa na primeira batida. Assim, sem som (mudo, sem rede, navegador que bloqueou), o ritmo é o mesmo.
-// Música: "Funky House", de Of Far Different Nature, em domínio público (CC0): opengameart.org/content/funky-house
+// Música: "Siesta", de Jahzzar, licença CC BY-SA 3.0 (cortada no fim). O crédito aparece na capa e na última cena.
 
-export const BATIDA = 60 / 128;
+export const BATIDA = 60 / 110;
 export const COMPASSO = 4;
-const ARQUIVO = '/musica/retro.mp3';
-/** Onde cai a primeira batida no arquivo e quanto dura a parte que se repete (32 compassos). */
-const INICIO = 0.035, VOLTA = 32 * COMPASSO * BATIDA;
+export const CREDITO = { titulo: 'Siesta', autor: 'Jahzzar', licenca: 'CC BY-SA 3.0', url: 'https://freemusicarchive.org/music/Jahzzar/Travellers_Guide/Siesta/' };
+const ARQUIVO = '/musica/siesta.mp3';
+/** Onde cai a primeira batida no arquivo. A música toca inteira (56 compassos) e, se a história for mais longa, volta ao 33º. */
+const INICIO = 0.0208, VOLTA = 32 * COMPASSO * BATIDA, FIM = 56 * COMPASSO * BATIDA;
+const posicao = (t: number) => INICIO + (t < FIM ? t : VOLTA + ((t - FIM) % (FIM - VOLTA)));
 const VOLUME = 0.55;
 
 const KEY = 'supaco:retro:mudo';
@@ -74,14 +76,14 @@ export class Trilha {
     const fonte = ctx.createBufferSource(), ganho = ctx.createGain();
     fonte.buffer = som;
     fonte.loop = true;
-    fonte.loopStart = INICIO;
-    fonte.loopEnd = INICIO + VOLTA;
+    fonte.loopStart = INICIO + VOLTA;
+    fonte.loopEnd = INICIO + FIM;
     // O som sai um pouco depois de pedido (mais ainda em fone sem fio): começa adiantado por essa diferença
     const espera = 0.03 + Math.min(0.4, ctx.outputLatency || 0);
     ganho.gain.setValueAtTime(0, ctx.currentTime);
     ganho.gain.setTargetAtTime(this.mudo ? 0 : VOLUME, ctx.currentTime + 0.03, 0.03);
     fonte.connect(ganho).connect(ctx.destination);
-    fonte.start(ctx.currentTime + 0.03, INICIO + ((this.agora() + espera) % VOLTA));
+    fonte.start(ctx.currentTime + 0.03, posicao(this.agora() + espera));
     this.fonte = fonte;
     this.ganho = ganho;
   }

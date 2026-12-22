@@ -11,14 +11,14 @@ export function tamanho(s: string, vw: number, rem: number, k = 0.6): CSSPropert
   return { fontSize: `min(${vw}vw, ${rem}rem, ${(88 / (maior * k)).toFixed(2)}vw, ${(72 / (maior * k)).toFixed(2)}rem)` };
 }
 
-/** Cada palavra entra com as letras em sequência. Quem lê com leitor de tela recebe o texto inteiro no fim do diálogo. */
-export function Letras({ s, className, style, atraso = 0, passo = 0.022 }: { s: string; className?: string; style?: CSSProperties; atraso?: number; passo?: number }) {
+/** Cada letra sobe de trás da linha, em sequência. Quem lê com leitor de tela recebe o texto inteiro no fim do diálogo. */
+export function Letras({ s, className, style, atraso = 0, passo = 0.024 }: { s: string; className?: string; style?: CSSProperties; atraso?: number; passo?: number }) {
   let n = 0;
   return (
     <span aria-hidden className={cx('block', className)} style={style}>
       {s.split(' ').map((w, k) => (
-        <span key={k}>{k > 0 && ' '}<span className="inline-block whitespace-nowrap">{[...w].map((l, j) => (
-          <m.span key={j} initial={{ y: '0.55em', scaleY: 1.7, opacity: 0 }} animate={{ y: 0, scaleY: 1, opacity: 1 }} transition={{ ...golpe, opacity: { duration: 0.08, delay: atraso + n * passo }, delay: atraso + n++ * passo }} className="inline-block origin-bottom">{l}</m.span>
+        <span key={k}>{k > 0 && ' '}<span className="inline-block whitespace-nowrap [clip-path:inset(-0.12em_-0.3em_-0.24em)]">{[...w].map((l, j) => (
+          <m.span key={j} initial={{ y: '1.25em', rotate: 9 }} animate={{ y: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 24, mass: 0.7, delay: atraso + n++ * passo }} className="inline-block origin-bottom-left">{l}</m.span>
         ))}</span></span>
       ))}
     </span>

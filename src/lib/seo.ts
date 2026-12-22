@@ -11,6 +11,10 @@ export type PageMeta = {
   title: string;
   description: string;
   faq: Faq[];
+  /** Imagem da prévia do link, se não for a do app. */
+  imagem?: { url: string; alt: string };
+  /** Página de uma pessoa só (o convite da retrospectiva): tem prévia, mas fica fora dos buscadores. */
+  particular?: boolean;
 };
 
 const HOME: PageMeta = {
@@ -129,7 +133,8 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').repl
 /** As tags do <head> que mudam de uma página para outra, já em HTML (usado pelo build). */
 export function headTags(page: PageMeta): string {
   const url = absolute(page.path);
-  const ld = JSON.stringify({ '@context': 'https://schema.org', '@graph': jsonLd(page) }).replace(/</g, '\\u003c');
+  const { url: imagem, alt } = page.imagem ?? { url: '/og.png', alt: 'Supaco: seu SUAP, rápido e sem enrolação' };
+  const ld = page.particular ? '' : JSON.stringify({ '@context': 'https://schema.org', '@graph': jsonLd(page) }).replace(/</g, '\\u003c');
   return [
     `<title>${esc(page.title)}</title>`,
     `<meta name="description" content="${esc(page.description)}" />`,
@@ -140,15 +145,15 @@ export function headTags(page: PageMeta): string {
     `<meta property="og:title" content="${esc(page.title)}" />`,
     `<meta property="og:description" content="${esc(page.description)}" />`,
     `<meta property="og:url" content="${url}" />`,
-    `<meta property="og:image" content="${SITE_URL}/og.png" />`,
+    `<meta property="og:image" content="${SITE_URL}${imagem}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
-    `<meta property="og:image:alt" content="Supaco: seu SUAP, rápido e sem enrolação" />`,
+    `<meta property="og:image:alt" content="${esc(alt)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(page.title)}" />`,
     `<meta name="twitter:description" content="${esc(page.description)}" />`,
-    `<meta name="twitter:image" content="${SITE_URL}/og.png" />`,
-    `<script type="application/ld+json">${ld}</script>`,
+    `<meta name="twitter:image" content="${SITE_URL}${imagem}" />`,
+    page.particular ? '<meta name="robots" content="noindex" />' : `<script type="application/ld+json">${ld}</script>`,
   ].join('\n    ');
 }
 

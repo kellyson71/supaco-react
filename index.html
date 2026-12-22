@@ -31,6 +31,8 @@
         var root = document.documentElement;
         if (dark) root.classList.add('dark');
         if (saved && saved.dark === dark) for (var k in saved.vars) root.style.setProperty(k, saved.vars[k]);
+        // O convite da retrospectiva também não: com o app instalado, o service worker entrega a inicial no lugar dele
+        if (location.pathname.indexOf('/r/') === 0) root.classList.add('app');
         // Com alguém logado, a rota "/" é o app: a página inicial que vem pronta no HTML não chega a aparecer
         if (localStorage.getItem('supaco:refresh') && localStorage.getItem('supaco:user')) root.classList.add('app');
       } catch (e) {}

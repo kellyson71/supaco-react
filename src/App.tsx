@@ -3,6 +3,7 @@ import { PeriodProvider } from './lib/data';
 import { useLoggedIn } from './lib/hooks';
 import { persistStorage } from './lib/pwa';
 import { navigate, usePath } from './lib/router';
+import { lerConvite, tituloDoConvite } from './lib/perfis';
 import { applyHead, publicPage } from './lib/seo';
 import { contarTela } from './lib/uso';
 import { Shell } from './components/Shell';
@@ -44,6 +45,7 @@ const Curso = lazy(() => import('./pages/Curso').then((m) => ({ default: m.Curso
 const Conquistas = lazy(() => import('./pages/Conquistas').then((m) => ({ default: m.Conquistas })));
 const Semestre = lazy(() => import('./pages/Semestre').then((m) => ({ default: m.Semestre })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
+const Convite = lazy(() => import('./pages/Convite').then((m) => ({ default: m.Convite })));
 const Atividades = lazy(() => import('./pages/Atividades').then((m) => ({ default: m.Atividades })));
 
 /** As calculadoras abrem para qualquer pessoa, com ou sem login. */
@@ -58,6 +60,7 @@ const LEGACY: Record<string, string> = { '/flash': '/', '/callback': '/agenda' }
 export default function App() {
   const loggedIn = useLoggedIn();
   const path = usePath();
+  const convite = path.startsWith('/r/') ? lerConvite(path) : null;
   const Tool = TOOLS[publicPage(path)?.path ?? ''];
 
   useEffect(() => {
@@ -65,7 +68,7 @@ export default function App() {
   }, [path]);
 
   // O título da aba acompanha a página aberta
-  useEffect(() => applyHead(path), [path]);
+  useEffect(() => { applyHead(path); const c = lerConvite(path); if (c) document.title = tituloDoConvite(c); }, [path]);
 
   // Com alguém logado, pede para o navegador não descartar o login e o cache do app
   useEffect(() => {
@@ -73,8 +76,9 @@ export default function App() {
   }, [loggedIn]);
 
   // Quantas vezes cada tela é aberta (lib/uso.ts); sem login não conta nada
-  useEffect(() => { if (loggedIn) contarTela(path); }, [loggedIn, path]);
+  useEffect(() => { if (loggedIn && !path.startsWith('/r/')) contarTela(path); }, [loggedIn, path]);
 
+  if (convite) return <><Suspense fallback={null}><Convite c={convite} /></Suspense><UpdatePrompt /></>;
   if (Tool) return <><Suspense fallback={null}><Tool /></Suspense><UpdatePrompt /></>;
   if (!loggedIn) return <><Suspense fallback={null}><Login /></Suspense><UpdatePrompt /></>;
 

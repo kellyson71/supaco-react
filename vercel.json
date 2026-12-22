@@ -21,6 +21,10 @@
       "destination": "/api/oauth/metadata?kind=server"
     },
     {
+      "source": "/r/:dados",
+      "destination": "/api/r?d=:dados"
+    },
+    {
       "source": "/calculadora",
       "destination": "/calculadora/index.html"
     },

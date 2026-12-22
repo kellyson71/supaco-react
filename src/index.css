@@ -182,12 +182,12 @@ select option { background-color: var(--md-surface-container-high); color: var(-
 .reduce-motion .boia, .reduce-motion .ferias-onda .edge-x { animation: none; }
 @media (prefers-reduced-motion: reduce) { .boia { animation: none; } }
 
-/* Retrospectiva: a barra enche no tempo da cena, e o fundo pulsa a cada batida (128 por minuto, em lib/trilha.ts).
+/* Retrospectiva: a barra enche no tempo da cena, e o fundo pulsa a cada batida (110 por minuto, em lib/trilha.ts).
    --fase alinha a pulsação com a música quando a cena começa no meio de uma batida. */
 @keyframes cena { from { transform: scaleX(0); } }
 .cena { animation: cena 7.5s linear both; transform-origin: left; }
-@keyframes pulso { from { scale: 1.08; } to { scale: 1; } }
-.pulso { animation: pulso .46875s cubic-bezier(.15,.75,.3,1) infinite; animation-delay: var(--fase, 0s); }
+@keyframes pulso { from { scale: 1.035; } to { scale: 1; } }
+.pulso { animation: pulso .545455s cubic-bezier(.15,.75,.3,1) infinite; animation-delay: var(--fase, 0s); }
 @keyframes corre { to { transform: translateX(-50%); } }
 .corre { animation: corre 22s linear infinite; }
 .corre-volta { animation: corre 22s linear infinite reverse; }
@@ -202,3 +202,20 @@ select option { background-color: var(--md-surface-container-high); color: var(-
 .group:hover .reflexo { animation: reflexo 1.6s ease-in-out; }
 .reduce-motion .reflexo { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .reflexo { animation: none !important; } }
+
+/* Personagens dos tipos de estudante */
+@keyframes flutua { 50% { transform: translateY(-7px); } }
+.flutua { animation: flutua 3.4s ease-in-out infinite; }
+@keyframes pisca { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+.pisca { animation: pisca 4.6s infinite; }
+@keyframes gira-ponteiro { to { transform: rotate(360deg); } }
+.ponteiro { transform-origin: 120px 124px; animation: gira-ponteiro 6s linear infinite; }
+@keyframes chama { 50% { transform: scaleY(1.14); } }
+.chama { transform-origin: 120px 188px; animation: chama .5s ease-in-out infinite; }
+@keyframes corrida { 50% { transform: translateY(-5px) rotate(-2deg); } }
+.corrida { transform-origin: 120px 160px; animation: corrida .545455s ease-in-out infinite; }
+@keyframes bate { 30% { transform: scale(1.12); } }
+.bate { animation: bate 1.090909s ease-out infinite; }
+.parada :is(.flutua, .pisca, .ponteiro, .chama, .corrida, .bate) { animation-play-state: paused; }
+.reduce-motion :is(.flutua, .pisca, .ponteiro, .chama, .corrida, .bate) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .flutua, .pisca, .ponteiro, .chama, .corrida, .bate { animation: none; } }

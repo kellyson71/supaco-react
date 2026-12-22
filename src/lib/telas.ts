@@ -25,6 +25,7 @@ const ROTAS: [RegExp, string, string][] = [
 const ACOES = {
   'retro-assistida': 'Assistiu à retrospectiva',
   'retro-enviada': 'Compartilhou a retrospectiva',
+  'retro-link': 'Mandou o link da retrospectiva',
   'meme-trocado': 'Trocou o meme',
   'meme-enviado': 'Compartilhou um meme',
   'agenda-exportada': 'Exportou o horário',

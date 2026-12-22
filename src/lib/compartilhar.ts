@@ -66,11 +66,11 @@ export async function compartilharFigurinha({ meme, titulo, frase, cor }: { meme
 }
 
 /** Abre a folha de compartilhamento do aparelho ou, onde ela não existe, baixa o arquivo. */
-async function entregar(blob: Blob, nome: string): Promise<'enviada' | 'salva'> {
+async function entregar(blob: Blob, nome: string, texto?: string): Promise<'enviada' | 'salva'> {
   const file = new File([blob], nome, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     // Fechar a folha de compartilhamento também rejeita: não é erro
-    await navigator.share({ files: [file] }).catch(() => {});
+    await navigator.share({ files: [file], ...(texto ? { text: texto } : {}) }).catch(() => {});
     return 'enviada';
   }
   const a = document.createElement('a');
@@ -82,10 +82,20 @@ async function entregar(blob: Blob, nome: string): Promise<'enviada' | 'salva'> 
 }
 
 /** Fotografa um cartão da tela e compartilha. O cartão não pode ter ícones: só a fonte do texto vai junto (a de ícones pesa ~1 MB). */
-export async function compartilharCartao(el: HTMLElement, nome: string): Promise<'enviada' | 'salva'> {
+export async function compartilharCartao(el: HTMLElement, nome: string, texto?: string): Promise<'enviada' | 'salva'> {
   const { toBlob, getFontEmbedCSS } = await import('html-to-image');
   const fonts = (await getFontEmbedCSS(el)).split(/(?=@font-face)/).filter((f) => !/Material Symbols/i.test(f)).join('');
-  const blob = await toBlob(el, { pixelRatio: 3, fontEmbedCSS: fonts });
+  const blob = await toBlob(el, { pixelRatio: Math.max(2, 1080 / el.offsetWidth), fontEmbedCSS: fonts });
   if (!blob) throw new Error('imagem');
-  return entregar(blob, nome);
+  return entregar(blob, nome, texto);
+}
+
+/** Manda um link pela folha de compartilhamento do aparelho ou, onde ela não existe, copia. */
+export async function compartilharLink(url: string, texto: string): Promise<'enviada' | 'copiado'> {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    await navigator.share({ text: texto, url }).catch(() => {});
+    return 'enviada';
+  }
+  await navigator.clipboard.writeText(url);
+  return 'copiado';
 }

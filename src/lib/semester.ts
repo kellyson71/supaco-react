@@ -26,7 +26,7 @@ export function streaks(days: DayPresence[]) {
 
 // ---------- Retrospectiva ----------
 
-const STOP = new Set(('aula aulas atividade atividades continuação continuacao introdução introducao apresentação apresentacao ' +
+const STOP = new Set(('primeira primeiro segunda segundo terceira terceiro última último ultima ultimo aula aulas atividade atividades continuação continuacao introdução introducao apresentação apresentacao ' +
   'sobre para com dos das nas nos uma um de da do em e o a os as ao aos à às por pela pelo entre como ' +
   'parte prática pratica exercícios exercicios exercício exercicio revisão revisao conteúdo conteudo avaliação avaliacao ' +
   'projeto acompanhamento desenvolvimento disciplina estudo estudos resolução resolucao lista listas correção correcao ' +

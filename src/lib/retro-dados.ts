@@ -1,6 +1,7 @@
 // Junta os dados da retrospectiva do ano: os semestres letivos dele, as aulas, as frequências, os feriados e os professores.
 import { useMemo } from 'react';
 import { useAulas, useCalendario, useDisciplinas, useFrequencia, useHolidays, usePeriod, useTurmas } from './data';
+import { session } from './api';
 import { isoDay, parseDay } from './dates';
 import { roteiro, type Cena } from './retro';
 import { useFerias } from './season';
@@ -29,8 +30,8 @@ export function useRetro(now: Date): { ano: number | undefined; cenas: Cena[] | 
     const semestres = [{ p: p1, s: s1, a: a1, f: f1 }, { p: p2, s: s2, a: a2, f: f2 }].filter((x) => x.p)
       .map(({ p, s, a, f }) => ({ label: p.label, subjects: s.data ?? [], aulas: a.data ?? [], freq: f.data }));
     return roteiro({
-      ano, semestres, feriados: feriados?.filter((h) => h.date.startsWith(String(ano))) ?? [], ferias: !!ferias,
-      professores: Object.fromEntries(Object.entries(turmas ?? {}).map(([code, t]) => [code, t.professores.map((p) => p.nome)])),
+      ano, semestres, semente: `${session.user}:${ano}`, feriados: feriados?.filter((h) => h.date.startsWith(String(ano))) ?? [], ferias: !!ferias,
+      professores: Object.fromEntries(Object.entries(turmas ?? {}).map(([code, t]) => [code, t.professores.map(({ nome, foto }) => ({ nome, foto }))])),
     });
   }, [ano, pronto, s1.data, s2.data, a1.data, a2.data, a1.loading, a2.loading, f1.data, f2.data, feriados, turmas, !!ferias]); // eslint-disable-line react-hooks/exhaustive-deps
   return { ano, cenas };

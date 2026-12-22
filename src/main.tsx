@@ -66,6 +66,7 @@ const mount = () => {
 const prerendered = root.dataset.prerender;
 if (!prerendered) mount();
 // Logado, a rota "/" é o app: a página inicial que veio no HTML (escondida pelo CSS do index.html) sai de cena
-else if (prerendered === '/' && session.isLoggedIn) { root.replaceChildren(); mount(); }
+// O mesmo vale para o convite da retrospectiva, quando o service worker entrega a inicial no lugar dele
+else if (prerendered === '/' && (session.isLoggedIn || window.location.pathname.startsWith('/r/'))) { root.replaceChildren(); mount(); }
 // Senão espera o código da página para o React assumir o lugar sem a tela piscar
 else preloadPublic(window.location.pathname).then(mount, mount);

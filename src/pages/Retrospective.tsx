@@ -10,7 +10,7 @@ import { back } from '../lib/router';
 import { session } from '../lib/api';
 import { compartilharCartao } from '../lib/compartilhar';
 import { useRetro } from '../lib/retro-dados';
-import { prepararTrilha } from '../lib/trilha';
+import { CREDITO, prepararTrilha } from '../lib/trilha';
 import { useNow } from '../lib/hooks';
 import { contarAcao } from '../lib/uso';
 import { useVoz } from '../lib/vibe';
@@ -156,6 +156,7 @@ function Capa() {
       <button type="button" disabled={!cenas} onClick={() => cenas && setTocando(cenas)} className="state mt-10 inline-flex h-16 w-fit items-center gap-3 rounded-full bg-on-primary pr-8 pl-6 text-lg font-semibold text-primary disabled:opacity-70">
         <Icon name={cenas ? 'play_arrow' : 'progress_activity'} size={30} fill />{cenas ? 'Assistir' : 'Preparando'}
       </button>
+      <p className="mt-4 text-sm">Música: <a href={CREDITO.url} target="_blank" rel="noreferrer" className="underline">{CREDITO.titulo}</a>, de {CREDITO.autor} ({CREDITO.licenca})</p>
       {tocando && <Stories cenas={tocando} nome={nome} semente={`${session.user}:${ano}`} onClose={() => setTocando(null)} />}
     </header>
   );

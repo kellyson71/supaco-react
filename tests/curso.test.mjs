@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { escada } from '../src/lib/curso.ts';
 import { conquistas } from '../src/lib/conquistas.ts';
-import { roteiro, texto } from '../src/lib/retro.ts';
+import { comparar } from '../src/lib/comparacoes.ts';
+import { caminhoDoConvite, lerConvite, PERFIS, TIPOS } from '../src/lib/perfis.ts';
+import { assuntosDoAno, placar, roteiro, texto } from '../src/lib/retro.ts';
 import { TELAS, telaDe } from '../src/lib/telas.ts';
 
 const P = (ano, periodo) => ({ ano, periodo, label: `${ano}.${periodo}` });
@@ -73,7 +75,7 @@ test('retrospectiva: quem some na sexta vira fantasma de sexta', () => {
   const r = roteiro({ ...base, semestres: [{ label: '2026.2', subjects: s, aulas: aulas('1', 15, 6) }] });
   const semana = r.find((x) => x.tipo === 'semana');
   assert.deepEqual([semana.dia, semana.faltas, semana.total], [5, 12, 12]);
-  assert.deepEqual(r.find((x) => x.tipo === 'perfil'), { tipo: 'perfil', perfil: 'fantasma', dia: 5 });
+  assert.deepEqual(r.find((x) => x.tipo === 'perfil'), { tipo: 'perfil', ano: 2026, perfil: 'fantasma', dia: 5 });
   assert.equal(texto(r.at(-2), { nome: 'Ana', zueira: false, semente: 'a' }).titulo, 'Fantasma de sexta');
 });
 test('retrospectiva: pessoas diferentes, histórias diferentes', () => {
@@ -81,20 +83,82 @@ test('retrospectiva: pessoas diferentes, histórias diferentes', () => {
   const b = roteiro({ ...base, feriados: [{ date: '2026-08-10', name: 'Dia Inventado' }], semestres: [{ label: '2026.2', subjects: [mat('1', [30, 92]), mat('2', [60, 61], { absences: 9 }), mat('3', [88, 90], { absences: 3 })], aulas: aulas('1', 15, 3) }] });
   assert.equal(a.find((x) => x.tipo === 'perfil').perfil, 'relogio');
   assert.ok(tipos(a).includes('sequencia') && !tipos(a).includes('semana'));
-  assert.ok(tipos(b).includes('virada') && tipos(b).includes('raspando') && tipos(b).includes('emenda'));
-  assert.equal(b.find((x) => x.tipo === 'emenda').faltas, 2);
+  assert.ok(tipos(b).includes('virada') && tipos(b).includes('raspando') && tipos(b).includes('faltas'));
   assert.notDeepEqual(tipos(a), tipos(b));
 });
 test('retrospectiva: abre, fecha, cabe no tempo e não tem texto quebrado', () => {
   const s = [mat('1', [40, 90], { absences: 12 }), mat('2', [60, 60]), mat('3', [95, 99], { absences: 0 })];
-  const r = roteiro({ ...base, professores: { 1: ['Beatriz Souza'], 2: ['Beatriz Souza'] }, semestres: [{ label: '2026.1', subjects: s, aulas: aulas('1', 10, 4) }, { label: '2026.2', subjects: [mat('4', [50, 55], { status: 'Reprovado' })], aulas: [] }] });
+  const r = roteiro({ ...base, professores: { 1: [{ nome: 'Beatriz Souza', foto: '' }], 2: [{ nome: 'Beatriz Souza', foto: '' }] }, semestres: [{ label: '2026.1', subjects: s, aulas: aulas('1', 10, 4) }, { label: '2026.2', subjects: [mat('4', [50, 55], { status: 'Reprovado' })], aulas: [] }] });
   assert.equal(r[0].tipo, 'abertura');
   assert.equal(r.at(-1).tipo, 'fim');
-  assert.ok(r.length <= 10);
+  assert.ok(r.length <= 12);
   for (const cena of r) for (const zueira of [true, false]) {
     const t = texto(cena, { nome: 'Ana', zueira, semente: 'x' });
     for (const k of ['antes', 'titulo', 'depois']) assert.doesNotMatch(t[k], /undefined|NaN|null|^\s*$/, `${cena.tipo}.${k}`);
   }
+});
+test('retrospectiva: feriado no domingo não é emenda, e a emenda conta os dias em volta', () => {
+  const s = [mat('1', [70, 75], { absences: 6 })], sem = [{ label: '2026.2', subjects: s, aulas: aulas('1', 15, 3) }];
+  assert.ok(!tipos(roteiro({ ...base, feriados: [{ date: '2026-08-09', name: 'Domingo' }], semestres: sem })).includes('emenda'));
+  // Falta na sexta 7/8, fim de semana e o feriado na segunda 10/8
+  const e = roteiro({ ...base, feriados: [{ date: '2026-08-10', name: 'Segunda' }], semestres: [{ ...sem[0], aulas: sem[0].aulas.filter((a) => a.data !== '2026-08-10') }] }).find((x) => x.tipo === 'emenda');
+  assert.deepEqual(e.tira.map((d) => d.tipo), ['falta', 'fds', 'fds', 'feriado']);
+  assert.equal(e.faltas, 2);
+});
+test('retrospectiva: toda matéria citada vem com o semestre, e a imagem final não expõe ninguém', () => {
+  const r = roteiro({ ...base, professores: { 1: [{ nome: 'Beatriz Souza', foto: 'https://x.example/f.jpg' }] }, semestres: [
+    { label: '2026.1', subjects: [mat('1', [40, 90], { absences: 12 }), mat('2', [60, 60])], aulas: aulas('1', 10, 4) },
+    { label: '2026.2', subjects: [mat('4', [20, 25], { status: 'Reprovado', absences: 30 }), mat('5', [95, 99])], aulas: aulas('4', 10, 6) }] });
+  const f = r.find((x) => x.tipo === 'faltas');
+  assert.deepEqual([f.mais.nome, f.mais.semestre, f.menos.faltas], ['Matéria 4', '2026.2', 0]);
+  const prof = r.find((x) => x.tipo === 'professor');
+  if (prof) assert.deepEqual([prof.foto, prof.materias[0].semestre], ['https://x.example/f.jpg', '2026.1']);
+  assert.doesNotMatch(JSON.stringify(r.at(-1).resumo), /reprov|falta(s|ram)|"22"/i);
+});
+test('retrospectiva: a disputa conta os rounds, e empate não vira vitória', () => {
+  const x = (a, b) => ({ nome: 'x', a, b, sufixo: '' });
+  assert.deepEqual(placar([x(1, 2), x(3, 3), x(5, 4), x(0, 9)]), { a: 1, b: 2 });
+});
+test('retrospectiva: a aula repetida aparece com quantas vezes foi dada', () => {
+  const r = roteiro({ ...base, semestres: [{ label: '2026.2', subjects: [mat('1', [70, 75])], aulas: aulas('1', 8, 0) }] }).find((x) => x.tipo === 'reprise');
+  assert.deepEqual([r.conteudo, r.vezes, r.materia.semestre], ['Django e banco', 16, '2026.2']);
+});
+test('retrospectiva: assuntos são trechos inteiros, sem "aula 3" nem "continuação"', () => {
+  const a = ['Aula 03: Listas encadeadas', 'Continuação de listas encadeadas; Pilhas e filas', 'Revisão', 'Introdução a pilhas e filas'].map((conteudo) => ({ conteudo }));
+  assert.deepEqual(assuntosDoAno(a, [{ word: 'primeira', count: 9 }]).map((x) => x.word), ['Listas encadeadas', 'Pilhas e filas', 'Primeira']);
+});
+test('comparações: cabem nas horas, são três e não mudam para a mesma pessoa', () => {
+  const c = comparar(282, 'ana');
+  assert.equal(c.length, 3);
+  assert.ok(c.every((x) => x.vezes >= 1));
+  assert.deepEqual(c, comparar(282, 'ana'));
+  assert.deepEqual(comparar(0, 'ana'), []);
+});
+test('tipos de estudante: os 12 completos, e cada par existe', () => {
+  assert.equal(TIPOS.length, 12);
+  for (const k of TIPOS) {
+    const p = PERFIS[k];
+    assert.ok(PERFIS[p.par] && p.zueira.length >= 2, k);
+    for (const d of [p.poder, p.fraco, p.frase, p.porque]) assert.equal(d.length, 2, k);
+  }
+});
+test('link: vai e volta, e não aceita recado no lugar do nome', () => {
+  const c = { ano: 2026, perfil: 'fantasma', dia: 5, nome: 'José' };
+  assert.deepEqual(lerConvite(caminhoDoConvite(c)), c);
+  assert.equal(lerConvite('/r/2026-hacker-Ana'), null);
+  assert.equal(lerConvite('/r/2026-constructor-Ana'), null);
+  assert.equal(lerConvite('/r/%E0%A4%A'), null);
+  assert.equal(lerConvite('/r/2026-turista-%3Cb%3Eoi%20x').nome, 'boix');
+});
+test('link: a prévia leva o tipo e o nome, e o link quebrado vai para a retrospectiva', async (t) => {
+  const { GET } = await import('../api/r.ts');
+  t.mock.method(globalThis, 'fetch', async (u) => { assert.equal(String(u), 'https://supaco.example/app.html'); return new Response('<head><!--seo--><title>x</title><!--/seo--></head><div id="root"></div>'); });
+  const h = await (await GET(new Request('https://supaco.example/api/r?d=2026-fantasma5-Ana'))).text();
+  assert.match(h, /<title>A retrospectiva 2026 de Ana: Fantasma de sexta<\/title>/);
+  assert.match(h, /og:image" content="https:\/\/supaco\.vercel\.app\/tipos\/fantasma\.jpg"/);
+  assert.match(h, /noindex/);
+  const fora = await GET(new Request('https://supaco.example/api/r?d=nada'));
+  assert.deepEqual([fora.status, fora.headers.get('location')], [302, '/retrospectiva']);
 });
 test('retrospectiva: sem aula lançada não há história', () => {
   assert.equal(roteiro({ ...base, semestres: [{ label: '2026.2', subjects: [mat('1', [null, null])], aulas: [] }] }), null);
