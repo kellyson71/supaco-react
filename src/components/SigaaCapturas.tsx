@@ -42,14 +42,17 @@ export const Tela = ({ n, titulo, children }: { n?: number; titulo: string; chil
 const BARRA = { x: 6, y: 85, w: 1168, h: 29 };
 /** A barra escondida: onde ela aparece depois do atalho. */
 export const OndeFicaABarra = () => (
-  <Captura src="/capturas/barra.webp" altura={300} foco={{ x: 0, y: 0, w: 640, h: 300 }} alvo={{ ...BARRA, w: 620 }} clique={false} dica="Ela aparece aqui, embaixo do endereço" alt="Navegador com a barra de favoritos embaixo do endereço" />
+  <Captura src="/capturas/barra.webp" altura={300} foco={{ x: 0, y: 0, w: 480, h: 270 }} alvo={{ ...BARRA, w: 460 }} clique={false} dica="Ela aparece aqui, embaixo do endereço" alt="Navegador com a barra de favoritos embaixo do endereço" />
 );
+
+/** O tempo do gesto de arrastar, igual na captura e na página (Sigaa.tsx), para os dois andarem juntos. */
+export const GESTO = { duration: 4.6, times: [0, 0.14, 0.2, 0.56, 0.64, 0.94, 1], repeat: Infinity, ease: 'easeInOut' as const };
 
 /** O botão sai da página e cai na barra. A imagem muda para a barra já com ele no fim. */
 export function ArrastarBotao() {
-  const t = { duration: 4.6, times: [0, 0.14, 0.2, 0.56, 0.64, 0.94, 1], repeat: Infinity, ease: 'easeInOut' as const };
+  const t = GESTO;
   return (
-    <Captura src="/capturas/barra.webp" altura={300} foco={{ x: 0, y: 0, w: 640, h: 300 }} alt="O botão Levar ao Supaco sendo arrastado da página até a barra de favoritos">
+    <Captura src="/capturas/barra.webp" altura={300} foco={{ x: 0, y: 0, w: 480, h: 290 }} alt="O botão Levar ao Supaco sendo arrastado da página até a barra de favoritos">
       <m.img src="/capturas/barra-pronta.webp" alt="" draggable={false} className="absolute inset-0 size-full max-w-none" initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 0, 0, 1, 1, 0] }} transition={t} />
       <m.span aria-hidden className="absolute rounded-lg border-[3px] border-dashed border-[#1b6b3a]" style={{ left: '0.7%', top: '27.500%', width: '14%', height: '10.500%' }} animate={{ opacity: [0, 0, 1, 1, 0, 0, 0] }} transition={t} />
       <m.span aria-hidden className="absolute inline-flex items-center gap-1.5 rounded-full bg-[#1b6b3a] px-4 py-2 text-[15px] font-semibold whitespace-nowrap text-white shadow-[0_10px_24px_rgb(0_0_0/0.4)]" initial={{ left: '20%', top: '70%' }}
@@ -65,7 +68,7 @@ export const TelaDeEntrar = ({ fonte, sigla }: { fonte: SigaaId; sigla: string }
   <Captura src={`/capturas/entrar-${fonte}.webp`} altura={636} foco={FOCO_ENTRAR[fonte]} alvo={ALVO_ENTRAR[fonte]} clique={false} alt={`Tela de entrar da ${sigla}, com usuário e senha`} />
 );
 export const TelaDoPortal = ({ fonte, sigla }: { fonte: SigaaId; sigla: string }) => (
-  <Captura src={`/capturas/portal-${fonte}.webp`} altura={440} foco={{ x: 0, y: 0, w: 760, h: 330 }} alvo={{ x: 10, y: 84, w: 154, h: 30 }} dica="Clique aqui" alt={`Portal do aluno da ${sigla} aberto, com o botão ${NOME} na barra de favoritos`} />
+  <Captura src={`/capturas/portal-${fonte}.webp`} altura={440} foco={{ x: 0, y: 0, w: 560, h: 270 }} alvo={{ x: 10, y: 84, w: 154, h: 30 }} dica="Clique aqui" alt={`Portal do aluno da ${sigla} aberto, com o botão ${NOME} na barra de favoritos`} />
 );
 /** A página de extensões do navegador: ligar a chave (0) e carregar a pasta (1). */
 export const TelaDeExtensoes = ({ passo }: { passo: 0 | 1 }) => (

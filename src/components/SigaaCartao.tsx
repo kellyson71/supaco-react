@@ -5,7 +5,9 @@ import { session } from '../lib/api';
 import { conectar, ultimaLeitura } from '../lib/sigaa/fonte';
 import { abrirLogin, abrirSigaa, aoEntrar, extensao, SigaaError, type Passo } from '../lib/sigaa/ponte';
 import { refreshAll } from '../lib/store';
-import { navigate } from '../lib/router';
+import { aceitaExtensao } from '../lib/navegador';
+import { paraExtensao } from '../lib/sigaa/modo';
+import { SigaaJeitos } from './SigaaJeitos';
 import { Button, Icon } from './ui';
 
 const NO_CELULAR = matchMedia('(pointer: coarse)').matches && innerWidth < 900;
@@ -46,8 +48,8 @@ export default function SigaaCartao() {
         <p role="status" className="mt-2 text-[15px] empty:hidden">{recado}</p>
         {NO_CELULAR ? <p className="mt-2 text-[15px]">Para atualizar, abra o Supaco no computador.</p> : (
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button icon="sync" disabled={lendo || com === null} onClick={atualizar}>Atualizar agora</Button>
-            {com === false && <Button variant="text" icon="extension" onClick={() => { localStorage.setItem('supaco:sigaa-modo', 'extensao'); navigate('/sigaa'); }}>Atualizar sozinho</Button>}
+            {com === false ? <div className="w-full max-w-[680px]"><SigaaJeitos clicar={atualizar} sozinho={aceitaExtensao ? paraExtensao : undefined} /></div>
+              : <Button icon="sync" disabled={lendo || com === null} onClick={atualizar}>Atualizar agora</Button>}
           </div>
         )}
       </div>

@@ -1,19 +1,21 @@
 // Entrada de quem usa o SIGAA. Dois jeitos: o favorito, um botão que a pessoa guarda no navegador e clica dentro do SIGAA,
 // e a extensão (extensao/), que dá mais trabalho uma vez e depois atualiza os dados sozinha.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { m } from 'motion/react';
 import { instituicaoDe, UNIVERSIDADES, type SigaaId } from '../lib/instituicao';
 import { abrirLogin, abrirSigaa, aoEntrar, enderecoDoFavorito, extensao, ouvirFavorito, SigaaError, type Passo } from '../lib/sigaa/ponte';
 import { conectar, pedidoDoFavorito, receber } from '../lib/sigaa/fonte';
 import { aceitaExtensao, navegador, noAppInstalado, NOMES, paginaDeExtensoes, useBarra } from '../lib/navegador';
+import { MODO } from '../lib/sigaa/modo';
 import { compartilharLink } from '../lib/compartilhar';
 import { SITE_URL } from '../lib/seo';
 import { refreshAll } from '../lib/store';
 import { navigate } from '../lib/router';
 import { titulo } from '../lib/sigaa/leitura';
 import { Button, cx, Icon } from '../components/ui';
-import { AntesDepois, BaixarArquivo, MateriasChegando } from '../components/SigaaDesenhos';
-import { Abas, ArrastarBotao, NOME, OndeFicaABarra, Tela, TelaDeEntrar, TelaDeExtensoes, TelaDoPortal } from '../components/SigaaCapturas';
+import { AntesDepois, BaixarArquivo, Cursor, MateriasChegando } from '../components/SigaaDesenhos';
+import { Abas, ArrastarBotao, GESTO, NOME, OndeFicaABarra, Tela, TelaDeEntrar, TelaDeExtensoes, TelaDoPortal } from '../components/SigaaCapturas';
 import SigaaEstrutura from '../components/SigaaEstrutura';
 import { PublicFooter, PublicHeader, Wrap } from '../components/Public';
 
@@ -22,7 +24,6 @@ type Fase = 'guardar' | 'entrar' | 'esperando' | 'lendo';
 const noCelular = matchMedia('(pointer: coarse)').matches && innerWidth < 900;
 const TECLAS = [/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl', 'Shift', 'B'];
 const ESCOLHA = 'supaco:universidade';
-const MODO = 'supaco:sigaa-modo';
 type Modo = 'favorito' | 'extensao';
 const CODIGO = 'https://github.com/kellyson71/supaco-react/tree/main/extensao';
 
@@ -30,7 +31,7 @@ export function Sigaa() {
   const [fonte, setFonte] = useState<SigaaId | null>(() => UNIVERSIDADES.find((u) => u.id === localStorage.getItem(ESCOLHA))?.id as SigaaId ?? null);
   const [comExtensao, setComExtensao] = useState(false);
   const [fase, setFase] = useState<Fase>('guardar');
-  const [modo, setModo] = useState<Modo | null>(() => (!aceitaExtensao ? 'favorito' : localStorage.getItem(MODO) === 'extensao' ? 'extensao' : null));
+  const [modo, setModo] = useState<Modo>(() => (aceitaExtensao && localStorage.getItem(MODO) === 'extensao' ? 'extensao' : 'favorito'));
   const [instalado] = useState(noAppInstalado);
   const [instalar, setInstalar] = useState(0);
   const [passo, setPasso] = useState<Passo | null>(null);
@@ -91,9 +92,9 @@ export function Sigaa() {
   }, [fase]);
 
   const parado = noCelular || instalado;
-  const etapa = !uni ? 1 : fase === 'lendo' ? 5 : comExtensao || fase !== 'guardar' ? 4 : modo ? 3 : 2;
-  const voltar = (n: number) => { setErro(''); if (n === 1) setFonte(null); if (n <= 2 && aceitaExtensao) setModo(null); setFase('guardar'); };
-  const passos = [{ n: 1, nome: uni?.sigla ?? 'Universidade' }, ...(comExtensao ? [] : [...(aceitaExtensao ? [{ n: 2, nome: 'Jeito' }] : []), { n: 3, nome: modo === 'extensao' ? 'Extensão' : modo ? 'Favorito' : 'Preparar' }]), { n: 4, nome: 'SIGAA' }];
+  const etapa = !uni ? 1 : fase === 'lendo' ? 4 : comExtensao || fase !== 'guardar' ? 3 : 2;
+  const voltar = (n: number) => { setErro(''); if (n === 1) setFonte(null); setFase('guardar'); };
+  const passos = [{ n: 1, nome: uni?.sigla ?? 'Universidade' }, ...(comExtensao ? [] : [{ n: 2, nome: modo === 'extensao' ? 'Extensão' : 'Botão' }]), { n: 3, nome: 'SIGAA' }];
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-surface">
       <PublicHeader current="/sigaa" />
@@ -101,8 +102,8 @@ export function Sigaa() {
         <Wrap className="pt-4 pb-14 lg:pt-8">
           {!parado && <Trilho passos={passos} etapa={etapa} voltar={fase === 'lendo' ? undefined : voltar} />}
           <section aria-live="polite" className="mt-5 overflow-hidden rounded-[36px] bg-primary-container text-on-primary-container">
-            <m.div key={parado ? 'parado' : etapa === 3 ? `3${modo}${instalar}` : etapa} initial={{ opacity: 0, x: 36 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, ease: [0.2, 0, 0, 1] }}
-              className={cx('flex min-h-[520px] flex-col gap-10 p-6 sm:p-10 lg:gap-12 lg:p-14', (parado || etapa !== 2) && 'items-center lg:flex-row lg:justify-between')}>
+            <m.div key={parado ? 'parado' : etapa === 2 ? `2${modo}${instalar}` : etapa} initial={{ opacity: 0, x: 36 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.35, ease: [0.2, 0, 0, 1] }}
+              className="flex min-h-[520px] flex-col items-center gap-10 p-6 sm:p-10 lg:flex-row lg:justify-between lg:gap-12 lg:p-14">
               {noCelular ? <><Lado titulo="Seu SIGAA, no Supaco."><NoComputador /></Lado><AntesDepois /></>
                 : instalado ? <><Lado titulo="Abra no navegador"><NoNavegador /></Lado><AntesDepois /></>
                 : etapa === 1 ? <>
@@ -111,24 +112,22 @@ export function Sigaa() {
                       {UNIVERSIDADES.map((u) => <button key={u.id} type="button" onClick={() => escolher(u.id as SigaaId)} className="state h-28 rounded-[28px] bg-primary text-[28px] font-bold tracking-tight text-on-primary transition-[border-radius] duration-200 active:rounded-[48px] sm:text-[34px]">{u.sigla}</button>)}
                     </div>
                   </Lado><AntesDepois /></>
-                : etapa === 2 ? <Jeitos usar={usar} />
-                : etapa === 3 && modo === 'extensao' ? <>
+                : etapa === 2 && modo === 'extensao' ? <>
                   <Lado antes={<Abas abas={['Supaco', 'Extensões']} alvo={instalar ? 1 : 0} />} titulo={['Baixe e extraia a pasta', 'Ligue o modo do desenvolvedor', 'Escolha a pasta'][instalar]}><Instalar passo={instalar} ir={setInstalar} /></Lado>
                   <Direita>{instalar === 0 ? <BaixarArquivo /> : <TelaDeExtensoes passo={instalar === 1 ? 0 : 1} />}</Direita></>
-                : etapa === 3 ? <Guardar onGuardou={() => setFase('entrar')} />
-                : etapa === 4 ? <>
+                : etapa === 2 ? <Guardar onGuardou={() => setFase('entrar')} />
+                : etapa === 3 ? <>
                   <Lado antes={<Abas abas={['Supaco', `SIGAA da ${uni!.sigla}`]} alvo={fase === 'esperando' ? 1 : 0} />} titulo={fase === 'esperando' ? (comExtensao ? 'Entre na aba do SIGAA' : 'Agora, na aba do SIGAA') : comExtensao ? `Entre no SIGAA da ${uni!.sigla}` : 'Abra o SIGAA'}>
                     {fase === 'esperando' && <p className="flex items-center gap-3 text-lg font-medium"><Spinner />{comExtensao ? 'Esperando você entrar' : 'Esperando você clicar no botão'}</p>}
                     {comExtensao ? <Button size="lg" icon="login" onClick={lerPelaExtensao}>{fase === 'esperando' ? 'Já entrei' : 'Conectar o SIGAA'}</Button>
                       : <Button size="lg" icon="open_in_new" onClick={abrir}>{fase === 'esperando' ? 'Abrir de novo' : `Abrir o SIGAA da ${uni!.sigla}`}</Button>}
-                    {!comExtensao && <p className="text-[17px] leading-6">Ele abre em outra aba. Faça lá os dois passos ao lado, e volte para cá.</p>}
                     {comExtensao && <p className="text-[17px] leading-6">Quando você entrar, a extensão traz você de volta sozinha.</p>}
                     {erro && <p role="alert" className="flex items-start gap-2 rounded-2xl bg-error-container px-4 py-3 font-medium text-on-error-container"><Icon name="error" size={22} fill />{erro}</p>}
                     {ilegivel && <div className="text-on-surface"><SigaaEstrutura /></div>}
                   </Lado>
                   <Direita>
-                    <Tela n={comExtensao ? undefined : 1} titulo={`Entre com seu usuário e senha da ${uni!.sigla}`}><TelaDeEntrar fonte={fonte!} sigla={uni!.sigla} /></Tela>
-                    {!comExtensao && <Tela n={2} titulo={`Abriu o portal? Clique em “${NOME}”`}><TelaDoPortal fonte={fonte!} sigla={uni!.sigla} /></Tela>}
+                    <Tela n={comExtensao ? undefined : 1} titulo="Entre com a sua senha"><TelaDeEntrar fonte={fonte!} sigla={uni!.sigla} /></Tela>
+                    {!comExtensao && <Tela n={2} titulo="Clique no botão"><TelaDoPortal fonte={fonte!} sigla={uni!.sigla} /></Tela>}
                   </Direita></>
                 : <>
                   <Lado titulo="Lendo suas matérias">
@@ -138,7 +137,16 @@ export function Sigaa() {
             </m.div>
           </section>
 
-          <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+          {/* A troca de jeito fica fora do caminho: quem não quer decidir segue com o favorito */}
+          {!parado && aceitaExtensao && etapa === 2 && (
+            <button type="button" onClick={() => usar(modo === 'extensao' ? 'favorito' : 'extensao')} className="state mt-3 flex w-full items-center gap-4 rounded-[28px] bg-[#2c2350] p-4 text-left text-[#e6deff] sm:px-7">
+              <span aria-hidden className="relative grid size-14 shrink-0 place-items-center rounded-[18px] bg-[#b7f397] text-[#0b2a12]"><Icon name={modo === 'extensao' ? 'bookmark_add' : 'extension'} size={30} fill />
+                {modo !== 'extensao' && <span className="absolute -top-2 -right-2 grid size-7 place-items-center rounded-full bg-[#0b2a12] text-[#b7f397]"><Icon name="sync" size={18} weight={700} className="animate-spin [animation-direction:reverse] [animation-duration:2.4s]" /></span>}</span>
+              <span className="min-w-0 flex-1 text-lg leading-6 font-semibold sm:text-xl">{modo === 'extensao' ? 'Prefiro só o botão' : 'O botão não atualiza sozinho. A extensão, sim'}</span>
+              <Icon name="arrow_forward" size={26} />
+            </button>
+          )}
+          <ul className="mt-3 grid gap-3 sm:grid-cols-3">
             <Garantia icon="lock">Sua senha fica só com a {uni?.sigla ?? 'universidade'}</Garantia>
             <Garantia icon="visibility">Só lê, nunca muda nada no SIGAA</Garantia>
             <Garantia icon="computer">Suas notas ficam {noCelular ? 'no seu' : 'neste'} computador</Garantia>
@@ -186,11 +194,34 @@ const Direita = ({ children }: { children: ReactNode }) => <div className="flex 
 
 const Tecla = ({ children, grande }: { children: string; grande?: boolean }) => <kbd className={cx('grid place-items-center border-outline bg-surface-container-highest font-sans font-semibold text-on-surface', grande ? 'h-16 min-w-16 rounded-2xl border-b-[5px] px-4 text-xl' : 'h-9 min-w-9 rounded-lg border-b-[3px] px-2.5 text-sm')}>{children}</kbd>;
 
+/** Mostra o gesto na própria página: uma cópia do botão sai dele e sobe até sumir na barra do navegador. */
+function Fantasma({ de }: { de: RefObject<HTMLElement | null> }) {
+  const [r, setR] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const medir = () => { const b = de.current?.getBoundingClientRect(); if (b) setR({ x: b.left, y: b.top }); };
+    // Espera o painel terminar de entrar
+    const t = setTimeout(medir, 500);
+    window.addEventListener('resize', medir); window.addEventListener('scroll', medir, { passive: true });
+    return () => { clearTimeout(t); window.removeEventListener('resize', medir); window.removeEventListener('scroll', medir); };
+  }, [de]);
+  if (!r) return null;
+  const dx = 130 - r.x, dy = -r.y - 90, t = GESTO;
+  return createPortal(
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden motion-reduce:hidden">
+      <m.span className="absolute inset-x-0 top-0 h-2 bg-[#b7f397]" initial={{ opacity: 0 }} animate={{ opacity: [0, 0, 1, 1, 0, 0, 0] }} transition={t} />
+      <m.span key={`${r.x},${r.y}`} className="absolute" style={{ left: r.x, top: r.y }} initial={{ x: 0, y: 0, opacity: 0 }} animate={{ x: [0, 0, 0, dx, dx, 0, 0], y: [0, 0, -8, dy, dy, 0, 0], opacity: [0, 0, 1, 1, 0, 0, 0] }} transition={t}>
+        <span className="inline-flex h-16 rotate-[-4deg] items-center gap-2.5 rounded-full bg-[#1b6b3a] px-7 text-xl font-semibold whitespace-nowrap text-white shadow-[0_18px_40px_rgb(0_0_0/0.5)]"><Icon name="bookmark_add" size={26} fill />{NOME}</span>
+        <span className="absolute top-9 left-[150px]"><Cursor /></span>
+      </m.span>
+    </div>, document.body);
+}
+
 /** O favorito em si: um link com o código dentro. O React recusa href="javascript:", por isso ele entra pela ref. */
 function Guardar({ onGuardou }: { onGuardou: () => void }) {
   const barra = useBarra();
   const [vejo, setVejo] = useState(false);
   const [dica, setDica] = useState('');
+  const [arrastando, setArrastando] = useState(false);
   const link = useRef<HTMLAnchorElement>(null);
   const mostrar = barra === 'escondida' && !vejo;
   useEffect(() => { link.current?.setAttribute('href', enderecoDoFavorito()); }, [mostrar]);
@@ -208,11 +239,12 @@ function Guardar({ onGuardou }: { onGuardou: () => void }) {
     <Direita><OndeFicaABarra /></Direita>
   </>;
   return <>
-    <Lado antes={abas} titulo="Arraste este botão até os favoritos">
+    <Lado antes={abas} titulo="Arraste o botão lá para cima">
       <div className="flex items-center gap-4">
-        <a ref={link} draggable onDragEnd={(e) => { if (e.dataTransfer.dropEffect !== 'none') onGuardou(); }} onClick={(e) => { e.preventDefault(); setDica('Aqui ele não faz nada: segure e arraste até a barra, embaixo do endereço.'); }}
+        <a ref={link} draggable onDragStart={() => setArrastando(true)} onDragEnd={(e) => { setArrastando(false); if (e.dataTransfer.dropEffect !== 'none') onGuardou(); }} onClick={(e) => { e.preventDefault(); setDica('Aqui ele não faz nada: segure e arraste até a barra, embaixo do endereço.'); }}
           className="inline-flex h-16 cursor-grab items-center gap-2.5 rounded-full bg-primary px-7 text-xl font-semibold whitespace-nowrap text-on-primary shadow-[0_10px_28px_rgb(0_0_0/0.35)] active:cursor-grabbing"><Icon name="bookmark_add" size={26} fill />{NOME}</a>
         <Icon name="arrow_upward" size={36} className="animate-bounce" />
+        {!arrastando && <Fantasma de={link} />}
       </div>
       {barra === 'visivel'
         ? <p className="flex items-center gap-2 text-[17px] leading-6 font-medium"><Icon name="check_circle" size={24} fill />Sua barra de favoritos já está aparecendo</p>
@@ -230,32 +262,6 @@ const Mais = ({ titulo, children }: { titulo: string; children: ReactNode }) => 
     <div className="mt-3">{children}</div>
   </details>
 );
-
-const JEITOS: { id: Modo; icon: string; nome: string; frase: string; linhas: [string, string][]; botao: string }[] = [
-  { id: 'favorito', icon: 'bookmark_add', nome: 'Favorito', frase: 'Um botão no navegador, que você clica dentro do SIGAA', botao: 'Usar o favorito',
-    linhas: [['Para começar', 'Arraste um botão. Leva 1 minuto'], ['Para atualizar', 'Você abre o SIGAA e clica no botão'], ['Onde funciona', 'Em qualquer navegador de computador']] },
-  { id: 'extensao', icon: 'extension', nome: 'Extensão', frase: 'Um programinha no navegador, que busca as notas por você', botao: 'Instalar a extensão',
-    linhas: [['Para começar', 'Baixe uma pasta e carregue no navegador. Leva 3 minutos'], ['Para atualizar', 'Nada. Ela lê sozinha e só pede para entrar quando o SIGAA sai da conta'], ['Onde funciona', 'Chrome, Edge, Brave e Opera']] },
-];
-/** Os dois jeitos lado a lado, linha por linha: é a única escolha do caminho que muda o dia a dia da pessoa. */
-function Jeitos({ usar }: { usar: (m: Modo) => void }) {
-  return <>
-    <h1 className="text-[40px] leading-[1.04] font-semibold tracking-[-0.03em] text-balance sm:text-[52px]">Como você quer conectar?</h1>
-    <div className="grid gap-4 lg:grid-cols-2">
-      {JEITOS.map((j, i) => (
-        <article key={j.id} className={cx('flex flex-col rounded-[32px] p-6 sm:p-8', i ? 'bg-surface text-on-surface' : 'bg-primary text-on-primary')}>
-          <h2 className="flex items-center gap-3 text-[32px] leading-10 font-semibold tracking-tight"><Icon name={j.icon} size={36} fill />{j.nome}</h2>
-          <p className="mt-2 text-[17px] leading-6">{j.frase}</p>
-          <dl className="mt-6 mb-7 flex-1">
-            {j.linhas.map(([k, v]) => <div key={k} className="border-t border-current/20 py-3.5"><dt className="text-sm font-medium opacity-85">{k}</dt><dd className="mt-0.5 text-lg leading-6 font-semibold">{v}</dd></div>)}
-          </dl>
-          <button type="button" onClick={() => usar(j.id)} className={cx('state flex h-14 items-center justify-center gap-2 rounded-full text-lg font-semibold', i ? 'bg-secondary-container text-on-secondary-container' : 'bg-on-primary text-primary')}>{j.botao}<Icon name="arrow_forward" size={22} /></button>
-        </article>
-      ))}
-    </div>
-    <p className="text-[15px] leading-6">Na dúvida, comece pelo favorito. Os dois leem as mesmas coisas, e dá para trocar depois.</p>
-  </>;
-}
 
 /** A extensão ainda não está na loja: são três passos, uma vez só. Quando ela entra, a própria extensão recarrega esta página. */
 function Instalar({ passo, ir }: { passo: number; ir: (n: number) => void }) {
