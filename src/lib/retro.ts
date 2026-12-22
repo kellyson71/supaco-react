@@ -58,6 +58,8 @@ export type DadosRetro = {
   feriados: { date: string; name: string }[];
   /** Professor de cada matéria, pelo código do diário. */
   professores: Record<string, { nome: string; foto: string }[]>;
+  /** Quantos materiais cada diário tem. */
+  materiais?: Record<string, number>;
   ferias: boolean;
   hoje?: string;
 };
@@ -265,8 +267,8 @@ export function texto(c: Cena, { nome, zueira, semente }: { nome: string; zueira
       ? t('quem mais aguentou você', primeiro(c.nome), `${c.aulas} aulas juntos. ${uma(['já dá pra chamar pro aniversário', 'tem casamento que dura menos', 'manda um feliz natal'])}`)
       : t('Com quem você mais teve aula', primeiro(c.nome), `Foram ${c.aulas} aulas juntos.`);
     case 'professores': return zueira
-      ? t('e quem deu as aulas também merece prêmio', 'professores do ano', 'eles não sabem que ganharam. fica entre nós')
-      : t('Os destaques entre seus professores', 'Professores do ano', 'Pelo que está no diário e no boletim.');
+      ? t('eu também li o diário dos professores', 'professores do ano', 'eles não sabem que ganharam. fica entre nós')
+      : t('O que o diário conta dos seus professores', 'Professores do ano', `Pelo que cada um registrou no ${inst.sistema}.`);
     case 'assunto': return zueira
       ? t('o ano foi sobre', c.palavras[0].word, uma(['cita três coisas que você lembra. valendo', 'repetiram tanto que virou parente']))
       : t('O ano foi sobre', c.palavras[0].word, 'Foi o que mais apareceu no que os professores registraram.');

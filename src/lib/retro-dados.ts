@@ -35,6 +35,7 @@ export function useRetro(now: Date): { ano: number | undefined; cenas: Cena[] | 
     return {
       ano, semestres, hoje, semente: `${session.user}:${ano}`, feriados: feriados?.filter((h) => h.date.startsWith(String(ano))) ?? [], ferias: !!ferias,
       professores: Object.fromEntries(Object.entries(turmas ?? {}).map(([code, t]) => [code, t.professores.map(({ nome, foto }) => ({ nome, foto }))])),
+      materiais: Object.fromEntries(Object.entries(turmas ?? {}).map(([code, t]) => [code, t.materiais.length])),
     };
   }, [ano, pronto, s1.data, s2.data, a1.data, a2.data, a1.loading, a2.loading, f1.data, f2.data, n1.data, n2.data, c1, c2, hoje, feriados, turmas, !!ferias]); // eslint-disable-line react-hooks/exhaustive-deps
   const cenas = useMemo(() => dados && roteiro(dados), [dados]);

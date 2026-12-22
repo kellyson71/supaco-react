@@ -25,7 +25,7 @@ export function Cracha({ x, n, className }: { x: PremioDeProfessor; n: number; c
         <FotoDoProfessor src={x.foto} className="aspect-[1/0.98] w-full" />
         <p className="bg-white px-[6cqw] pt-[4cqw] pb-[6cqw] text-[10.5cqw] leading-[1.02] font-semibold tracking-[-0.04em] text-balance">{nomeCurto(x.nome)}</p>
       </div>
-      <MedalhaDoAno id={x.medalha} valor={x.valor} className="absolute -right-[9cqw] bottom-[13cqw] w-[40cqw] rotate-6 drop-shadow-[0_8px_10px_rgb(0_0_0/.3)]" />
+      <MedalhaDoAno id={x.medalha} icone={x.icone} valor={x.valor} className="absolute -right-[9cqw] bottom-[13cqw] w-[40cqw] rotate-6 drop-shadow-[0_8px_10px_rgb(0_0_0/.3)]" />
     </div>
   );
 }

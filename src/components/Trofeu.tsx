@@ -18,14 +18,14 @@ const Alca = ({ lado, cor, escuro }: { lado: 1 | -1; cor: string; escuro: string
   <g transform={lado < 0 ? 'translate(200 0) scale(-1 1)' : undefined} fill="none" strokeLinecap="round"><path d="M176 58C214 50 214 122 160 146" stroke={escuro} strokeWidth="15" /><path d="M176 58C214 50 214 122 160 146" stroke={cor} strokeWidth="9" /></g>
 );
 
-type Peca = { id: string; valor?: string; className?: string; falta?: boolean | 'opaca'; brilha?: boolean; /** Para compartilhar: a fonte de ícones não vai junto. */ imagem?: boolean };
+type Peca = { id: string; valor?: string; className?: string; falta?: boolean | 'opaca'; brilha?: boolean; /** Para compartilhar: a fonte de ícones não vai junto. */ imagem?: boolean; /** Outro ícone, para quem não usa memes. */ icone?: string };
 const Metalico = ({ id, metal, giro }: { id: string; metal: Metal; giro?: boolean }) => {
   const [claro, meio, escuro] = METAIS[metal].cor;
   return <linearGradient id={id} x1={giro ? 1 : 0} y1="0" x2={giro ? 0 : 1} y2="1"><stop offset="0" stopColor={claro} /><stop offset=".32" stopColor={meio} /><stop offset=".5" stopColor={claro} /><stop offset=".68" stopColor={meio} /><stop offset="1" stopColor={escuro} /></linearGradient>;
 };
 
 /** O disco: aro de metal com o meme, o ícone ou (na imagem compartilhada) o número. Ocupa de 14 a 186 nos dois eixos. */
-function Disco({ id, valor = '', brilha, imagem, u }: Peca & { u: string }) {
+function Disco({ id, valor = '', brilha, imagem, icone, u }: Peca & { u: string }) {
   const memes = memesOn(useVibe());
   const metal = metalDoTrofeu(id), p = MOLDURA[metal], lado = METAIS[metal].cor[3], g = `url(#m${u})`, corpo = Math.min(62, 176 / Math.max(2, valor.length));
   return (
@@ -36,7 +36,7 @@ function Disco({ id, valor = '', brilha, imagem, u }: Peca & { u: string }) {
         <rect width="200" height="200" fill={fundoDoTrofeu(id)} />
         {memes ? <image href={trofeuSrc(id)} x="16" y="16" width="168" height="168" preserveAspectRatio="xMidYMid slice" />
           : imagem ? <text x="100" y={100 + corpo * 0.35} fontSize={corpo} fontWeight="800" letterSpacing="-2" textAnchor="middle" fill="#fff" style={{ fontFamily: 'inherit' }}>{valor}</text>
-          : <text x="100" y="140" fontSize="80" textAnchor="middle" fill="#fff" className="msr" style={{ '--fill': 1, '--wght': 500 } as CSSProperties}>{TROFEUS[id].icon}</text>}
+          : <text x="100" y="140" fontSize="80" textAnchor="middle" fill="#fff" className="msr" style={{ '--fill': 1, '--wght': 500 } as CSSProperties}>{icone ?? TROFEUS[id].icon}</text>}
         <path d={p} transform={dentro} fill="none" stroke="#000" strokeWidth="8" opacity=".25" />
         <rect x="-90" y="-20" width="42" height="250" fill="#fff" opacity=".3" className={brilha ? 'reflexo reflexo-solto' : 'reflexo'} />
       </g>
