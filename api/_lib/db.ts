@@ -1,10 +1,12 @@
 // Banco das notificações (Postgres no Neon, ligado ao projeto pela integração da Vercel: DATABASE_URL).
-// Três tabelas, criadas por sql/notificacoes.sql:
+// Quatro tabelas, criadas por sql/notificacoes.sql:
 //   notificacoes    uma linha por novidade de cada matrícula, com data e se já foi lida
 //   push_inscricoes os navegadores de cada matrícula que aceitaram receber notificações
+//   preferencias    tema, humor, figurinhas e tipos de aviso de cada matrícula, numa linha só
 //   contas          quem pediu para o servidor conferir o SUAP sozinho: sessão lacrada e último retrato
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
-import type { Aviso, Retrato } from '../../src/lib/novidades.js';
+import type { Aviso, Retrato, TipoAviso } from '../../src/lib/novidades.js';
+import type { Pacote, Preferencias } from '../../src/lib/preferencias.js';
 
 let client: NeonQueryFunction<false, false> | null = null;
 const sql = () => {
@@ -17,16 +19,20 @@ export type Notificacao = { id: number; tipo: string; titulo: string; corpo: str
 export type Inscricao = { endpoint: string; p256dh: string; auth: string };
 export type Conta = { matricula: string; sessao: string; retrato: Retrato | null; conferida_em: string | null };
 
-/** Página da lista, da mais nova para a mais antiga. `antes` é o id da última da página anterior. */
-export async function listar(matricula: string, limite: number, antes?: number): Promise<{ itens: Notificacao[]; naoLidas: number }> {
+/**
+ * Página da lista, da mais nova para a mais antiga. `antes` é o id da última da página anterior.
+ * As preferências vêm de carona, sem outra ida ao banco, e só se forem mais novas que `versao`, a que o app já tem.
+ */
+export async function listar(matricula: string, limite: number, antes?: number, versao?: number): Promise<{ itens: Notificacao[]; naoLidas: number; prefs: Pacote | null }> {
   const q = sql();
-  const [itens, [{ n }]] = await Promise.all([
+  const [itens, [{ n, prefs }]] = await Promise.all([
     q`select id, tipo, titulo, corpo, link, criada_em, lida_em is not null as lida
         from notificacoes where matricula = ${matricula} and (${antes ?? null}::bigint is null or id < ${antes ?? null}::bigint)
         order by id desc limit ${limite}` as unknown as Promise<Notificacao[]>,
-    q`select count(*)::int as n from notificacoes where matricula = ${matricula} and lida_em is null` as unknown as Promise<{ n: number }[]>,
+    q`select (select count(*)::int from notificacoes where matricula = ${matricula} and lida_em is null) as n,
+             (select jsonb_build_object('v', versao, 'dados', dados) from preferencias where matricula = ${matricula} and versao > ${versao ?? null}::int) as prefs` as unknown as Promise<{ n: number; prefs: Pacote | null }[]>,
   ]);
-  return { itens: itens.map((i) => ({ ...i, id: Number(i.id) })), naoLidas: n };
+  return { itens: itens.map((i) => ({ ...i, id: Number(i.id) })), naoLidas: n, prefs };
 }
 
 /** Grava as novidades que ainda não existiam e devolve só essas (as repetidas são ignoradas pela chave). */
@@ -63,6 +69,26 @@ export const inscricoes = (matricula: string) =>
 /** O navegador avisou que a inscrição não vale mais (desinstalou, limpou os dados ou bloqueou). */
 export async function removerInscricao(endpoint: string): Promise<void> {
   await sql()`delete from push_inscricoes where endpoint = ${endpoint}`;
+}
+
+// ---------- Preferências ----------
+
+/**
+ * Junta as seções que mudaram às que já estavam guardadas. Devolve a versão nova e, se outro aparelho gravou
+ * depois da versão `base`, também o conteúdo inteiro, para este aparelho se atualizar na mesma resposta.
+ */
+export async function salvarPreferencias(matricula: string, mudancas: Preferencias, base: number): Promise<{ v: number; dados: Preferencias | null }> {
+  const [row] = await sql()`
+    insert into preferencias as p (matricula, dados) values (${matricula}, ${JSON.stringify(mudancas)}::jsonb)
+    on conflict (matricula) do update set dados = p.dados || excluded.dados, versao = p.versao + 1, atualizada_em = now()
+    returning versao as v, case when versao = ${base + 1}::int then null else dados end as dados` as { v: number; dados: Preferencias | null }[];
+  return row;
+}
+
+/** Tipos de novidade que a pessoa escolheu receber no celular; null se ela nunca mexeu nisso. */
+export async function tiposPush(matricula: string): Promise<TipoAviso[] | null> {
+  const [row] = await sql()`select dados->'avisos'->'push' as push from preferencias where matricula = ${matricula}` as { push: TipoAviso[] | null }[];
+  return row?.push ?? null;
 }
 
 // ---------- Conferência pelo servidor ----------

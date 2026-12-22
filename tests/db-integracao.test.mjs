@@ -14,6 +14,7 @@ after(async () => {
   const sql = neon(process.env.DATABASE_URL);
   await sql`delete from notificacoes where matricula = ${M}`;
   await sql`delete from push_inscricoes where matricula = ${M}`;
+  await sql`delete from preferencias where matricula = ${M}`;
   await sql`delete from contas where matricula = ${M}`;
 });
 
@@ -54,4 +55,16 @@ test('inscrições de push e conta do servidor', { skip }, async () => {
   assert.ok((await db.temConta(M)).conferida_em);
   await db.removerConta(M);
   assert.equal((await db.temConta(M)).ativa, false);
+});
+
+test('preferências: junta seções, sobe a versão e só devolve o que o aparelho não tem', { skip }, async () => {
+  assert.equal((await db.listar(M, 1, undefined, 0)).prefs, null);
+  assert.deepEqual(await db.salvarPreferencias(M, { humor: { tone: 'zueira' } }, 0), { v: 1, dados: null });
+  assert.deepEqual(await db.salvarPreferencias(M, { avisos: { push: ['nota'] } }, 1), { v: 2, dados: null });
+  assert.deepEqual(await db.salvarPreferencias(M, { humor: { tone: 'serio' } }, 0), { v: 3, dados: { humor: { tone: 'serio' }, avisos: { push: ['nota'] } } });
+  assert.equal((await db.listar(M, 1, undefined, 2)).prefs.v, 3);
+  assert.equal((await db.listar(M, 1, undefined, 3)).prefs, null);
+  assert.equal((await db.listar(M, 1)).prefs, null);
+  assert.deepEqual(await db.tiposPush(M), ['nota']);
+  assert.equal(await db.tiposPush('ninguem'), null);
 });

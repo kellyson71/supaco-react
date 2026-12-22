@@ -173,3 +173,11 @@ select option { background-color: var(--md-surface-container-high); color: var(-
 .slider::-moz-range-thumb { width: 5px; height: 36px; border: 0; border-radius: 99px; background: var(--slider, var(--md-primary)); }
 .slider:active::-webkit-slider-thumb { transform: scaleX(.6); }
 .slider:focus-visible { outline: 3px solid var(--md-primary); border-radius: 12px; }
+
+/* Férias: a figurinha boia na água */
+@keyframes boia { 50% { transform: translateY(10px) rotate(4deg); } }
+.boia { animation: boia 5s ease-in-out infinite; }
+/* A onda do meio anda ao contrário das outras */
+.ferias-onda .edge-x { animation-direction: reverse; animation-duration: 9s; }
+.reduce-motion .boia, .reduce-motion .ferias-onda .edge-x { animation: none; }
+@media (prefers-reduced-motion: reduce) { .boia { animation: none; } }

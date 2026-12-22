@@ -2,6 +2,7 @@
 // A prova está nas aulas lançadas: um dia previsto que nunca tem aula e outro, fora do horário, que sempre tem.
 import { useSyncExternalStore } from 'react';
 import { session } from './api';
+import { mudou, sincronizar } from './sync';
 import { isoDay, parseDay } from './dates';
 import { toMin, type Slot } from './schedule';
 import { aulaMatchesSubject, type Aula, type Subject } from './suap';
@@ -41,13 +42,20 @@ function load(): Saved {
   return snapshot!;
 }
 
-export function decide(key: string, decision: Decision | null) {
-  const next = { ...load() };
-  if (decision) next[key] = decision; else delete next[key];
+function aplicar(next: Saved) {
   try { localStorage.setItem(storageKey(), JSON.stringify(next)); } catch { /* quota */ }
   snapshot = next;
   subs.forEach((fn) => fn());
 }
+
+export function decide(key: string, decision: Decision | null) {
+  const next = { ...load() };
+  if (decision) next[key] = decision; else delete next[key];
+  aplicar(next);
+  mudou('horario');
+}
+
+sincronizar('horario', { ler: () => (Object.keys(load()).length ? load() : undefined), aplicar });
 
 export const useShiftDecisions = () => useSyncExternalStore((cb) => { subs.add(cb); return () => { subs.delete(cb); }; }, load);
 

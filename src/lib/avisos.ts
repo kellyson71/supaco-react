@@ -1,8 +1,11 @@
 // Notificações: a lista guardada no servidor (api/notificacoes.ts), o envio das novidades que o app viu
 // e o push deste navegador. Sem internet, as novidades esperam numa fila e vão na próxima vez.
+import { useSyncExternalStore } from 'react';
 import { get, session } from './api';
 import { mutate, useResource } from './store';
-import type { Aviso, Retrato } from './novidades';
+import type { Aviso, Retrato, TipoAviso } from './novidades';
+import type { Pacote } from './preferencias';
+import { mudou, receber, sincronizar, versao } from './sync';
 import { navigate } from './router';
 
 export type Notificacao = { id: number; tipo: Aviso['tipo']; titulo: string; corpo: string; link: string | null; criada_em: string; lida: boolean };
@@ -18,7 +21,12 @@ const post = <T,>(op: string, body: unknown) => get<T>(`${API()}${op ? `?op=${op
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
-export const fetchPagina = (antes?: number) => get<Pagina>(`${API()}?limite=${POR_PAGINA}${antes ? `&antes=${antes}` : ''}`);
+/** A primeira página traz junto as preferências da conta, quando outro aparelho mudou alguma. */
+export async function fetchPagina(antes?: number): Promise<Pagina> {
+  const { prefs, ...pagina } = await get<Pagina & { prefs?: Pacote | null }>(`${API()}?limite=${POR_PAGINA}${antes ? `&antes=${antes}` : `&prefs=${versao()}`}`);
+  receber(prefs);
+  return pagina;
+}
 export const useNotificacoes = () => useResource<Pagina>(KEY, () => fetchPagina(), 5);
 export const useConfigAvisos = () => useResource<Config>('notificacoes:config', () => get<Config>(`${API()}?op=config`), 60);
 
@@ -55,6 +63,23 @@ export async function registrarNovidades(avisos: Aviso[]) {
     try { localStorage.setItem(filaKey(), JSON.stringify(todos)); } catch { /* quota */ }
   }
 }
+
+// ---------- Quais novidades viram aviso no celular ----------
+
+/** O padrão, igual ao do servidor (api/notificacoes.ts). */
+const PUSH_PADRAO: TipoAviso[] = ['nota', 'final', 'limite', 'situacao'];
+const TIPOS_KEY = 'supaco:push:tipos';
+const tiposSubs = new Set<() => void>();
+const lerTipos = (): TipoAviso[] => { try { return JSON.parse(localStorage.getItem(TIPOS_KEY) || 'null') ?? PUSH_PADRAO; } catch { return PUSH_PADRAO; } };
+let tipos = lerTipos();
+const aplicarTipos = (t: TipoAviso[]) => { tipos = t; try { localStorage.setItem(TIPOS_KEY, JSON.stringify(t)); } catch { /* quota */ } tiposSubs.forEach((fn) => fn()); };
+
+export const useTiposPush = () => useSyncExternalStore((cb) => { tiposSubs.add(cb); return () => { tiposSubs.delete(cb); }; }, () => tipos);
+export function alternarTipo(t: TipoAviso) {
+  aplicarTipos(tipos.includes(t) ? tipos.filter((x) => x !== t) : [...tipos, t]);
+  mudou('avisos');
+}
+sincronizar('avisos', { ler: () => (localStorage.getItem(TIPOS_KEY) ? { push: tipos } : undefined), aplicar: (v: { push: TipoAviso[] }) => aplicarTipos(v.push) });
 
 // ---------- Push neste navegador ----------
 

@@ -36,3 +36,12 @@ create table if not exists contas (
   erro         text,
   criada_em    timestamptz not null default now()
 );
+
+-- Preferências de cada pessoa (tema, humor, figurinhas, tipos de aviso, correções de horário): uma linha por matrícula,
+-- só com o que difere do padrão. `versao` sobe a cada gravação, para o app baixar a linha só quando ela mudou.
+create table if not exists preferencias (
+  matricula     text primary key,
+  dados         jsonb not null default '{}'::jsonb,
+  versao        int not null default 1,
+  atualizada_em timestamptz not null default now()
+);

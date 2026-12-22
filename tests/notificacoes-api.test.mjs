@@ -8,13 +8,21 @@ process.env.VAPID_PUBLIC_KEY = 'pub';
 process.env.VAPID_PRIVATE_KEY = 'priv';
 
 // ---------- Banco em memória, com as mesmas funções de api/_lib/db.ts ----------
-const db = { notificacoes: [], inscricoes: [], contas: new Map(), seq: 0 };
+const db = { notificacoes: [], inscricoes: [], contas: new Map(), prefs: new Map(), seq: 0 };
 const fakeDb = {
-  listar: async (m, limite, antes) => {
+  salvarPreferencias: async (m, mudancas, base) => {
+    const p = db.prefs.get(m) ?? { v: 0, dados: {} };
+    const novo = { v: p.v + 1, dados: { ...p.dados, ...mudancas } };
+    db.prefs.set(m, novo);
+    return { v: novo.v, dados: novo.v === base + 1 ? null : novo.dados };
+  },
+  tiposPush: async (m) => db.prefs.get(m)?.dados.avisos?.push ?? null,
+  listar: async (m, limite, antes, versao) => {
     const mine = db.notificacoes.filter((n) => n.matricula === m).sort((a, b) => b.id - a.id);
     return {
       itens: mine.filter((n) => !antes || n.id < antes).slice(0, limite).map(({ matricula, chave, ...n }) => n),
       naoLidas: mine.filter((n) => !n.lida).length,
+      prefs: db.prefs.get(m)?.v > versao ? db.prefs.get(m) : null,
     };
   },
   inserir: async (m, avisos) => avisos.filter((a) => {
@@ -89,7 +97,7 @@ const req = (op, body, auth = 'aluno', extra = '') => new Request(`https://local
 const aviso = (chave, tipo = 'nota', over = {}) => ({ tipo, titulo: `Aviso ${chave}`, corpo: '', link: '/disciplinas/D1', chave, push: false, ...over });
 
 beforeEach(() => {
-  db.notificacoes = []; db.inscricoes = []; db.contas.clear(); db.seq = 0; enviados.length = 0;
+  db.notificacoes = []; db.inscricoes = []; db.contas.clear(); db.prefs.clear(); db.seq = 0; enviados.length = 0;
   suap.boletim = []; suap.refreshVencido = false;
 });
 
@@ -203,4 +211,37 @@ test('cron: sessão vencida sem senha guardada para e marca erro; com a senha, e
   await POST(req('conta', { password: 'certa', manter: true }));
   assert.equal((await (await cron.GET(new Request('https://local/api/cron', auth))).json()).erros, 0);
   assert.equal(db.contas.get('aluno').erro, null);
+});
+
+// ---------- Preferências ----------
+
+const HUMOR = { tone: 'zueira', memes: true, palavrao: false, asked: true };
+
+test('preferências: grava só o que mudou e baixa de carona na lista, uma vez por versão', async () => {
+  const vazia = await (await GET(req('', undefined, 'aluno', '&prefs=0'))).json();
+  assert.equal(vazia.prefs, null);
+  assert.ok(!('prefs' in await (await GET(req(''))).json()));
+
+  assert.deepEqual(await (await POST(req('prefs', { base: 0, dados: { humor: HUMOR } }))).json(), { v: 1, dados: null });
+  assert.deepEqual(await (await POST(req('prefs', { base: 1, dados: { avisos: { push: ['mensagem'] } } }))).json(), { v: 2, dados: null });
+  // Um aparelho parado na versão 1 grava: recebe também o que o outro mudou
+  const r = await (await POST(req('prefs', { base: 1, dados: { aparencia: { mode: 'light' } } }))).json();
+  assert.deepEqual(r, { v: 3, dados: { humor: HUMOR, avisos: { push: ['mensagem'] }, aparencia: { mode: 'light' } } });
+
+  assert.equal((await (await GET(req('', undefined, 'aluno', '&prefs=2'))).json()).prefs.v, 3);
+  assert.equal((await (await GET(req('', undefined, 'aluno', '&prefs=3'))).json()).prefs, null);
+});
+
+test('preferências: seção desconhecida, forma errada e conteúdo grande demais são recusados', async () => {
+  const ruim = [null, {}, [], { senha: {} }, { humor: { tone: 'x' } }, { figurinhas: { vistas: ['<img>'], amei: [], nao: [] } },
+    { aparencia: { seed: 'url(x)' } }, { avisos: { push: ['qualquer'] } }, { horario: { a: { status: 'x' } } }, { aparencia: { prefs: { a: 'x'.repeat(7000) } } }];
+  for (const dados of ruim) assert.equal((await POST(req('prefs', { base: 0, dados }))).status, 400, JSON.stringify(dados)?.slice(0, 60));
+  assert.equal(db.prefs.size, 0);
+});
+
+test('push respeita os tipos escolhidos: liga mensagem e desliga nota', async () => {
+  await POST(req('inscrever', { endpoint: 'https://push/a', keys: { p256dh: 'p', auth: 'a' } }));
+  await POST(req('prefs', { base: 0, dados: { avisos: { push: ['mensagem'] } } }));
+  assert.equal((await (await POST(req('', { avisos: [aviso('nota:D1:1')] }))).json()).enviados, 0);
+  assert.equal((await (await POST(req('', { avisos: [aviso('mensagem:9', 'mensagem')] }))).json()).enviados, 1);
 });

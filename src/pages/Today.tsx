@@ -23,10 +23,13 @@ import { Highlights } from '../components/Highlights';
 import { SkipHero, VibePrompt } from '../components/Memes';
 import { ShiftNotice } from '../components/ShiftNotice';
 import { ClassroomGlyph } from '../components/Brand';
-import { useVibe } from '../lib/vibe';
+import { useVibe, useVoz } from '../lib/vibe';
+import { useFerias } from '../lib/season';
+import { piada } from '../lib/graca';
+import { Ferias } from '../components/Ferias';
 
 const greeting = (h: number) => (h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite');
-const greetingZueira = (h: number) => (h < 5 ? 'vai dormir' : h < 12 ? 'acorda' : h < 18 ? 'fala' : 'e aí');
+const greetingZueira = (h: number) => piada(h < 5 ? 'madrugada' : h < 12 ? 'manha' : h < 18 ? 'tarde' : 'noite');
 
 export function Today() {
   const now = useNow();
@@ -36,7 +39,8 @@ export function Today() {
   const { data: holidays } = useHolidays();
   const holiday = holidays?.find((h) => h.date === isoDay(now));
   const first = eu ? eu.primeiro_nome || eu.nome_usual.split(' ')[0] : '';
-  useAttendanceWatch(subjects, now);
+  const ferias = useFerias(now);
+  useAttendanceWatch(ferias ? undefined : subjects, now);
   const zueira = useVibe().tone === 'zueira';
 
   // Atalho do app "Posso faltar?" abre em /#posso-faltar
@@ -53,20 +57,22 @@ export function Today() {
             {(zueira ? greetingZueira : greeting)(now.getHours())}{first && <>, <span className="text-primary">{first}</span></>}
           </h1>
         </div>
-        <div className="max-md:hidden"><Stats subjects={subjects} now={now} /></div>
+        {!ferias && <div className="max-md:hidden"><Stats subjects={subjects} now={now} /></div>}
       </header>
 
       {res.error && !subjects && <div className="mb-4"><ErrorNote error={res.error} onRetry={res.refresh} /></div>}
 
       <VibePrompt />
-      <ShiftNotice />
+      {!ferias && <ShiftNotice />}
       {subjects && <News subjects={subjects} />}
+
+      {ferias && <Ferias f={ferias} now={now} />}
 
       {/*
         No celular a ordem é a do que importa primeiro: a aula de agora, quanto falta para passar, se dá para faltar,
         os prazos e só então os números. Em telas maiores vale a ordem do código, numa grade.
       */}
-      <Stagger className="grid grid-cols-1 gap-x-4 gap-y-7 md:grid-cols-2 md:gap-y-9 xl:grid-cols-12">
+      {!ferias && <Stagger className="grid grid-cols-1 gap-x-4 gap-y-7 md:grid-cols-2 md:gap-y-9 xl:grid-cols-12">
         {zueira && subjects && (
           <Item className="order-3 md:order-none md:col-span-2 xl:col-span-12">
             <div id="posso-faltar" className="scroll-mt-20"><SkipHero subjects={subjects} now={now} holiday={!!holiday} /></div>
@@ -84,9 +90,9 @@ export function Today() {
         )}
         <Item className={cx('order-4 md:order-none', zueira ? 'md:col-span-2 xl:col-span-5' : 'xl:col-span-12')}><Deadlines wide={!zueira} /></Item>
         <Item className="order-5 md:hidden"><Stats subjects={subjects} now={now} /></Item>
-      </Stagger>
+      </Stagger>}
 
-      {subjects && <div className="mt-8"><Highlights subjects={subjects} /></div>}
+      {!ferias && subjects && <div className="mt-8"><Highlights subjects={subjects} /></div>}
     </>
   );
 }
@@ -182,6 +188,7 @@ function Countdown({ value, caption }: { value: string; caption: string }) {
 
 /** Sem aula pela frente: feriado, dia livre ou aulas encerradas, com a próxima e o que rolou na última. */
 function Rest({ subjects, now, holiday, over }: { subjects: Subject[]; now: Date; holiday?: string; over: boolean }) {
+  const v = useVoz();
   const upcoming = nextSchoolDay(subjects, now);
   const when = upcoming && (daysBetween(now, upcoming.date) === 1 ? 'amanhã' : WEEKDAYS[upcoming.date.getDay()].toLowerCase());
   return (
@@ -189,8 +196,8 @@ function Rest({ subjects, now, holiday, over }: { subjects: Subject[]; now: Date
       <div className="relative flex min-h-64 flex-col justify-between gap-8 overflow-hidden rounded-2xl bg-tertiary-container p-6 text-on-tertiary-container md:p-8 lg:rounded-r-sm">
         <Shape shape="sunny" size={300} spin className="pointer-events-none absolute -top-24 -right-24 opacity-15" />
         <div className="relative">
-          <p className="flex items-center gap-2 text-sm font-semibold"><Icon name={holiday ? 'celebration' : 'weekend'} size={20} fill />{holiday ? 'Feriado' : over ? 'Por hoje é só' : 'Dia livre'}</p>
-          <h2 className="mt-2 text-[clamp(2rem,4.2vw,3.25rem)] leading-[1.06] font-semibold tracking-[-0.025em] text-balance">{holiday ?? (over ? 'Aulas encerradas' : 'Sem aulas hoje')}</h2>
+          <p className="flex items-center gap-2 text-sm font-semibold"><Icon name={holiday ? 'celebration' : 'weekend'} size={20} fill />{holiday ? v('Feriado', holiday) : over ? 'Por hoje é só' : 'Dia livre'}</p>
+          <h2 className="mt-2 text-[clamp(2rem,4.2vw,3.25rem)] leading-[1.06] font-semibold tracking-[-0.025em] text-balance">{v(holiday ?? (over ? 'Aulas encerradas' : 'Sem aulas hoje'), piada(holiday ? 'feriado' : over ? 'encerradas' : 'livre'))}</h2>
         </div>
         {upcoming && (
           <Link to={`/disciplinas/${upcoming.first.code}`} className="relative block w-fit rounded-md">
@@ -253,13 +260,14 @@ function LiveStatus({ item, subject, now }: { item: ClassItem; subject?: Subject
   const check = attendanceFor(item.code, date, checks);
   const { state, faltas } = lessonState(subject ? lessonOn(aulas, subject, date) : null, check);
   const prof = turma?.professores[0] ? shortName(turma.professores[0].nome).split(' ')[0] : 'o professor';
+  const v = useVoz();
   const seen = hhmm(state === 'absent' ? check?.absentAt : check?.registeredAt);
 
   const head = state === 'absent'
-    ? { icon: 'cancel', cls: 'bg-error text-on-error', title: 'Você recebeu falta', text: `${faltas} ${faltas === 1 ? 'falta lançada' : 'faltas lançadas'} nesta aula no SUAP.` }
+    ? { icon: 'cancel', cls: 'bg-error text-on-error', title: 'Você recebeu falta', text: v(`${faltas} ${faltas === 1 ? 'falta lançada' : 'faltas lançadas'} nesta aula no SUAP.`, piada('falta', {}, item.code)) }
     : state === 'present'
-      ? { icon: 'check', cls: 'bg-success text-on-success', title: 'Você recebeu presença', text: 'Aula registrada sem falta. Fica assim até aparecer uma falta no SUAP.' }
-      : { icon: 'hourglass_empty', cls: 'bg-black/10 dark:bg-white/15', title: 'Aguardando a chamada', text: `Quando ${prof} registrar a aula no SUAP, você já começa com presença.` };
+      ? { icon: 'check', cls: 'bg-success text-on-success', title: 'Você recebeu presença', text: v('Aula registrada sem falta. Fica assim até aparecer uma falta no SUAP.', piada('presenca', {}, item.code)) }
+      : { icon: 'hourglass_empty', cls: 'bg-black/10 dark:bg-white/15', title: 'Aguardando a chamada', text: v(`Quando ${prof} registrar a aula no SUAP, você já começa com presença.`, piada('aguardando', {}, item.code)) };
 
   return (
     <m.div key={state} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EMPHASIZED }}
@@ -561,6 +569,7 @@ function Figure({ label, hint, tone, children }: { label: string; hint: string; 
  * falta tirar, de 0 a 100. As faltas livres vêm junto e ganham cor quando estão acabando.
  */
 function PassBoard({ subjects }: { subjects: Subject[] }) {
+  const v = useVoz();
   const { current } = usePeriod();
   const { data: parciais } = useParciais(current);
   const rows = subjects.map((s) => ({ s, plan: passPlan(s, parciais?.[s.code]) }));
@@ -571,7 +580,7 @@ function PassBoard({ subjects }: { subjects: Subject[] }) {
 
   return (
     <section className="flex h-full flex-col">
-      <SectionHeader title="Para passar" action={<Button variant="text" size="sm" to="/disciplinas">Ver matérias</Button>} />
+      <SectionHeader title={v('Para passar', 'pra se livrar')} action={<Button variant="text" size="sm" to="/disciplinas">Ver matérias</Button>} />
       <Card className="flex flex-1 flex-col divide-y divide-outline-variant/50 overflow-hidden rounded-2xl">
         {rows.map(({ s, plan }, i) => {
           const { o, etapa } = plan;
@@ -681,6 +690,7 @@ function News({ subjects }: { subjects: Subject[] }) {
 // ---------- Prazos ----------
 
 function Deadlines({ wide }: { wide?: boolean }) {
+  const v = useVoz();
   const linked = classroom.linked;
   const { data: avaliacoes, loading } = useAvaliacoes();
   const { data: tasks } = useTasks(linked && classroom.tokenValid);
@@ -693,10 +703,10 @@ function Deadlines({ wide }: { wide?: boolean }) {
 
   return (
     <section>
-      <SectionHeader title="Próximos prazos" action={<Button variant="text" size="sm" to="/agenda">Ver agenda</Button>} />
+      <SectionHeader title={v('Próximos prazos', 'bombas a caminho')} action={<Button variant="text" size="sm" to="/agenda">Ver agenda</Button>} />
       {loading ? <Skeleton className="h-40" /> : list.length === 0 ? (
         <Card variant="filled" className="rounded-2xl">
-          <Empty icon="event_available" title="Nada nos próximos 14 dias" action={!linked && <Button variant="tonal" size="sm" icon="add_link" to="/agenda">Conectar Classroom</Button>} />
+          <Empty icon="event_available" title={v('Nada nos próximos 14 dias', piada('semPrazo'))} action={!linked && <Button variant="tonal" size="sm" icon="add_link" to="/agenda">Conectar Classroom</Button>} />
         </Card>
       ) : (
         <>

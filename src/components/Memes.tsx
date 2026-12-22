@@ -3,57 +3,65 @@ import { AnimatePresence, m } from 'motion/react';
 import { createPortal } from 'react-dom';
 import { useAulas, useAvaliacoes, useCalendario, useParciais, usePeriod, useTasks } from '../lib/data';
 import { classroom } from '../lib/classroom';
-import { dayGroups, decideDay, linesFor, loadPlans, MEMES, memeSrc, memesFor, planKey, REASONS, reply, SAMPLE, savePlans, say, verdictOf, type Choice, type Seen, type DayDecision, type Facts, type Reason, type Verdict } from '../lib/memes';
+import { aGosto, dayGroups, decideDay, memePool, linesFor, loadPlans, MEMES, memeSrc, memesFor, planKey, REASONS, reply, SAMPLE, savePlans, say, verdictOf, type Choice, type Seen, type DayDecision, type Facts, type Reason, type Verdict } from '../lib/memes';
+import { amar, banir, useAlbum, viu } from '../lib/figurinhas';
 import { memesOn, setVibe, useVibe } from '../lib/vibe';
 import type { Subject } from '../lib/suap';
-import { Button, Card, Chip, cx, EMPHASIZED, Icon, spring } from './ui';
-import { Link } from './Link';
+import { Fill } from './Fill';
+import { Figurinha } from './Figurinha';
+import { Button, Chip, cx, EMPHASIZED, Icon, Segmented, spring, springBouncy } from './ui';
 
-const REEL = Object.keys(MEMES);
+const TOTAL = Object.keys(MEMES).length;
 
-/** Dois memes por vez, trocando em sequência: um entra pela direita enquanto o outro sai. */
-function MemeReel() {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setI((n) => n + 1), 2200);
-    return () => clearInterval(id);
-  }, []);
-  // Cada posição troca numa batida diferente, para as duas não mudarem juntas
-  const slots = [REEL[Math.floor((i + 1) / 2) * 2 % REEL.length], REEL[(Math.floor(i / 2) * 2 + 1) % REEL.length]];
-  return (
-    <div className="flex shrink-0 justify-center gap-3" aria-hidden>
-      {slots.map((id, k) => (
-        <div key={k} className={cx('relative size-28 overflow-hidden rounded-xl bg-black shadow-lg sm:size-32', k === 0 ? '-rotate-3' : 'mt-3 rotate-3')}>
-          <AnimatePresence initial={false}>
-            <m.img key={id} src={memeSrc(id)} alt="" decoding="async"
-              initial={{ x: '100%', opacity: 0.4 }} animate={{ x: 0, opacity: 1 }} exit={{ x: '-100%', opacity: 0.4 }}
-              transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-              className="absolute inset-0 size-full object-cover" />
-          </AnimatePresence>
-        </div>
-      ))}
-    </div>
-  );
-}
+/** Lado a lado no convite: a mesma informação nos dois tons. */
+const EXEMPLOS = [
+  { serio: 'Você possui 12 faltas disponíveis em Estrutura de Dados.', zueira: '12 faltas no bolso. dinheiro parado não rende', meme: 'falte-aula-filho' },
+  { serio: 'É necessário obter nota 84 na próxima etapa.', zueira: 'precisa de 84. não é impossível, é só improvável', meme: 'probabilidade-fe' },
+  { serio: 'Limite de faltas atingido em Banco de Dados.', zueira: 'não. senta lá. presença agora é igual boleto: obrigatória', meme: 'nao-sobrou-nada' },
+];
 
-/** Convite da primeira visita: sair do modo sério e ligar os memes. */
+/** Convite da primeira visita. Em vez de explicar o modo zueira, mostra: a chave troca o tom ali mesmo. */
 export function VibePrompt() {
   const vibe = useVibe();
+  const [zueira, setZueira] = useState(false);
+  const [i, setI] = useState(0);
+  // Alterna sozinho até a pessoa mexer na chave
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (vibe.asked || !auto) return;
+    const id = setInterval(() => setZueira((z) => { if (z) setI((n) => n + 1); return !z; }), 2600);
+    return () => clearInterval(id);
+  }, [vibe.asked, auto]);
+  const ex = EXEMPLOS[i % EXEMPLOS.length];
+
   return (
     <AnimatePresence initial={false}>
       {!vibe.asked && (
-        <m.section key="vibe" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: EMPHASIZED }} className="overflow-hidden">
-          <Card variant="tertiary" className="mb-4 flex flex-col items-center gap-5 overflow-hidden rounded-2xl p-5 sm:flex-row md:p-6">
-            <MemeReel />
-            <div className="min-w-0 flex-1">
-              <p className="text-[22px] leading-7 font-semibold tracking-tight">Quer desativar o modo sério?</p>
-              <p className="mt-1 text-sm opacity-85">o supaco para de falar igual e-mail da coordenação e te diz logo se dá pra faltar a próxima aula. dá pra voltar atrás em Você › Aparência.</p>
-              <div className="mt-4 flex gap-2">
-                <Button icon="celebration" onClick={() => setVibe({ tone: 'zueira', memes: true, asked: true })}>bora</Button>
-                <Button variant="text" onClick={() => setVibe({ asked: true })} className="!text-current">sou sério</Button>
-              </div>
+        <m.section key="vibe" aria-label="Escolha o tom do app" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: EMPHASIZED }} className="overflow-hidden">
+          <div className={cx('relative mb-4 flex min-h-60 flex-col justify-between gap-6 overflow-hidden rounded-2xl p-5 transition-colors duration-500 md:p-7', zueira ? 'bg-tertiary-container text-on-tertiary-container' : 'bg-surface-container')}>
+            <Segmented<'serio' | 'zueira'> value={zueira ? 'zueira' : 'serio'} onChange={(v) => { setAuto(false); setZueira(v === 'zueira'); }} className="self-start"
+              options={[{ value: 'serio', label: 'Sério', icon: 'school' }, { value: 'zueira', label: 'Zueira', icon: 'celebration' }]} />
+            <div className="flex min-h-28 items-center gap-5">
+              <AnimatePresence mode="wait" initial={false}>
+                <m.p key={`${i}${zueira}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.22, ease: EMPHASIZED }}
+                  className={cx('min-w-0 flex-1 text-balance', zueira ? 'text-[26px] leading-[1.1] font-semibold tracking-[-0.02em] md:text-[40px]' : 'text-lg leading-6 text-on-surface-variant md:text-2xl md:leading-8')}>
+                  {zueira ? ex.zueira : ex.serio}
+                </m.p>
+              </AnimatePresence>
+              <AnimatePresence>
+                {zueira && (
+                  <m.div key={ex.meme} initial={{ scale: 0, rotate: 30 }} animate={{ scale: 1, rotate: 5 }} exit={{ scale: 0, rotate: -20 }} transition={springBouncy} className="shrink-0 md:mr-6">
+                    <Figurinha id={ex.meme} alt="" className="size-24 md:size-36" />
+                  </m.div>
+                )}
+              </AnimatePresence>
             </div>
-          </Card>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button icon="celebration" onClick={() => setVibe({ tone: 'zueira', memes: true, asked: true })}>Quero a zueira</Button>
+              <Button variant="text" onClick={() => setVibe({ asked: true })} className="!text-current">Fico no sério</Button>
+              <span className="text-[13px] opacity-75 max-md:hidden">Dá para trocar quando quiser em Você, Aparência.</span>
+            </div>
+          </div>
         </m.section>
       )}
     </AnimatePresence>
@@ -139,12 +147,52 @@ function ScopeMenu({ day, sel, onPick }: { day: DayDecision; sel: number; onPick
 }
 
 /**
+ * O baralho de memes: arraste a carta de cima para qualquer lado (ou toque nela) e a próxima aparece.
+ * As de trás são figurinhas de verdade, então dá para ver o que vem.
+ */
+function Baralho({ atual, fundo, onJogar }: { atual: string; fundo: string[]; onJogar: () => void }) {
+  const lado = useRef(1);
+  const arrastou = useRef(false);
+  const jogar = (dir: number) => { lado.current = dir; onJogar(); };
+  return (
+    <div className="relative size-60 md:size-72 lg:size-80">
+      {fundo.map((id, i) => (
+        <m.div key={i} aria-hidden animate={{ rotate: i ? 9 : -7, x: i ? 14 : -12, y: i ? 8 : 4 }} transition={spring} className="absolute inset-0" style={{ zIndex: -i }}>
+          <Figurinha id={id} alt="" className="size-full brightness-[.55]" />
+        </m.div>
+      ))}
+      <AnimatePresence initial={false}>
+        <m.button key={atual} drag dragSnapToOrigin dragElastic={0.9} dragMomentum={false} whileDrag={{ scale: 1.04, cursor: 'grabbing' }}
+          onDragStart={() => { arrastou.current = true; }}
+          onDragEnd={(_, i) => { if (Math.abs(i.offset.x) > 90 || Math.abs(i.velocity.x) > 500) jogar(Math.sign(i.offset.x) || 1); setTimeout(() => { arrastou.current = false; }); }}
+          onClick={() => { if (!arrastou.current) jogar(lado.current * -1); }}
+          initial={{ scale: 0.9, rotate: -5, opacity: 0 }} animate={{ scale: 1, rotate: 2, opacity: 1, x: 0 }}
+          exit={{ x: lado.current * 420, rotate: lado.current * 28, opacity: 0, transition: { duration: 0.32, ease: 'easeIn' } }} transition={spring}
+          aria-label={`${MEMES[atual]}. Toque ou arraste para ver outro`} className="absolute inset-0 z-10 cursor-grab touch-pan-y">
+          <Figurinha id={atual} className="size-full" />
+        </m.button>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Reacao({ icon, label, on, off, onClick }: { icon: string; label: string; on?: boolean; off?: boolean; onClick: () => void }) {
+  return (
+    <m.button onClick={onClick} disabled={off} aria-label={label} title={label} aria-pressed={on} whileTap={{ scale: 0.8 }} transition={springBouncy}
+      className={cx('state flex size-12 items-center justify-center rounded-full disabled:opacity-50', on && 'bg-current/15')}>
+      <Icon name={icon} size={24} fill={on} />
+    </m.button>
+  );
+}
+
+/**
  * Topo da Hoje no modo zueira: dá para faltar o dia? O veredito vale para todas as aulas do dia
  * (o pior caso manda); dá para trocar o dia e escolher uma matéria só para ver se dá para gazear.
  * Botão direito (ou toque longo) na resposta mostra os outros motivos, do que mais ao que menos pesou.
  */
 export function SkipHero({ subjects, now, holiday }: { subjects: Subject[]; now: Date; holiday?: boolean }) {
   const vibe = useVibe();
+  const gostos = useAlbum();
   const { current } = usePeriod();
   const { data: aulas } = useAulas(current);
   const { data: cal } = useCalendario(current);
@@ -161,16 +209,19 @@ export function SkipHero({ subjects, now, holiday }: { subjects: Subject[]; now:
   const [alt, setAlt] = useState(0);
   const [plans, setPlans] = useState(loadPlans);
   const [debug, setDebug] = useState(false);
-  /** No celular os motivos e a lista por matéria ficam recolhidos até a pessoa pedir. */
-  const [more, setMore] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const [forced, setForced] = useState<{ reason: Reason; line: number; facts?: Facts } | null>(null);
 
   const groups = useMemo(() => dayGroups(subjects, now, holiday), [subjects, now, holiday]);
   const group = groups[Math.min(dayI, groups.length - 1)];
   const day = useMemo(() => (group ? decideDay(group.targets, { subjects, now, aulas, cal, avaliacoes, parciais, tasks }) : null), [group, subjects, now, aulas, cal, avaliacoes, parciais, tasks]);
 
-  if (vibe.tone !== 'zueira' || !day || !group) return null;
   const memes = memesOn(vibe);
+  const mostrado = useRef<string | null>(null);
+  useEffect(() => { if (memes && mostrado.current) viu(mostrado.current); });
+
+  if (vibe.tone !== 'zueira' || !day || !group) return null;
+  const gosto = { ...gostos, palavrao: vibe.palavrao };
   const single = sel >= 0 ? day.decisions[Math.min(sel, day.decisions.length - 1)] : null;
   const decision = single ?? day.pivot;
   const verdict = forced ? verdictOf(forced.reason) : single ? single.verdict : day.verdict;
@@ -182,11 +233,15 @@ export function SkipHero({ subjects, now, holiday }: { subjects: Subject[]; now:
   const view = forced ?? (altFactor ? { reason: altFactor.reason, line: roll } : null);
   const viewFacts = forced ? forced.facts ?? SAMPLE : decision.facts;
   const said = view
-    ? say(decision, now, view.line + roll, seen, view.reason, viewFacts, forced ? verdictOf(view.reason) : verdictOf(view.reason))
-    : say(decision, now, roll, seen);
+    ? say(decision, now, view.line + roll, seen, view.reason, viewFacts, verdictOf(view.reason), gosto)
+    : say(decision, now, roll, seen, undefined, undefined, undefined, gosto);
+  mostrado.current = said.meme;
+  // As duas cartas de trás são as próximas que podem sair
+  const fundo = aGosto(memePool(view?.reason ?? decision.main, verdict), gosto).filter((id) => id !== said.meme && !seen.memes.includes(id)).slice(0, 2);
   const scope = single ? [single.target] : group.targets;
   const keys = scope.map(planKey);
   const plan = keys.every((k) => plans[k] === plans[keys[0]]) ? plans[keys[0]] : undefined;
+  const linha = plan && !view ? reply(plan, verdict, keys[0]) : said.line;
   const { facts } = decision;
   const when = group.when;
 
@@ -215,7 +270,13 @@ export function SkipHero({ subjects, now, holiday }: { subjects: Subject[]; now:
     setAlt((n) => (n + 1) % (others.length + 1));
   };
 
-  const fold = !more && 'max-sm:hidden';
+  const compartilhar = async () => {
+    setEnviando(true);
+    try {
+      const { compartilharFigurinha } = await import('../lib/compartilhar');
+      await compartilharFigurinha({ meme: said.meme, titulo: h.tag, frase: linha, cor: verdict });
+    } finally { setEnviando(false); }
+  };
 
   return (
     <div>
@@ -228,98 +289,96 @@ export function SkipHero({ subjects, now, holiday }: { subjects: Subject[]; now:
         <ScopeMenu day={day} sel={sel} onPick={pickScope} />
       </div>
 
-      {/* No celular: miniatura do meme ao lado da resposta, e o resto embaixo. Em telas maiores, meme à esquerda e texto à direita. */}
-      <div className={cx('grid gap-x-3 gap-y-2 overflow-hidden rounded-2xl p-3 sm:flex sm:flex-row sm:gap-0 sm:p-0', memes ? 'grid-cols-[6.5rem_minmax(0,1fr)]' : 'grid-cols-1', h.box)} onContextMenu={explore}>
-        {memes && (
-          <button onClick={another} aria-label="Outra resposta" className="relative row-span-2 size-[6.5rem] shrink-0 overflow-hidden rounded-xl bg-black sm:size-auto sm:w-[42%] sm:max-w-80 sm:rounded-none">
+      <section aria-label="Posso faltar?" onContextMenu={explore} className={cx('relative overflow-hidden rounded-t-2xl rounded-b-sm p-5 md:p-8', h.box)}>
+        {/* O cartão enche com as faltas já gastas na matéria que decide */}
+        <Fill value={facts.limit ? facts.used / facts.limit : 0} className="opacity-10" />
+        <div className={cx('relative grid gap-x-10 gap-y-7', memes && 'md:grid-cols-[minmax(0,1fr)_auto] md:items-center')}>
+          <div className="flex min-w-0 flex-col">
+            <p className="text-sm font-semibold">
+              {forced ? `prévia da situação: ${forced.reason}` : altFactor ? `outro motivo, ${alt} de ${others.length}: ${altFactor.label}` : single ? `gazear ${single.target.subject.name}, ${when} às ${single.target.item.start}?` : `faltar ${when} inteiro?`}
+            </p>
+            {/* O veredito cai na tela como um carimbo */}
             <AnimatePresence mode="popLayout" initial={false}>
-              <m.img key={said.meme + sel + dayI} src={memeSrc(said.meme)} alt={MEMES[said.meme]} decoding="async"
-                initial={{ opacity: 0, scale: 1.1, rotate: 2 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0 }} transition={spring}
-                className="size-full object-cover sm:h-full sm:max-h-80 sm:object-contain" />
+              <m.h2 key={verdict + dayI + sel} initial={{ scale: 1.5, opacity: 0, rotate: 3 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={{ type: 'spring', stiffness: 520, damping: 26 }}
+                className="mt-1 origin-left text-[clamp(4.25rem,11.5vw,10rem)] leading-[0.82] font-bold tracking-[-0.06em] [word-spacing:-0.08em] max-md:pb-1">
+                {h.tag}
+              </m.h2>
             </AnimatePresence>
-          </button>
-        )}
-        <div className="max-sm:contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-col sm:gap-3 sm:p-5 md:p-6">
-          <div className="flex min-w-0 items-center gap-2 self-end text-sm font-medium sm:self-auto">
-            <span className="rounded-full bg-white/50 px-2.5 py-0.5 dark:bg-black/25">{forced ? 'prévia' : altFactor ? 'outro motivo' : h.tag}</span>
-            <span className="min-w-0 truncate opacity-80">
-              {forced ? `situação: ${forced.reason}` : single ? `gazear ${single.target.subject.name}, ${when} às ${single.target.item.start}?` : `faltar ${when} inteiro?`}
-            </span>
+            <AnimatePresence mode="wait" initial={false}>
+              <m.p key={linha + alt} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18, ease: EMPHASIZED }}
+                className="mt-5 min-h-[3.4em] max-w-[36rem] text-[21px] leading-[1.2] font-semibold tracking-[-0.01em] text-pretty md:mt-7 md:text-[28px]">
+                {linha}
+              </m.p>
+            </AnimatePresence>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              {forced || altFactor ? (
+                <Button variant="tonal" icon="close" onClick={reset}>voltar à resposta</Button>
+              ) : plan ? (
+                <>
+                  <span className="flex items-center gap-2 text-[15px] font-semibold"><Icon name={plan === 'faltar' ? 'weekend' : 'school'} size={22} fill />{plan === 'faltar' ? 'você vai faltar' : 'você vai pra aula'}</span>
+                  <Button variant="text" onClick={() => choose(null)} className="!text-current">mudei de ideia</Button>
+                </>
+              ) : (
+                <>
+                  <Button icon="weekend" onClick={() => choose('faltar')}>vou faltar</Button>
+                  <Button variant="tonal" icon="school" onClick={() => choose('aula')}>vou pra aula</Button>
+                </>
+              )}
+              {!memes && !plan && <Button variant="text" icon="refresh" onClick={() => another()} className="!text-current">outra</Button>}
+            </div>
           </div>
 
-          <AnimatePresence mode="wait" initial={false}>
-            <m.p key={said.line + String(plan) + alt} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2, ease: EMPHASIZED }}
-              className="self-start text-[19px] leading-6 font-semibold tracking-tight sm:self-auto sm:text-[24px] sm:leading-8 md:text-[30px] md:leading-9">
-              {plan && !view ? reply(plan, verdict, keys[0]) : said.line}
-            </m.p>
-          </AnimatePresence>
-
-          {altFactor && (
-            <p className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-white/45 px-3 py-2 text-sm dark:bg-black/25">
-              <Icon name="troubleshoot" size={18} />
-              <span>motivo {alt} de {others.length}: <b className="font-semibold">{altFactor.label}</b></span>
-              <span className="tabular opacity-75">peso {altFactor.weight > 0 ? '+' : ''}{altFactor.weight}{decision.main === altFactor.reason ? ' · foi o escolhido' : ' · não foi o escolhido'}</span>
-              <span className="opacity-60">· botão direito para o próximo</span>
-            </p>
+          {memes && (
+            <div className="flex flex-col items-center gap-4 md:mr-4">
+              <Baralho atual={said.meme} fundo={fundo} onJogar={another} />
+              <div className="flex items-center gap-1">
+                <Reacao icon="thumb_down" label="Sem graça: não mostrar mais" on={gostos.nao.includes(said.meme)} onClick={() => { banir(said.meme); another(); }} />
+                <Reacao icon="favorite" label="Amei: mostrar mais" on={gostos.amei.includes(said.meme)} onClick={() => amar(said.meme)} />
+                <Reacao icon="ios_share" label="Mandar no grupo" onClick={compartilhar} off={enviando} />
+                <Reacao icon="refresh" label="Outro meme" onClick={() => another()} />
+              </div>
+            </div>
           )}
+        </div>
+      </section>
 
-          {!forced && !altFactor && (single || day.decisions.length === 1 ? (
-            <>
-              {/* Os motivos de verdade por trás da resposta */}
-              <ul className={cx('col-span-full flex flex-wrap gap-1.5', fold)}>
-                {decision.factors.slice(0, 6).map((f) => (
-                  <li key={f.reason} className="flex items-center gap-1 rounded-full bg-white/45 px-2.5 py-1 text-xs font-medium dark:bg-black/25">
-                    {f.weight !== 0 && <Icon name={f.weight > 0 ? 'check' : 'priority_high'} size={14} weight={600} />}{f.label}
-                  </li>
-                ))}
-              </ul>
-              <p className={cx('col-span-full text-sm opacity-80 tabular', fold)}>
-                {facts.used} de {facts.limit} faltas usadas
-                {decision.verdict !== 'estourou' && <> · faltando essa ({facts.cost} {facts.cost === 1 ? 'aula' : 'aulas'}) {facts.after < 0 ? `estoura em ${-facts.after}` : `sobram ${facts.after}`}</>}
-              </p>
-            </>
-          ) : (
-            // Dia todo: o veredito de cada matéria, com o motivo que mais pesa em cada uma
-            <ul className={cx('col-span-full flex flex-col gap-1.5', fold)}>
-              {day.decisions.map((d, i) => (
-                <li key={planKey(d.target)}>
-                  <button onClick={() => pickScope(i)} className="state flex w-full items-center gap-2.5 rounded-xl bg-white/45 px-3 py-2 text-left text-sm dark:bg-black/25">
-                    <span className={cx('size-2.5 shrink-0 rounded-full', HERO[d.verdict].dot)} />
-                    <span className="min-w-0 flex-1 truncate"><b className="font-semibold">{short(d.target.subject.name)}</b> <span className="opacity-75">· {d.target.item.start} · {d.factors[0]?.label}</span></span>
-                    <span className="shrink-0 font-medium">{HERO[d.verdict].tag}</span>
-                  </button>
+      {/* Por que essa resposta: no dia todo, o veredito de cada matéria; numa só, o que pesou */}
+      <div className="mt-1 overflow-hidden rounded-t-sm rounded-b-2xl bg-surface-container">
+        {single || day.decisions.length === 1 ? (
+          <div className="p-4 md:px-8 md:py-5">
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">
+              {decision.factors.slice(0, 6).map((f) => (
+                <li key={f.reason} className="flex items-center gap-1.5">
+                  <Icon name={f.weight > 0 ? 'check' : f.weight < 0 ? 'priority_high' : 'info'} size={18} weight={600} className={f.weight > 0 ? 'text-success' : f.weight < 0 ? 'text-error' : 'text-on-surface-variant'} />{f.label}
                 </li>
               ))}
             </ul>
-          ))}
-
-          <div className="col-span-full mt-auto flex flex-wrap items-center gap-2 sm:pt-1">
-            {forced || altFactor ? (
-              <Button size="sm" variant="tonal" icon="close" onClick={reset}>voltar à resposta</Button>
-            ) : plan ? (
-              <>
-                <span className="flex items-center gap-1.5 rounded-full bg-white/45 px-3 py-1.5 text-sm font-medium dark:bg-black/25">
-                  <Icon name={plan === 'faltar' ? 'weekend' : 'school'} size={18} fill />{plan === 'faltar' ? 'você vai faltar' : 'você vai pra aula'}
-                </span>
-                <Button variant="text" size="sm" onClick={() => choose(null)} className="!text-current">mudei de ideia</Button>
-              </>
-            ) : (
-              <>
-                <Button size="sm" icon="weekend" onClick={() => choose('faltar')}>vou faltar</Button>
-                <Button size="sm" variant="tonal" icon="school" onClick={() => choose('aula')}>vou pra aula</Button>
-                {/* No celular, tocar no meme já troca a resposta */}
-                <Button size="sm" variant="text" icon="refresh" onClick={another} className={cx('!text-current', memes && 'max-sm:hidden')}>outra</Button>
-              </>
-            )}
-            <span className="flex-1" />
-            {!forced && !altFactor && (
-              <button onClick={() => setMore(!more)} aria-expanded={more} aria-label={more ? 'Esconder os motivos' : 'Ver os motivos'} className="state flex size-9 items-center justify-center rounded-full sm:hidden">
-                <Icon name="expand_more" size={22} className={cx('transition-transform duration-300 ease-emphasized', more && 'rotate-180')} />
-              </button>
-            )}
-            <button onClick={() => setDebug(true)} aria-label="Ver como a decisão foi tomada" title="Ver como a decisão foi tomada. Botão direito na resposta mostra os outros motivos." className={cx('state flex size-9 items-center justify-center rounded-full', fold)}><Icon name="troubleshoot" size={20} /></button>
-            <Link to={`/disciplinas/${decision.target.subject.code}`} label={`Abrir ${decision.target.subject.name}`} className={cx('state flex size-9 items-center justify-center rounded-full', fold)}><Icon name="arrow_outward" size={20} /></Link>
+            <p className="mt-3 text-sm text-on-surface-variant tabular">
+              {facts.used} de {facts.limit} faltas usadas
+              {decision.verdict !== 'estourou' && <>; faltando essa ({facts.cost} {facts.cost === 1 ? 'aula' : 'aulas'}), {facts.after < 0 ? `estoura em ${-facts.after}` : `sobram ${facts.after}`}</>}
+            </p>
           </div>
+        ) : (
+          <ul className="grid divide-outline-variant/50 max-md:divide-y md:auto-cols-fr md:grid-flow-col md:divide-x">
+            {day.decisions.map((d, i) => (
+              <li key={planKey(d.target)}>
+                <button onClick={() => pickScope(i)} className="state flex h-full w-full items-start gap-3 px-5 py-3.5 text-left md:px-6 md:py-4">
+                  <span className={cx('mt-1.5 size-3 shrink-0 rounded-full', HERO[d.verdict].dot)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{d.target.subject.name}</span>
+                    <span className="block truncate text-[13px] text-on-surface-variant">{d.target.item.start}, {d.factors[0]?.label}</span>
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold">{HERO[d.verdict].tag}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex items-center justify-end gap-1 border-t border-outline-variant/50 px-2 py-1">
+          <Button variant="text" size="sm" icon="troubleshoot" onClick={() => setDebug(true)}>como eu decidi</Button>
+          {single && <Button variant="text" size="sm" icon="arrow_outward" to={`/disciplinas/${decision.target.subject.code}`}>abrir matéria</Button>}
+          {memes && <Button variant="text" size="sm" icon="style" to="/figurinhas">{`álbum ${gostos.vistas.length}/${TOTAL}`}</Button>}
         </div>
       </div>
 

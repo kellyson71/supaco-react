@@ -1,5 +1,6 @@
 // Cor dinâmica do Material 3: gera todo o esquema de cores a partir de uma cor semente.
 import { useSyncExternalStore } from 'react';
+import { mudou, sincronizar } from './sync';
 import {
   argbFromHex, Blend, hexFromArgb, Hct, MaterialDynamicColors as C, TonalPalette, type DynamicColor, type DynamicScheme,
   SchemeExpressive, SchemeFidelity, SchemeMonochrome, SchemeNeutral, SchemeTonalSpot, SchemeVibrant,
@@ -117,7 +118,9 @@ export function paletteOf(prefs: Prefs, dark: boolean): Palette | null {
 const SHAPE = { round: 1, soft: 0.6, sharp: 0.22 };
 const TEXT = { sm: 0.94, md: 1, lg: 1.08 };
 /** Teto de saturação das cores das matérias: [claro, escuro]. */
-const CHROMA = { soft: [28, 20], normal: [48, 32], vivid: [72, 48] };
+const CHROMA = { soft: [22, 14], normal: [36, 24], vivid: [60, 42] };
+/** Saturação dos contêineres no modo claro. */
+const CLARO = 20;
 /** Sem cor, as matérias se distinguem pelo tom de cinza: [cor, contêiner] de cada uma, no claro e no escuro. */
 const GRAYS = {
   light: [[25, 92], [35, 88], [45, 84], [30, 90], [40, 86], [50, 82]],
@@ -125,10 +128,14 @@ const GRAYS = {
 };
 const STATUS = ['success', 'warning'];
 
-/** Cores das matérias e de status, harmonizadas com a semente (M3 "custom colors"). */
+/**
+ * Cores das matérias e de status. As das matérias andam só pelo lado frio da roda, do verde ao malva, com um coral
+ * de acento: amarelo e laranja escurecem para oliva e marrom e brigam com os azuis. Os nomes são os que as matérias
+ * em cache já usam; `yellow` hoje é folha e `orange`, coral.
+ */
 const CUSTOM: Record<string, string> = {
-  pink: '#e8457a', teal: '#1f9e8a', yellow: '#e8a712', lilac: '#8a6cf0', orange: '#ef7a2f', sky: '#2f8fe0',
-  success: '#2f9e41', warning: '#e0a000',
+  pink: '#b05c9c', teal: '#1d97a8', yellow: '#5c9e4c', lilac: '#8a6fe0', orange: '#dd6f63', sky: '#4a84dc',
+  success: '#2f9e41', warning: '#e8872a',
 };
 
 const ROLES: Record<string, DynamicColor> = {
@@ -192,10 +199,28 @@ export function buildVars(seedHexValue: string, dark: boolean, prefs: Prefs = DE
   const vars: Record<string, string> = {};
   for (const [name, role] of Object.entries(ROLES)) vars[`--md-${name}`] = hexFromArgb(role.getArgb(scheme));
 
+  // Com semente verde, o M3 de 2025 joga o terciário para o amarelo-oliva. Aqui ele fica na vizinhança da semente
+  // (60° adiante na roda, como no M3 original): verde ganha um azul-petróleo, amarelo ganha um verde.
+  const tertiary = !pal && !mono && scheme.tertiaryPalette.hue > 70 && scheme.tertiaryPalette.hue < 130
+    ? TonalPalette.fromHueAndChroma((Hct.fromInt(source).hue + 60) % 360, 28) : scheme.tertiaryPalette;
+  if (tertiary !== scheme.tertiaryPalette) {
+    const tons = dark ? { '': 80, 'on-': 20, c: 30, 'on-c': 90 } : { '': 38, 'on-': 100, c: 90, 'on-c': 14 };
+    vars['--md-tertiary'] = hexFromArgb(tertiary.tone(tons['']));
+    vars['--md-on-tertiary'] = hexFromArgb(tertiary.tone(tons['on-']));
+    vars['--md-tertiary-container'] = hexFromArgb((dark ? tertiary : TonalPalette.fromHueAndChroma(tertiary.hue, CLARO)).tone(tons.c));
+    vars['--md-on-tertiary-container'] = hexFromArgb(tertiary.tone(tons['on-c']));
+  }
+
+  if (!dark && !pal && !mono) {
+    // No claro o contêiner terciário também sai saturado demais em algumas sementes (o roxo vira rosa-choque)
+    const c = Hct.fromInt(argbFromHex(vars['--md-tertiary-container']));
+    vars['--md-tertiary-container'] = hexFromArgb(Hct.from(c.hue, Math.min(c.chroma, CLARO), Math.max(c.tone, 88)).toInt());
+  }
+
   if (dark) {
     // O M3 de 2025 deixa alguns contêineres claros mesmo no escuro (o terciário, e os outros conforme o estilo e o contraste):
     // viram blocos pastel no meio da tela escura. Aqui todos descem para um tom escuro da própria cor.
-    const palettes = { primary: scheme.primaryPalette, secondary: scheme.secondaryPalette, tertiary: scheme.tertiaryPalette, error: scheme.errorPalette };
+    const palettes = { primary: scheme.primaryPalette, secondary: scheme.secondaryPalette, tertiary, error: scheme.errorPalette };
     for (const [name, p] of Object.entries(palettes)) {
       if (Hct.fromInt(argbFromHex(vars[`--md-${name}-container`])).tone <= 50) continue;
       vars[`--md-${name}-container`] = hexFromArgb(p.tone(prefs.contrast ? 24 : 30));
@@ -233,7 +258,7 @@ export function buildVars(seedHexValue: string, dark: boolean, prefs: Prefs = DE
       p = gray;
       [color, container] = status ? (dark ? [name === 'success' ? 90 : 70, name === 'success' ? 32 : 24] : [name === 'success' ? 30 : 50, name === 'success' ? 90 : 84]) : GRAYS[dark ? 'dark' : 'light'][i];
     } else {
-      const hct = Hct.fromInt(Blend.harmonize(argbFromHex(hex), source));
+      const hct = Hct.fromInt(status ? argbFromHex(hex) : Blend.harmonize(argbFromHex(hex), source));
       // Saturação limitada para as cores não brigarem com o tema (mais contida no escuro)
       const cap = CHROMA[status || subjects === 'none' ? 'normal' : subjects][dark ? 1 : 0];
       p = TonalPalette.fromHueAndChroma(hct.hue, Math.min(hct.chroma, cap));
@@ -241,7 +266,9 @@ export function buildVars(seedHexValue: string, dark: boolean, prefs: Prefs = DE
     }
     vars[`--c-${name}`] = hexFromArgb(p.tone(color));
     vars[`--c-${name}-on`] = hexFromArgb(p.tone(dark ? 20 : 100));
-    vars[`--c-${name}-container`] = hexFromArgb(p.tone(container));
+    // No claro, um contêiner com a saturação inteira fica neon
+    const suave = dark || (status ? mono : subjects === 'none') || subjects === 'vivid' ? p : TonalPalette.fromHueAndChroma(p.hue, Math.min(p.chroma, CLARO));
+    vars[`--c-${name}-container`] = hexFromArgb(suave.tone(container));
     vars[`--c-${name}-on-container`] = hexFromArgb(p.tone(dark ? 90 + shift / 2 : 10));
   });
 
@@ -256,7 +283,7 @@ export function buildVars(seedHexValue: string, dark: boolean, prefs: Prefs = DE
 /** As três cores principais de uma combinação, para as miniaturas da tela de aparência. */
 export function swatch(seed: string, dark: boolean, style: Style = 'tonal') {
   const scheme = new SCHEMES[style](Hct.fromInt(argbFromHex(seedHex(seed))), dark, 0, '2025');
-  return { primary: hexFromArgb(C.primary.getArgb(scheme)), secondary: hexFromArgb(C.secondaryContainer.getArgb(scheme)), tertiary: hexFromArgb(C.tertiary.getArgb(scheme)) };
+  return { primary: hexFromArgb(C.primary.getArgb(scheme)), secondary: hexFromArgb(C.secondaryContainer.getArgb(scheme)), tertiary: buildVars(seedHex(seed), dark, { ...DEFAULT_PREFS, style })['--md-tertiary'] };
 }
 
 // ---------- Estado persistido ----------
@@ -321,6 +348,7 @@ export function applyTheme() {
 
 function set(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* storage bloqueado */ }
+  mudou('aparencia');
   // Transição suave de cores ao trocar o tema
   document.documentElement.classList.add('theme-anim');
   applyTheme();
@@ -342,6 +370,34 @@ export function setCustomColor(dark: boolean, key: 'bg' | 'fg' | 'error' | 0 | 1
   const next: Palette = typeof key === 'number' ? { ...cur, accents: cur.accents.map((c, i) => (i === key ? hex : c)) as Palette['accents'] } : { ...cur, [key]: hex };
   setPref('custom', { ...state.prefs.custom, [k]: next });
 }
+
+// ---------- Aparência junto com a conta (lib/sync.ts) ----------
+
+type Aparencia = { mode?: Mode; seed?: string; prefs?: Partial<Prefs> };
+
+/** Só o que difere do padrão: quem nunca mexeu em nada não ocupa nada. */
+function diferencas(): Aparencia | undefined {
+  const prefs = Object.fromEntries((Object.keys(DEFAULT_PREFS) as (keyof Prefs)[])
+    .filter((k) => JSON.stringify(state.prefs[k]) !== JSON.stringify(DEFAULT_PREFS[k])).map((k) => [k, state.prefs[k]])) as Partial<Prefs>;
+  const out: Aparencia = {
+    ...(state.mode !== 'dark' && { mode: state.mode }),
+    ...(state.seed !== SEEDS[0].id && { seed: state.seed }),
+    ...(Object.keys(prefs).length > 0 && { prefs }),
+  };
+  return Object.keys(out).length ? out : undefined;
+}
+
+sincronizar('aparencia', {
+  ler: diferencas,
+  aplicar: (a: Aparencia) => {
+    try {
+      localStorage.setItem(K.mode, a.mode ?? 'dark');
+      localStorage.setItem(K.seed, a.seed ?? SEEDS[0].id);
+      localStorage.setItem(K.prefs, JSON.stringify({ ...DEFAULT_PREFS, ...a.prefs }));
+    } catch { /* storage bloqueado */ }
+    applyTheme();
+  },
+});
 
 media?.addEventListener('change', () => { if (state.mode === 'system') applyTheme(); });
 

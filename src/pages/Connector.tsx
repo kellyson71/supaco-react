@@ -131,7 +131,7 @@ export function Connector() {
           <Card className="rounded-2xl p-5">
             <p className="mb-2 flex items-center gap-2 text-base font-medium"><Icon name="lock" size={20} className="text-primary" />Sua senha</p>
             <p className="text-sm text-on-surface-variant">
-              A senha vai direto para o SUAP. O Supaco não guarda nada em banco de dados: a sessão fica cifrada no app onde você conectou.
+              A senha vai direto para o SUAP. O conector não guarda nada em banco de dados: a sessão fica cifrada no app onde você conectou.
               Se marcar <B>Manter conectado</B>, a senha vai junto, cifrada, para entrar de novo quando a sessão do SUAP vencer.
               Para desconectar, remova o conector no app.
             </p>

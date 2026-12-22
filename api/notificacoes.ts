@@ -2,15 +2,18 @@
 // Quem chama prova quem é com o próprio token do SUAP (Authorization: Bearer ...).
 //
 //   GET  /api/notificacoes?limite=20&antes=<id>   página da lista (da mais nova para a mais antiga)
+//        &prefs=<versao>                          e as preferências, se forem mais novas que essa versão
 //   GET  /api/notificacoes?op=config              chave pública do push e se o servidor confere o SUAP sozinho
 //   POST /api/notificacoes                        grava novidades que o app viu {avisos: Aviso[]} e manda o push
 //   POST /api/notificacoes?op=lidas               marca como lidas {ids?: number[]} (sem ids: todas)
+//   POST /api/notificacoes?op=prefs               guarda as preferências que mudaram {base: versao, dados}
 //   POST /api/notificacoes?op=inscrever           guarda a inscrição de push deste navegador
 //   POST /api/notificacoes?op=desinscrever        apaga a inscrição {endpoint}
 //   POST /api/notificacoes?op=conta               liga a conferência pelo servidor {password, manter, retrato}
 //   POST /api/notificacoes?op=sair                desliga a conferência e apaga a sessão guardada
 import { TIPOS, type Aviso, type Retrato } from '../src/lib/novidades.js';
-import { desinscrever, inscrever, inserir, listar, marcarLidas, removerConta, salvarConta, temConta } from './_lib/db.js';
+import { validarPreferencias } from '../src/lib/preferencias.js';
+import { desinscrever, inscrever, inserir, listar, marcarLidas, removerConta, salvarConta, salvarPreferencias, temConta } from './_lib/db.js';
 import { autenticar, matriculaDe } from './_lib/quem.js';
 import { chavePublica, enviar } from './_lib/push.js';
 import { seal } from './_lib/seal.js';
@@ -42,6 +45,9 @@ export function validar(raw: unknown): Aviso[] | null {
   return out;
 }
 
+/** Versão vinda de fora: inteiro que cabe na coluna, ou 0. */
+const inteiro = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n > 0 && n < 2 ** 31 - 1 ? n : 0; };
+
 async function body(request: Request): Promise<Record<string, unknown>> {
   try { const b = await request.json(); return b && typeof b === 'object' ? b : {}; } catch { return {}; }
 }
@@ -57,9 +63,10 @@ export async function GET(request: Request) {
 
   const limite = Math.min(50, Math.max(1, Number(url.searchParams.get('limite')) || 20));
   const antes = Number(url.searchParams.get('antes')) || undefined;
-  const { itens, naoLidas } = await listar(who, limite + 1, antes);
+  const versao = url.searchParams.get('prefs');
+  const { itens, naoLidas, prefs } = await listar(who, limite + 1, antes, versao === null ? undefined : inteiro(versao));
   const pagina = itens.slice(0, limite);
-  return ok({ itens: pagina, naoLidas, proximo: itens.length > limite ? pagina[pagina.length - 1].id : null });
+  return ok({ itens: pagina, naoLidas, proximo: itens.length > limite ? pagina[pagina.length - 1].id : null, ...(versao === null ? {} : { prefs }) });
 }
 
 export async function POST(request: Request) {
@@ -80,6 +87,11 @@ export async function POST(request: Request) {
       const ids = Array.isArray(b.ids) ? b.ids.map(Number).filter(Number.isSafeInteger).slice(0, 200) : undefined;
       await marcarLidas(who, ids);
       return ok({ ok: true });
+    }
+    case 'prefs': {
+      const dados = validarPreferencias(b.dados);
+      if (!dados) return bad('Preferências em formato inválido.');
+      return ok(await salvarPreferencias(who, dados, inteiro(b.base)));
     }
     case 'inscrever': {
       const sub = b as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };

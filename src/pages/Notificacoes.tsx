@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { session } from '../lib/api';
-import { carregarMais, desligarConta, desligarPush, estadoPush, ligarConta, ligarPush, marcarLidas, useConfigAvisos, useNotificacoes, type EstadoPush, type Notificacao } from '../lib/avisos';
+import { alternarTipo, carregarMais, desligarConta, desligarPush, estadoPush, ligarConta, ligarPush, marcarLidas, useConfigAvisos, useNotificacoes, useTiposPush, type EstadoPush, type Notificacao } from '../lib/avisos';
 import { relativeDay, time, timeAgo } from '../lib/dates';
 import { loadSnapshot } from '../lib/news';
-import { Button, Card, cx, Empty, Icon, SectionHeader, Skeleton, Switch, Tap, TextField, TopTitle } from '../components/ui';
+import { piada } from '../lib/graca';
+import { useVoz } from '../lib/vibe';
+import { Button, Card, Chip, cx, Empty, Icon, SectionHeader, Skeleton, Switch, Tap, TextField, TopTitle } from '../components/ui';
 
 const ICONE: Record<Notificacao['tipo'], { icon: string; cls: string }> = {
   nota: { icon: 'grade', cls: 'bg-primary text-on-primary' },
@@ -22,6 +24,7 @@ const dia = (iso: string) => {
 
 export function Notificacoes() {
   const { data, error, loading, refresh } = useNotificacoes();
+  const v = useVoz();
   const [maisCarregando, setMaisCarregando] = useState(false);
   // O que chegou sem ser lido fica destacado enquanto a tela está aberta, mesmo depois de marcado como lido
   const [novas, setNovas] = useState<Set<number> | null>(null);
@@ -64,7 +67,7 @@ export function Notificacoes() {
             </div>
           ) : !data?.itens.length ? (
             <Card className="rounded-2xl">
-              <Empty icon="notifications" title="Nenhuma notificação ainda">
+              <Empty icon="notifications" title={v('Nenhuma notificação ainda', piada('semAviso'))}>
                 Quando sair nota nova, mudar a situação de uma matéria ou chegar mensagem no SUAP, aparece aqui.
               </Empty>
             </Card>
@@ -116,14 +119,21 @@ function Item({ n, nova }: { n: Notificacao; nova: boolean }) {
 }
 
 const PUSH_TEXTO: Record<EstadoPush, string> = {
-  'ligado': 'Nota nova, situação final da matéria e falta no limite',
+  'ligado': 'Chegam mesmo com o Supaco fechado',
   'desligado': 'Receba as novidades importantes mesmo fora do Supaco',
   'bloqueado': 'Bloqueadas neste navegador: libere nas configurações do site',
   'ios-instalar': 'No iPhone, instale o Supaco antes: Compartilhar › Adicionar à Tela de Início',
   'sem-suporte': 'Este navegador não recebe notificações',
 };
 
+/** Na ordem do que costuma importar mais. */
+const TIPOS_AVISO: { tipo: Notificacao['tipo']; label: string }[] = [
+  { tipo: 'nota', label: 'Nota nova' }, { tipo: 'final', label: 'Prova final' }, { tipo: 'situacao', label: 'Aprovação ou reprovação' },
+  { tipo: 'limite', label: 'Limite de faltas' }, { tipo: 'falta', label: 'Falta lançada' }, { tipo: 'mensagem', label: 'Mensagem no SUAP' },
+];
+
 function Ajustes() {
+  const tipos = useTiposPush();
   const { data: config } = useConfigAvisos();
   const [push, setPush] = useState<EstadoPush | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -170,6 +180,16 @@ function Ajustes() {
         </div>
         {podePush && <Switch on={push === 'ligado'} onChange={(v) => !ocupado && trocarPush(v)} label="Notificações neste aparelho" />}
       </div>
+
+      {config?.vapid && (
+        <div className="rounded-sm bg-surface-container px-4 py-4">
+          <p className="text-base">O que vira aviso</p>
+          <p className="text-sm text-on-surface-variant">A lista guarda tudo. Aqui você escolhe só o que toca no celular.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {TIPOS_AVISO.map(({ tipo, label }) => <Chip key={tipo} label={label} icon={ICONE[tipo].icon} selected={tipos.includes(tipo)} onClick={() => alternarTipo(tipo)} />)}
+          </div>
+        </div>
+      )}
 
       <div className="rounded-sm bg-surface-container px-4 py-3">
         <div className="flex min-h-12 items-center gap-4">

@@ -2,7 +2,7 @@
 // As chaves VAPID ficam no Vercel (VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY); sem elas, nada é enviado.
 import * as webpush from 'web-push';
 import type { Aviso } from '../../src/lib/novidades.js';
-import { inscricoes, removerInscricao } from './db.js';
+import { inscricoes, removerInscricao, tiposPush } from './db.js';
 
 let configured: boolean | null = null;
 function ready(): boolean {
@@ -31,10 +31,13 @@ export function payload(avisos: Aviso[]) {
 
 /** Envia para todos os navegadores da matrícula. Devolve quantos receberam. */
 export async function enviar(matricula: string, avisos: Aviso[], exceto?: string | null): Promise<number> {
-  const importantes = avisos.filter((a) => a.push);
-  if (!importantes.length || !ready()) return 0;
+  if (!avisos.length || !ready()) return 0;
+  const [todas, tipos] = await Promise.all([inscricoes(matricula), tiposPush(matricula)]);
+  const subs = todas.filter((s) => s.endpoint !== exceto);
+  // Quem escolheu os tipos recebe só esses; sem escolha, vale o padrão (`push`)
+  const importantes = avisos.filter((a) => (tipos ? tipos.includes(a.tipo) : a.push));
+  if (!importantes.length || !subs.length) return 0;
   const body = JSON.stringify(payload(importantes));
-  const subs = (await inscricoes(matricula)).filter((s) => s.endpoint !== exceto);
   const results = await Promise.all(subs.map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 24 * 3600, urgency: 'high' });

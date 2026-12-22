@@ -9,7 +9,9 @@ import { classroom, connectClassroom } from '../lib/classroom';
 import { onSessionChange, session } from '../lib/api';
 import { clearCache, refreshAll } from '../lib/store';
 import { buildVars, DEFAULT_PREFS, FAMILIES, resetTheme, SEEDS, seedHex, setCustomColor, setMode, setPref, setSeed, STYLES, swatch, useThemeState, type Mode, type Palette, type Prefs } from '../lib/theme';
-import { setVibe, useVibe } from '../lib/vibe';
+import { memesOn, setVibe, useVibe } from '../lib/vibe';
+import { useAlbum } from '../lib/figurinhas';
+import { MEMES } from '../lib/memes';
 import { shareSite, useInstall } from '../lib/hooks';
 import { Button, Card, Chip, CountUp, cx, EMPHASIZED, Icon, Item, SectionHeader, Segmented, Skeleton, spring, Stagger, Switch, Tap } from '../components/ui';
 import { Fill } from '../components/Fill';
@@ -72,6 +74,7 @@ export function Me() {
             <Tile to="/servidores" icon="badge" label="Servidores" sub="Cargo, remuneração e viagens" />
             <Tile to="/conector" icon="cable" label="Conector" sub="Usar no Claude, ChatGPT e outros" />
             <PessoalTile />
+            <AlbumTile />
             <Tile onClick={share} icon="share" label="Compartilhar" sub={shareMsg || 'Mande para a turma'} />
             <Tile href={SUAP_URL} icon="open_in_new" label="Abrir o SUAP" sub="suap.ifrn.edu.br" />
             {canInstall && <Tile onClick={install} icon="install_mobile" label="Instalar o app" sub="Direto na tela inicial" />}
@@ -475,8 +478,11 @@ function Appearance() {
               <Segmented<'serio' | 'zueira'> value={vibe.tone} onChange={(tone) => setVibe({ tone, asked: true, ...(tone === 'zueira' && !vibe.asked ? { memes: true } : {}) })}
                 options={[{ value: 'serio', label: 'Sério', icon: 'school' }, { value: 'zueira', label: 'Zueira', icon: 'celebration' }]} />
             </Setting>
-            <Setting icon="image" label="Memes" hint={vibe.tone === 'serio' ? 'Disponível no modo zueira' : 'A resposta do “posso faltar?” vem com meme'} off={vibe.tone === 'serio'}>
+            <Setting icon="image" label="Memes" hint={vibe.tone === 'serio' ? 'Disponível no modo zueira' : 'No “posso faltar?”, nas matérias e nas férias'} off={vibe.tone === 'serio'}>
               <Switch on={vibe.tone === 'zueira' && vibe.memes} onChange={(memes) => setVibe({ memes })} label="Mostrar memes" />
+            </Setting>
+            <Setting icon="forum" label="Palavrão" hint="Deixa passar os memes que têm um escrito" off={!memesOn(vibe)}>
+              <Switch on={memesOn(vibe) && vibe.palavrao} onChange={(palavrao) => setVibe({ palavrao })} label="Permitir palavrão" />
             </Setting>
           </Group>
 
@@ -653,6 +659,14 @@ function ClassroomRow() {
 }
 
 /** Só aparece para o dono do painel pessoal (a API responde 404 para qualquer outra conta). */
+/** Só existe para quem ligou os memes. */
+function AlbumTile() {
+  const vibe = useVibe();
+  const { vistas } = useAlbum();
+  if (!memesOn(vibe)) return null;
+  return <Tile to="/figurinhas" icon="style" label="Álbum de figurinhas" sub={`${vistas.length} de ${Object.keys(MEMES).length} na coleção`} />;
+}
+
 function PessoalTile() {
   const { data } = usePessoalProbe();
   if (!data) return null;

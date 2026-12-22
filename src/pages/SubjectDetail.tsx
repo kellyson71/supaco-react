@@ -1,6 +1,6 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAulas, useDisciplinas, useParciais, usePeriod } from '../lib/data';
-import { absenceLevel, currentAverage, FINAL_MIN, gradeTone, hasPartial, neededFinal, officialGrades, passPlan, PASS, weightsFor } from '../lib/grades';
+import { absenceLevel, currentAverage, FINAL_MIN, gradeTone, hasPartial, neededFinal, officialGrades, outlook, passPlan, PASS, weightsFor } from '../lib/grades';
 import { WEEKDAYS } from '../lib/schedule';
 import { back } from '../lib/router';
 import { aulaMatchesSubject, subjectTone, type Aula, type Parcial, type Subject } from '../lib/suap';
@@ -11,8 +11,13 @@ import { Turma } from '../components/Turma';
 import { LessonSheet } from '../components/LessonSheet';
 import { SemesterTrack } from '../components/SemesterTrack';
 import { Fill } from '../components/Fill';
+import { Figurinha } from '../components/Figurinha';
+import { reacao } from '../lib/graca';
+import { useAlbum, viu } from '../lib/figurinhas';
+import { aGosto } from '../lib/memes';
+import { memesOn, useVibe } from '../lib/vibe';
 import { AnimatePresence, m } from 'motion/react';
-import { Button, Card, CountUp, cx, EMPHASIZED, Empty, Icon, IconButton, Item, levelColor, SectionHeader, Skeleton, Stagger } from '../components/ui';
+import { Button, Card, CountUp, cx, EMPHASIZED, Empty, Icon, IconButton, Item, levelColor, SectionHeader, Skeleton, springBouncy, Stagger } from '../components/ui';
 
 export function SubjectDetail({ code }: { code: string }) {
   const { period } = usePeriod();
@@ -38,12 +43,33 @@ function Detail({ s }: { s: Subject }) {
 
   return (
     <Stagger className="grid grid-cols-1 gap-x-4 gap-y-8 xl:grid-cols-12 xl:gap-y-10">
-      <Item className="xl:col-span-12"><Hero s={s} parciais={parciais} /></Item>
+      <Item className="xl:col-span-12"><Hero s={s} parciais={parciais} /><Comentario s={s} /></Item>
       <Item className="xl:col-span-7"><Grades s={s} parciais={parciais} /></Item>
       <Item className="xl:col-span-5"><Absences s={s} /></Item>
       <Item className="xl:col-span-12"><Turma code={s.code} /></Item>
       <Item className="xl:col-span-12"><History s={s} /></Item>
     </Stagger>
+  );
+}
+
+/** No modo zueira, o app comenta a situação da matéria. */
+function Comentario({ s }: { s: Subject }) {
+  const vibe = useVibe();
+  const { nao } = useAlbum();
+  const { memes, frase } = reacao(s, outlook(s));
+  const [meme] = aGosto(memes, { amei: [], nao, palavrao: vibe.palavrao });
+  const mostra = memesOn(vibe);
+  useEffect(() => { if (mostra) viu(meme); }, [mostra, meme]);
+  if (vibe.tone !== 'zueira') return null;
+  return (
+    <div className="mt-1 flex items-center gap-5 rounded-2xl bg-surface-container px-5 py-4 md:px-8">
+      {mostra && (
+        <m.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: -6 }} transition={{ ...springBouncy, delay: 0.25 }} className="-mt-9 shrink-0">
+          <Figurinha id={meme} className="size-24 md:size-28" />
+        </m.div>
+      )}
+      <p className="text-xl leading-[1.2] font-semibold tracking-[-0.01em] text-balance md:text-2xl">{frase}</p>
+    </div>
   );
 }
 

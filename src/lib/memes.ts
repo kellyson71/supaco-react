@@ -21,7 +21,21 @@ export const MEMES: Record<string, string> = {
   'quem-nao-arrisca': 'quem não arrisca não petisca', 'nao-ha-razoes-pra-sorrir': 'não há razões pra sorrir', 'eu-faria-esse-acordo': 'eu faria esse acordo',
 };
 
-const hash = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+/** Memes com palavrão escrito na imagem: dá para desligar em Aparência. */
+const PALAVRAO = ['caralho', 'senhor-cinema', 'como-vou-me-adaptar'];
+/** O gosto da pessoa: o que ela favoritou, o que achou sem graça e se aceita palavrão. */
+export type Gosto = { amei: string[]; nao: string[]; palavrao: boolean };
+
+/** Tira o que a pessoa não quer ver e traz as favoritas para a frente. Se não sobrar nada, só o palavrão continua fora. */
+export function aGosto(ids: string[], g?: Gosto): string[] {
+  if (!g) return ids;
+  const limpos = g.palavrao ? ids : ids.filter((id) => !PALAVRAO.includes(id));
+  const ok = limpos.filter((id) => !g.nao.includes(id));
+  const lista = ok.length ? ok : limpos.length ? limpos : ['reflita'];
+  return [...lista.filter((id) => g.amei.includes(id)), ...lista.filter((id) => !g.amei.includes(id))];
+}
+
+export const hash = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const plural = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
 
 // ---------- Próximas aulas ----------
@@ -246,6 +260,9 @@ const em = (d: number | null) => (d === 0 ? 'no mesmo dia' : d === 1 ? 'no dia s
 
 const LINES: Record<Reason, Line[]> = {
   folga: [
+    (f) => `${f.left} faltas livres. isso é praticamente um plano de férias`,
+    () => 'pode. se perguntarem, você tava com dor de barriga. é sempre dor de barriga',
+    () => 'falta. mas pelo menos dorme, não vai ficar no celular até a hora que a aula acabaria',
     (f) => `pode. ${f.left} faltas sobrando, tá rico`,
     () => 'falta aí. ninguém vai notar, nem você notava quando ia',
     () => 'a cama venceu por w.o.',
@@ -254,21 +271,25 @@ const LINES: Record<Reason, Line[]> = {
     () => 'pode faltar sim. eu não vi nada',
   ],
   sobra: [
+    (f) => `${f.left} faltas e só ${f.remaining} aulas. você zerou o jogo e ainda tá andando pelo mapa`,
     (f) => `restam ${f.remaining} aulas e você tem ${f.left} faltas. dá pra sumir até o fim. não tô recomendando, tô informando`,
     (f) => `${f.left} faltas pra ${f.remaining} aulas. matematicamente você já pode ir embora`,
     () => 'dá pra faltar o resto do semestre e ainda passar por frequência. o sistema tem falhas',
   ],
   'reta-final': [
+    () => 'as faltas vencem junto com o semestre, igual iogurte. consome',
     () => 'falta não acumula pro semestre que vem. gasta',
     (f) => `${plural(f.weeksLeft ?? 0, 'semana', 'semanas')} pro fim e ${f.left} faltas sobrando. vai levar pra onde?`,
     () => 'fim de semestre com falta sobrando. ir pra aula é quase desperdício',
   ],
   'nota-boa': [
+    (f) => `média ${Math.round(f.avg!)}. a turma agradece se você faltar, sobe a autoestima geral`,
     (f) => `média ${Math.round(f.avg!)} e falta sobrando. vai faltar por esporte`,
     (f) => `com média ${Math.round(f.avg!)} você vai pra aula fazer o quê, humilhar?`,
     (f) => `média ${Math.round(f.avg!)}. pode faltar, o professor até descansa`,
   ],
   cansado: [
+    (f) => `${f.dayLessons} aulas hoje. tem gente que cumpre pena menor`,
     (f) => `${f.dayLessons} aulas no dia. uma a menos é autocuidado`,
     (f) => `${f.dayLessons} aulas no mesmo dia. faltar uma é questão de saúde pública`,
     (f) => `${f.dayLessons} aulas. quem montou esse horário te odeia, revida`,
@@ -285,17 +306,20 @@ const LINES: Record<Reason, Line[]> = {
     () => 'pode, mas sem nota nenhuma você tá apostando no escuro',
   ],
   'nota-baixa': [
+    (f) => `média ${Math.round(f.avg!)}. sua cama te apoia, mas ela não corrige prova`,
     (f) => `média ${Math.round(f.avg!)}. você não tá em posição de faltar, tá em posição de sentar na frente`,
     (f) => `com ${Math.round(f.avg!)} de média, essa aula é o que te separa da prova final`,
     (f) => `falta até sobra. o que não sobra é nota: média ${Math.round(f.avg!)}`,
     (f) => `média ${Math.round(f.avg!)} e querendo faltar. a audácia`,
   ],
   prova: [
+    (f) => `avaliação ${em(f.examIn)}. é hoje que ele fala "prestem atenção nisso aqui"`,
     (f) => `tem avaliação ${em(f.examIn)}. se faltar, a revisão vai ser na base da oração`,
     (f) => `avaliação ${em(f.examIn)}. vai que o professor solta um "isso cai"`,
     (f) => `avaliação ${em(f.examIn)} e você pensando em faltar. corajoso`,
   ],
   limite: [
+    (f) => `dá, e sobra ${f.after}. a partir daí qualquer gripe é reprovação`,
     (f) => (f.after === 0 ? 'se faltar essa, zera. última ficha do fliperama' : `falta essa e sobra ${f.after}. vida no fio da navalha`),
     (f) => `falta e fica com ${f.after}. depois não vem chorar`,
     (f) => `sobra ${f.after} se faltar. o você do futuro vai te odiar`,
@@ -307,6 +331,7 @@ const LINES: Record<Reason, Line[]> = {
     (f) => `${f.used} faltas com ${pct(f.progress)}% do semestre. calma, não é corrida`,
   ],
   'duas-seguidas': [
+    () => 'faltou a última. já tem gente sentando na sua cadeira',
     () => 'faltou a última também. duas seguidas já é sumiço',
     () => 'você faltou a última. mais uma e o professor acha que você trancou',
     () => 'segunda falta seguida. a turma já tá fazendo bolão se você volta',
@@ -316,6 +341,7 @@ const LINES: Record<Reason, Line[]> = {
     (f) => `${f.cost} aulas seguidas, ${f.cost} faltas numa tacada. pensa`,
   ],
   precisa: [
+    (f) => `precisa de ${f.need} na ${f.needSigla}. o colega que te passa cola também faltou`,
     (f) => `precisa de ${f.need} na ${f.needSigla} pra fechar 60. e quer faltar. ousado`,
     (f) => `tá precisando de ${f.need} na ${f.needSigla}. a aula é meio que o tutorial`,
     (f) => `${f.need} na ${f.needSigla} não vem de graça. vai pra aula`,
@@ -329,15 +355,18 @@ const LINES: Record<Reason, Line[]> = {
     (f) => `"${f.task}" vence nesse dia. só avisando`,
   ],
   'aula-unica': [
+    () => 'uma aula só. você gasta mais tempo procurando a meia',
     () => 'única aula do dia. vai sair de casa só pra isso?',
     () => 'uma aula só. a passagem custa mais que o aprendizado',
     () => 'se arrumar todo pra uma aula. pensa na logística',
   ],
   cedo: [
+    (f) => `${f.start}. nessa hora nem o professor sabe a matéria`,
     (f) => `aula às ${f.start}. isso nem deveria ser legal`,
     (f) => `${f.start} da manhã. seu corpo vai, sua alma fica na cama`,
   ],
   sextou: [
+    () => 'sexta-feira. a chamada vai ser você e o ventilador',
     () => 'última de sexta. o professor também não quer estar lá',
     () => 'sexta nesse horário. a sala vai estar vazia de qualquer jeito',
   ],
@@ -354,12 +383,15 @@ const LINES: Record<Reason, Line[]> = {
     (f) => `sequência de ${f.streak} dias. o duolingo ficaria orgulhoso. não estraga`,
   ],
   zerou: [
+    () => 'não. nem atestado de óbito resolve, teriam que lançar no suap',
+    () => 'suas faltas acabaram antes do semestre. gestão de recursos: insuficiente',
     () => 'não. senta lá. presença agora é igual boleto: obrigatória',
     () => 'acabou o crédito. se faltar reprova e eu vou rir',
     () => 'zero faltas sobrando. gastou tudo, agora aguenta',
     (f) => `nem pensa. ${f.name} já te deu todas as chances que tinha`,
   ],
   estourou: [
+    (f) => `${plural(-f.left, 'falta', 'faltas')} acima. o professor já fala de você no passado`,
     (f) => `${plural(-f.left, 'falta', 'faltas')} além do limite. speedrun de reprovação any%`,
     () => 'você já passou do limite. tá indo por esporte agora',
     (f) => `limite? ficou ${-f.left} pra trás. vai lá ver se o professor esquece`,
@@ -440,20 +472,20 @@ export function pickFresh<T>(list: T[], start: number, avoid: T[] = []): T {
 export type Seen = { memes: string[]; lines: string[] };
 
 /** Embaralha bem um número: sem isso, dias e códigos próximos caem sempre nas mesmas posições. */
-const mix = (n: number) => {
+export const mix = (n: number) => {
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
   return (n ^ (n >>> 16)) >>> 0;
 };
 
 /** Frase e meme da decisão. `roll` troca por outra opção (botão "outra"), fugindo das já vistas. */
-export function say(d: Decision, now: Date, roll = 0, seen: Seen = { memes: [], lines: [] }, reason: Reason = d.main, facts: Facts = d.facts, verdict: Verdict = d.verdict): { line: string; meme: string } {
+export function say(d: Decision, now: Date, roll = 0, seen: Seen = { memes: [], lines: [] }, reason: Reason = d.main, facts: Facts = d.facts, verdict: Verdict = d.verdict, gosto?: Gosto): { line: string; meme: string } {
   const day = Math.floor(now.getTime() / 86_400_000);
   const lines = linesFor(reason, facts);
   const tomorrow = d.target.daysAhead === 1 && (reason === 'folga' || reason === 'sobra');
-  const pool = memePool(reason, verdict, tomorrow);
+  const pool = aGosto(memePool(reason, verdict, tomorrow), gosto);
   // A primeira escolha fica entre os memes do próprio motivo; ao trocar, o resto do clima entra
-  const own = REASON_MEMES[reason].length + (tomorrow && verdict === 'pode' ? 1 : 0);
+  const own = Math.min(pool.length, REASON_MEMES[reason].length + (tomorrow && verdict === 'pode' ? 1 : 0));
   const h = mix(day * 7919 + hash(d.target.subject.code + reason) + roll * 104729);
   return { line: pickFresh(lines, mix(h + 1) % lines.length, seen.lines), meme: pickFresh(pool, h % Math.max(1, own), seen.memes) };
 }
@@ -464,12 +496,12 @@ export type Choice = 'faltar' | 'aula';
 
 const REPLIES: Record<Choice, Record<'pode' | 'depende' | 'nao', string[]>> = {
   faltar: {
-    pode: ['boa. descansa, guerreiro', 'decisão tomada, sem culpa', 'anotado. a falta no suap vem depois, a paz vem agora'],
+    pode: ['fechado. põe o celular no silencioso e some', 'boa. descansa, guerreiro', 'decisão tomada, sem culpa', 'anotado. a falta no suap vem depois, a paz vem agora'],
     depende: ['corajoso. depois a gente conversa', 'tá bom. sem julgamento (com julgamento)', 'você que sabe. eu avisei, tá no print'],
     nao: ['coragem não te falta. falta vai faltar', 'ok. vou deixando o meme da reprovação separado', 'respeito a ousadia. não a decisão'],
   },
   aula: {
-    pode: ['podia faltar e vai. exemplo de cidadão. chato, mas exemplo', 'aluno modelo. ninguém gosta, mas ok', 'vai lá. senta no fundo pelo menos'],
+    pode: ['vai mesmo podendo faltar. tem crush nessa turma, né', 'podia faltar e vai. exemplo de cidadão. chato, mas exemplo', 'aluno modelo. ninguém gosta, mas ok', 'vai lá. senta no fundo pelo menos'],
     depende: ['sábio. chato, mas sábio', 'escolha de adulto. parabéns, eu acho', 'boa. o você do futuro agradece'],
     nao: ['é o mínimo', 'não tinha escolha mesmo, mas valeu a atitude', 'isso. leva caderno dessa vez'],
   },
