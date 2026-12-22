@@ -44,15 +44,15 @@ export function Chamada({ s, ate = FATO }: { s: string; ate?: number }) {
 }
 
 /** Conta de `de` até `ate` e para em cima da batida. */
-export function Conta({ de = 0, ate, batidas = 3, reta }: { de?: number; ate: number; batidas?: number; reta?: boolean }) {
+export function Conta({ de = 0, ate, batidas = 3, atraso = 0, reta }: { de?: number; ate: number; batidas?: number; atraso?: number; reta?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const pronta = useBatida() === PRONTA;
   useEffect(() => {
     const el = ref.current!, mostra = (v: number) => { el.textContent = Math.round(v).toLocaleString('pt-BR'); };
     if (pronta) { mostra(ate); return; }
-    const ctl = animate(de, ate, { duration: em(batidas), ease: reta ? 'linear' : [0.2, 0.6, 0.2, 1], onUpdate: mostra });
+    const ctl = animate(de, ate, { duration: em(batidas), delay: atraso, ease: reta ? 'linear' : [0.2, 0.6, 0.2, 1], onUpdate: mostra });
     return () => ctl.stop();
-  }, [de, ate, batidas, reta, pronta]);
+  }, [de, ate, batidas, atraso, reta, pronta]);
   return <span ref={ref} className="tabular">{de}</span>;
 }
 

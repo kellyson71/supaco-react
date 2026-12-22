@@ -23,12 +23,14 @@ export type PremioDeProfessor = {
 };
 const LIMITE = 6;
 /** Os troféus das aulas que já têm professor viram prêmio dele, com um título que serve para qualquer pessoa. */
-const DOS_TROFEUS: Record<string, { titulo: string; medida: string; peso: number }> = {
-  fantasma: { titulo: 'Gasparzinho', medida: 'aulas registradas', peso: 8.6 },
-  espera: { titulo: 'A nota vem aí', medida: 'dias sem a nota sair', peso: 8.5 },
-  reprise: { titulo: 'Lá vamos nós de novo', medida: 'a mesma aula no diário', peso: 8 },
-  extra: { titulo: 'Dois empregos', medida: 'aulas além do previsto', peso: 7 },
+const DOS_TROFEUS: Record<string, { titulo: string; medida: string; peso: number; fala: (t: Trofeu) => [serio: string, zueira: string] }> = {
+  fantasma: { titulo: 'Gasparzinho', medida: 'aulas no diário', peso: 8.6, fala: () => ['As outras ficaram sem registro.', 'o resto é lenda'] },
+  espera: { titulo: 'A nota vem aí', medida: 'dias de espera', peso: 8.5, fala: () => ['Foi a nota que mais demorou.', 'confia'] },
+  reprise: { titulo: 'Replay', medida: 'a mesma aula', peso: 8, fala: (t) => [corta(t.medida), `${corta(t.medida)}, de novo`] },
+  extra: { titulo: 'Dois empregos', medida: 'aulas a mais', peso: 7, fala: () => ['Passou do previsto.', 'e o adicional, sai quando?'] },
 };
+/** O conteúdo da aula pode ser um parágrafo; aqui cabe uma linha. */
+const corta = (s: string) => (s.length <= 32 ? s : `${s.slice(0, 32).replace(/\s+\S*$/, '')}…`);
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const dm = (iso: string) => { const d = parseDay(iso)!; return `${d.getDate()} de ${MESES[d.getMonth()]}`; };
 const maior = <T,>(l: T[], n: (x: T) => number): T | undefined => [...l].sort((a, b) => n(b) - n(a))[0];
@@ -70,49 +72,50 @@ export function professoresPremiados(dados: DadosRetro, trofeus: Trofeu[]): Prem
     if (lote && dias(lote) >= 4) {
       const n = dias(lote), pior = maior(lote, (l) => l.atraso)!, ultimo = x.lancadas.filter((l) => l.aula.id < lote[0].aula.id).pop();
       const silencio = ultimo ? entre(ultimo.ate, lote[0].de) : 0;
-      const atrasada = pior.atraso >= 3 ? `A mais antiga era de ${dm(pior.aula.data)}, pelo menos ${pior.atraso} dias antes.` : 'Foram registrados um atrás do outro.';
-      dar(9.4 + Math.min(1, n / 20), 'mutirao', 'Mutirão do diário', 'fogo', x, n, 'dias de aula lançados de uma vez', silencio >= 21 ? `Foram uns ${silencio} dias sem lançar nada. ${atrasada}` : atrasada,
-        silencio >= 21 ? `sumiu do diário por uns ${silencio} dias e voltou com tudo pronto` : 'sentou, estralou os dedos e resolveu a vida', { icone: 'bolt', linha: linha(x, (l) => l.lote === lote[0].lote) });
+      dar(9.4 + Math.min(1, n / 20), 'mutirao', 'Mutirão', 'fogo', x, n, 'dias lançados juntos', pior.atraso >= 3 ? `O mais antigo esperou ${pior.atraso}+ dias.` : 'Foram lançados em seguida.',
+        silencio >= 21 ? `sumiu ${silencio} dias e voltou com tudo` : 'sentou e resolveu a vida', { icone: 'bolt', linha: linha(x, (l) => l.lote === lote[0].lote) });
     }
     const cedo = x.lancadas.filter((l) => l.atraso <= -3), longe = maior(cedo, (l) => -l.atraso);
-    if (longe) dar(9.6 + Math.min(0.9, cedo.length / 10), 'futuro', 'Direto do futuro', 'limite', x, new Set(cedo.map((l) => l.aula.data)).size, cedo.length === 1 ? 'aula lançada antes de acontecer' : 'aulas lançadas antes de acontecer',
-      `A de ${dm(longe.aula.data)} já estava no diário pelo menos ${-longe.atraso} dias antes.`, `a aula de ${dm(longe.aula.data)} já estava no diário uns ${-longe.atraso} dias antes. passa os números da mega`, { icone: 'schedule', linha: linha(x, (l) => l.atraso <= -3) });
+    if (longe) dar(9.6 + Math.min(0.9, cedo.length / 10), 'futuro', 'Vidente', 'limite', x, new Set(cedo.map((l) => l.aula.data)).size, cedo.length === 1 ? 'aula antes da hora' : 'aulas antes da hora',
+      `A de ${dm(longe.aula.data)} entrou ${-longe.atraso}+ dias antes.`, 'passa os números da mega', { icone: 'schedule', linha: linha(x, (l) => l.atraso <= -3) });
     const tarde = maior(x.lancadas, (l) => l.atraso);
-    if (tarde && tarde.atraso >= 10) dar(8.8 + Math.min(0.5, tarde.atraso / 200), 'atraso', 'Diário retroativo', 'espera', x, `${tarde.atraso}+`, 'dias para lançar uma aula', `A aula de ${dm(tarde.aula.data)} só entrou no diário em ${dm(tarde.dia)} ou depois.`, 'lembrou da aula igual a gente lembra de senha antiga', { icone: 'hourglass_empty', linha: linha(x, (l) => l === tarde) });
+    if (tarde && tarde.atraso >= 10) dar(8.8 + Math.min(0.5, tarde.atraso / 200), 'atraso', 'Retroativo', 'espera', x, `${tarde.atraso}+`, 'dias de atraso', `Foi a aula de ${dm(tarde.aula.data)}.`, 'lembrou igual senha antiga', { icone: 'hourglass_empty', linha: linha(x, (l) => l === tarde) });
   });
   const pontuais = turmas.filter((x) => x.lancadas.length >= 10).map((x) => ({ x, n: x.lancadas.filter((l) => Math.abs(l.atraso) <= 1).length })).filter(({ x, n }) => n / x.lancadas.length >= 0.9);
   const relogio = maior(pontuais, ({ x, n }) => n / x.lancadas.length + n / 1000);
-  if (relogio) dar(8.2, 'pontual', 'Relógio suíço', 'presenca', relogio.x, `${relogio.n}/${relogio.x.lancadas.length}`, 'registros feitos em dia', 'Foi quem manteve o diário mais em dia.', 'a aula acaba e o diário já está pronto. assusta', { icone: 'target', linha: linha(relogio.x, (l) => Math.abs(l.atraso) <= 1) });
+  if (relogio) dar(8.2, 'pontual', 'Relógio suíço', 'presenca', relogio.x, `${relogio.n}/${relogio.x.lancadas.length}`, 'aulas em dia', 'Foi o diário mais em dia.', 'isso já é dom', { icone: 'target', linha: linha(relogio.x, (l) => Math.abs(l.atraso) <= 1) });
 
   // ---------- O que está escrito nele ----------
   trofeus.forEach((t) => {
     const d = DOS_TROFEUS[t.id];
-    if (d && t.professor) lista.push({ ...d, id: t.id, medalha: t.id, nome: t.professor.nome, foto: t.professor.foto, valor: t.valor, serio: t.id === 'reprise' ? `${t.medida} foi o conteúdo mais repetido.` : t.serio, zueira: t.id === 'reprise' ? `${t.medida}. copiou, colou e chamou de aula` : t.zueira, onde: t.onde ?? '' });
+    if (!d || !t.professor) return;
+    const { fala, ...premio } = d, [serio, zueira] = fala(t);
+    lista.push({ ...premio, id: t.id, medalha: t.id, nome: t.professor.nome, foto: t.professor.foto, valor: t.valor, serio, zueira, onde: t.onde ?? '' });
   });
   const noDia = (x: Turma, dia: number) => [...x.porDia.keys()].filter((d) => parseDay(d)?.getDay() === dia).sort();
   const domingo = maior(turmas, (x) => noDia(x, 0).length), domingos = domingo ? noDia(domingo, 0) : [];
-  if (domingo && domingos.length) dar(8.7, 'domingo', 'Domingou', 'sabado', domingo, domingos.length, domingos.length === 1 ? 'aula com data de domingo' : 'aulas com data de domingo', `${domingos.length === 1 ? 'Foi' : 'A primeira foi'} em ${dm(domingos[0])}.`, `${dm(domingos[0])}, domingo. alguém foi?`);
+  if (domingo && domingos.length) dar(8.7, 'domingo', 'Domingou', 'sabado', domingo, domingos.length, domingos.length === 1 ? 'aula no domingo' : 'aulas no domingo', `${domingos.length === 1 ? 'Foi' : 'A primeira foi'} em ${dm(domingos[0])}.`, `${dm(domingos[0])}. alguém foi?`);
   const cheio = (x: Turma) => Math.max(0, ...x.porDia.values()), infinita = maior(turmas, cheio);
   if (infinita && cheio(infinita) >= 6) {
     const dia = [...infinita.porDia].find(([, n]) => n === cheio(infinita))![0];
-    dar(7.8, 'infinita', 'Aula infinita', 'maratona', infinita, cheio(infinita), 'aulas num dia só', `Todas com a data de ${dm(dia)}.`, `${dm(dia)}: começou a aula e simplesmente não parou`);
+    dar(7.8, 'infinita', 'Aula infinita', 'maratona', infinita, cheio(infinita), 'aulas num dia só', `Foi em ${dm(dia)}.`, 'começou e não parou mais');
   }
   const django = maior(turmas.map((x) => ({ x, n: new Set(x.aulas.filter((a) => /\bdjango\b/i.test(a.conteudo ?? '')).map((a) => a.data)).size })), (y) => y.n);
-  if (django && django.n >= 3) dar(7.5, 'django', 'Embaixada do Django', 'django', django.x, django.n, 'aulas com Django', 'O framework apareceu o ano todo.', 'o D é mudo. as aulas, não');
+  if (django && django.n >= 3) dar(7.5, 'django', 'Só Django', 'django', django.x, django.n, 'aulas de Django', 'Apareceu o ano todo.', 'o D é mudo, a aula não');
   const sabado = maior(turmas, (x) => noDia(x, 6).length);
-  if (sabado && noDia(sabado, 6).length >= 3) dar(6, 'sabado', 'Escala 6x1', 'sabado', sabado, noDia(sabado, 6).length, 'sábados com aula', 'Foi quem mais deu aula no sábado.', 'o fim de semana pediu demissão');
+  if (sabado && noDia(sabado, 6).length >= 3) dar(6, 'sabado', 'Escala 6x1', 'sabado', sabado, noDia(sabado, 6).length, 'sábados com aula', 'Foi quem mais usou o sábado.', 'fim de semana pra quê?');
   // Quem escreve muito e quem escreve pouco, em relação às outras matérias da pessoa
   const escritas = turmas.filter((x) => x.registros >= 8).sort((a, b) => b.letras - a.letras);
   if (escritas.length >= 3) {
     const meio = escritas[Math.floor(escritas.length / 2)].letras, ultima = escritas[escritas.length - 1];
-    if (escritas[0].letras >= 40 && escritas[0].letras >= meio * 1.4) dar(5.5, 'escritor', 'Romance no diário', 'assunto', escritas[0], escritas[0].letras, 'letras por aula, em média', 'Foi o diário mais detalhado.', 'o diário de classe já dá um livro');
-    if (ultima.letras <= 25 && ultima.letras <= meio * 0.75) dar(6.5, 'poucas', 'Poucas palavras', 'sumico', ultima, ultima.letras, 'letras por aula, em média', 'Foi o diário mais resumido.', 'escreveu o mínimo e entrou na moita');
+    if (escritas[0].letras >= 40 && escritas[0].letras >= meio * 1.4) dar(5.5, 'escritor', 'Textão', 'assunto', escritas[0], escritas[0].letras, 'letras por aula', 'Foi o diário mais detalhado.', 'já dá pra publicar');
+    if (ultima.letras <= 25 && ultima.letras <= meio * 0.75) dar(6.5, 'poucas', 'Poucas palavras', 'sumico', ultima, ultima.letras, 'letras por aula', 'Foi o diário mais resumido.', 'escreveu e correu');
   }
   const provas = maior(turmas, (x) => x.provas), arquivos = maior(turmas, (x) => x.materiais);
-  if (provas && provas.provas >= 5) dar(5.8, 'provas', 'Valendo nota', 'limite', provas, provas.provas, 'avaliações na mesma matéria', 'Foi quem mais marcou avaliação.', 'respirou, já é avaliação');
-  if (arquivos && arquivos.materiais >= 8) dar(5.2, 'materiais', 'Pasta infinita', 'assunto', arquivos, arquivos.materiais, `materiais no ${inst.sistema}`, 'Foi quem mais publicou material.', 'o pendrive não aguentou, foi tudo pro sistema');
+  if (provas && provas.provas >= 5) dar(5.8, 'provas', 'Valendo nota', 'limite', provas, provas.provas, 'avaliações', 'Foi quem mais avaliou.', 'respirou, é prova');
+  if (arquivos && arquivos.materiais >= 8) dar(5.2, 'materiais', 'Pasta infinita', 'assunto', arquivos, arquivos.materiais, 'materiais', 'Foi quem mais publicou.', 'o pendrive pediu arrego');
   const horas = maior(turmas, (x) => x.s.workloadDone);
-  if (horas && horas.s.workloadDone >= 40) dar(3, 'horas', 'Banco de horas', 'extra', horas, `${Math.round((horas.s.workloadDone * inst.minutosAula) / 60)}h`, 'de aula no diário', 'Foi quem mais registrou horas.', 'o diário já pode pedir hora extra');
+  if (horas && horas.s.workloadDone >= 40) dar(3, 'horas', 'Banco de horas', 'extra', horas, `${Math.round((horas.s.workloadDone * inst.minutosAula) / 60)}h`, 'de aula', 'Foi quem mais registrou horas.', 'já pode pedir música');
 
   // O prêmio mais forte de cada um; e cada prêmio sai uma vez, a não ser como "também"
   const nomes = new Set<string>(), ids = new Set<string>();
