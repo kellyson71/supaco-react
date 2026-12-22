@@ -7,6 +7,15 @@ import { TONES } from '../lib/tones';
 import { WEEKDAYS } from '../lib/schedule';
 import { isoDay, parseDay } from '../lib/dates';
 import { back } from '../lib/router';
+import { session } from '../lib/api';
+import { compartilharCartao } from '../lib/compartilhar';
+import { useRetro } from '../lib/retro-dados';
+import { prepararTrilha } from '../lib/trilha';
+import { useNow } from '../lib/hooks';
+import { contarAcao } from '../lib/uso';
+import { useVoz } from '../lib/vibe';
+import type { Cena } from '../lib/retro';
+import { Stories } from '../components/Stories';
 import { PresenceCalendar } from '../components/PresenceCalendar';
 import { Button, Card, CountUp, cx, EMPHASIZED, Empty, Icon, IconButton, Ring, Shape, Skeleton, type ShapeName } from '../components/ui';
 
@@ -20,7 +29,7 @@ export function Retrospective() {
   const days = useMemo(() => (aulas ? presenceByDay(aulas) : []), [aulas]);
 
   useEffect(() => {
-    if (!r || r.presence < 0.85 || sessionStorage.getItem('supaco:retro-confetti')) return;
+    if (!r || r.presence < 0.85 || window.location.hash === '#assistir' || sessionStorage.getItem('supaco:retro-confetti')) return;
     sessionStorage.setItem('supaco:retro-confetti', '1');
     import('canvas-confetti').then(({ default: confetti }) => confetti({ particleCount: 120, spread: 80, origin: { y: 0.3 }, disableForReducedMotion: true }));
   }, [r]);
@@ -31,10 +40,8 @@ export function Retrospective() {
         <IconButton icon="arrow_back" label="Voltar" onClick={() => back('/voce')} />
         <span className="text-sm font-medium text-on-surface-variant">Você</span>
       </div>
-      <header className="mb-6">
-        <p className="text-sm font-medium text-on-surface-variant">Semestre {current?.label ?? ''} · até agora</p>
-        <h1 className="text-[36px] leading-[44px] font-semibold tracking-tight md:text-[57px] md:leading-[64px]">Sua retrospectiva</h1>
-      </header>
+      <Capa />
+      <h2 className="mt-10 mb-4 text-2xl font-semibold tracking-tight">{current?.label ?? 'O semestre'} em números</h2>
 
       {loading || !subjects ? <Skeleton className="h-96 rounded-3xl" /> : !r || r.lessons === 0 ? (
         <Card className="rounded-2xl"><Empty icon="history_edu" title="Ainda não há aulas lançadas">Assim que os professores lançarem as aulas no SUAP, sua retrospectiva aparece aqui.</Empty></Card>
@@ -118,6 +125,42 @@ export function Retrospective() {
   );
 }
 
+/** A capa da retrospectiva do ano: o ano gigante e o botão de assistir. `/retrospectiva#assistir` já abre tocando. */
+function Capa() {
+  const now = useNow(60 * 60_000);
+  const v = useVoz();
+  const { data: eu } = useEu();
+  const { ano, cenas } = useRetro(now);
+  // A história não muda no meio: se chegar dado novo, vale para a próxima vez
+  const [tocando, setTocando] = useState<Cena[] | null>(null);
+  const [pediu, setPediu] = useState(() => window.location.hash === '#assistir');
+  useEffect(() => {
+    if (!pediu || !cenas) return;
+    setTocando(cenas);
+    setPediu(false);
+    history.replaceState(history.state, '', window.location.pathname);
+  }, [pediu, cenas]);
+  // A música desce junto com a capa, para o play já começar com som
+  useEffect(() => { if (cenas) void prepararTrilha(); }, [cenas]);
+  const nome = eu ? eu.primeiro_nome || eu.nome_usual.split(' ')[0] : '';
+  if (cenas === null || !ano) return <h1 className="text-[36px] leading-[44px] font-semibold tracking-tight md:text-[57px] md:leading-[64px]">Sua retrospectiva</h1>;
+
+  return (
+    <header className="relative isolate flex min-h-[24rem] flex-col justify-between overflow-hidden rounded-2xl bg-primary p-6 text-on-primary md:min-h-[30rem] md:p-10">
+      <Shape shape="sunny" size={520} spin className="absolute -top-40 -right-44 -z-10 opacity-15" />
+      <p aria-hidden className="num absolute -right-[0.06em] bottom-[-0.16em] -z-10 text-[clamp(11rem,32vw,28rem)] opacity-15">{ano}</p>
+      <div>
+        <h1 className="text-[clamp(2.75rem,8vw,6.5rem)] leading-[0.95] font-semibold tracking-[-0.04em] text-balance">{v(`Seu ${ano} no IFRN`, `seu ${ano}, sem cortes`)}</h1>
+        <p className="mt-4 max-w-[30rem] text-lg leading-7 font-medium text-pretty md:text-xl">{v('Uma história curta, montada só com o que aconteceu com você. Tem música.', 'eu guardei tudo. as faltas também. liga o som')}</p>
+      </div>
+      <button type="button" disabled={!cenas} onClick={() => cenas && setTocando(cenas)} className="state mt-10 inline-flex h-16 w-fit items-center gap-3 rounded-full bg-on-primary pr-8 pl-6 text-lg font-semibold text-primary disabled:opacity-70">
+        <Icon name={cenas ? 'play_arrow' : 'progress_activity'} size={30} fill />{cenas ? 'Assistir' : 'Preparando'}
+      </button>
+      {tocando && <Stories cenas={tocando} nome={nome} semente={`${session.user}:${ano}`} onClose={() => setTocando(null)} />}
+    </header>
+  );
+}
+
 const isoOf = (s: string) => { const d = parseDay(s); return d ? isoDay(d) : null; };
 const fmt = (iso: string) => parseDay(iso)?.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) ?? '';
 
@@ -141,29 +184,10 @@ function ShareCard({ r, label }: { r: Retro; label: string }) {
   const share = async () => {
     if (!ref.current) return;
     setBusy(true);
-    try {
-      const { toBlob, getFontEmbedCSS } = await import('html-to-image');
-      // O card não usa ícones: embute só a fonte do texto (a de ícones pesa ~1 MB)
-      const fonts = (await getFontEmbedCSS(ref.current)).split(/(?=@font-face)/).filter((f) => !/Material Symbols/i.test(f)).join('');
-      const blob = await toBlob(ref.current, { pixelRatio: 3, fontEmbedCSS: fonts });
-      if (!blob) throw new Error('imagem');
-      const file = new File([blob], `supaco-${label}.png`, { type: 'image/png' });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: `Meu ${label} no IFRN` }).catch(() => {});
-      } else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = file.name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        setMsg('Imagem salva');
-      }
-    } catch {
-      setMsg('Não deu para gerar a imagem');
-    } finally {
-      setBusy(false);
-      setTimeout(() => setMsg(''), 2500);
-    }
+    contarAcao('retro-enviada');
+    try { if (await compartilharCartao(ref.current, `supaco-${label}.png`) === 'salva') setMsg('Imagem salva'); }
+    catch { setMsg('Não deu para gerar a imagem'); }
+    finally { setBusy(false); setTimeout(() => setMsg(''), 2500); }
   };
 
   return (

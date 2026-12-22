@@ -16,7 +16,9 @@ import { shareSite, useInstall } from '../lib/hooks';
 import { Button, Card, Chip, CountUp, cx, EMPHASIZED, Icon, Item, SectionHeader, Segmented, Skeleton, spring, Stagger, Switch, Tap } from '../components/ui';
 import { Fill } from '../components/Fill';
 import { Avatar } from '../components/Avatar';
-import { usePessoalProbe } from '../lib/pessoal';
+import { Link } from '../components/Link';
+import { apagarDados, setContaUso, useContaUso } from '../lib/uso';
+import { usePessoalAccess, usePessoalProbe } from '../lib/pessoal';
 
 const REQ_LABELS: Record<string, string> = {
   regulares_obrigatorios: 'Disciplinas obrigatórias',
@@ -69,11 +71,14 @@ export function Me() {
           <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-2xl">
             <Tile to="/mensagens" icon="mail" label="Mensagens" sub={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Caixa de entrada'} alert={unread > 0} />
             <Tile to="/notificacoes" icon="notifications" label="Notificações" sub="Notas, faltas e avisos" />
-            <Tile to="/retrospectiva" icon="auto_awesome" label="Retrospectiva" sub="Seu semestre em números" />
+            <Tile to="/retrospectiva" icon="auto_awesome" label="Retrospectiva" sub="O seu ano, em cenas" />
+            <Tile to="/curso" icon="stairs" label="Linha do tempo" sub="O curso, degrau por degrau" />
+            <Tile to="/conquistas" icon="emoji_events" label="Conquistas" sub="O que você já ganhou" />
             <Tile to="/campus" icon="apartment" label="Campus" sub="Eventos e projetos" />
             <Tile to="/servidores" icon="badge" label="Servidores" sub="Cargo, remuneração e viagens" />
             <Tile to="/conector" icon="cable" label="Conector" sub="Usar no Claude, ChatGPT e outros" />
             <PessoalTile />
+            <AdminTile />
             <AlbumTile />
             <Tile onClick={share} icon="share" label="Compartilhar" sub={shareMsg || 'Mande para a turma'} />
             <Tile href={SUAP_URL} icon="open_in_new" label="Abrir o SUAP" sub="suap.ifrn.edu.br" />
@@ -87,7 +92,9 @@ export function Me() {
           <List>
             <ClassroomRow />
             <KeepLoginRow />
+            <UsoRow />
             <Row onClick={logout} icon="logout" label="Sair da conta" sub="Apaga os dados salvos neste aparelho" danger />
+            <ApagarRow onApagado={logout} />
           </List>
         </Item>
       </div>
@@ -513,7 +520,7 @@ function Completion() {
 
   return (
     <section className="flex h-full flex-col">
-      <SectionHeader title="Conclusão do curso" />
+      <SectionHeader title="Conclusão do curso" action={<Link to="/curso" className="text-sm font-medium text-primary">Ver a escada</Link>} />
       <Card className="flex flex-1 flex-col rounded-2xl p-5">
         {!data ? <Skeleton className="h-64" /> : (
           <>
@@ -636,6 +643,42 @@ function KeepLoginRow() {
     <InfoRow icon="key" label="Manter conectado" sub="Senha cifrada neste aparelho · o app entra de novo sozinho quando o SUAP encerra a sessão"
       right={<Switch on onChange={() => session.forgetPassword()} label="Manter conectado" />} />
   );
+}
+
+/** O que o servidor sabe sobre o uso, dito por extenso, e a chave para sair da conta. */
+function UsoRow() {
+  const on = useContaUso();
+  return (
+    <InfoRow icon="query_stats" label="Contar meu uso" sub={on ? 'O Supaco sabe seu campus, curso, turma, os dias em que você abriu o app e quantas vezes cada tela é aberta. Notas e faltas ficam de fora dessa conta.' : 'Desligado: você não entra na contagem de uso'}
+      right={<Switch on={on} onChange={setContaUso} label="Contar meu uso" />} />
+  );
+}
+
+/** Pede confirmação na própria linha, apaga no servidor e só então sai da conta. */
+function ApagarRow({ onApagado }: { onApagado: () => void }) {
+  const [estado, setEstado] = useState<'' | 'confirma' | 'indo' | 'erro'>('');
+  const apagar = async () => {
+    setEstado('indo');
+    try { await apagarDados(); onApagado(); } catch { setEstado('erro'); }
+  };
+  if (!estado) return <Row onClick={() => setEstado('confirma')} icon="delete_forever" label="Apagar meus dados" sub="Tudo que o Supaco guarda no servidor sobre você" danger />;
+  return (
+    <div role="group" aria-label="Apagar meus dados" className="rounded-sm bg-error-container p-5 text-on-error-container">
+      <p className="text-lg font-semibold">Apagar tudo do servidor?</p>
+      <p className="mt-1.5 text-sm leading-5 text-pretty">Somem suas notificações, preferências, figurinhas, a sessão de conferência e o registro de uso. Você também sai da conta neste aparelho. No SUAP nada muda. Se entrar de novo, começa do zero.</p>
+      {estado === 'erro' && <p role="alert" className="mt-2 text-sm font-semibold">O servidor não respondeu, e nada foi apagado. Tente de novo.</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" disabled={estado === 'indo'} onClick={apagar} className="state inline-flex h-11 items-center gap-2 rounded-full bg-error px-5 font-semibold text-on-error disabled:opacity-60">{estado === 'indo' ? 'Apagando' : 'Apagar'}</button>
+        <button type="button" disabled={estado === 'indo'} onClick={() => setEstado('')} className="state inline-flex h-11 items-center rounded-full px-5 font-semibold">Cancelar</button>
+      </div>
+    </div>
+  );
+}
+
+/** O painel de uso responde 404 para qualquer conta que não seja a do dono. */
+function AdminTile() {
+  const { data } = usePessoalAccess();
+  return data ? <Tile to="/admin" icon="manage_accounts" label="Administração" sub="Quem usa o app, de onde e o quê" /> : null;
 }
 
 function ClassroomRow() {

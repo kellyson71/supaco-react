@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 const skip = !process.env.DATABASE_URL && 'sem DATABASE_URL';
 const M = `teste-${Date.now()}`;
+const CAMPUS = `T${Date.now()}`; // as contagens de teste ficam num campus que não existe
 const db = skip ? null : await import('../api/_lib/db.ts');
 const aviso = (chave, tipo = 'nota') => ({ tipo, titulo: `T ${chave}`, corpo: 'c', link: '/x', chave, push: true });
 
@@ -16,6 +17,9 @@ after(async () => {
   await sql`delete from push_inscricoes where matricula = ${M}`;
   await sql`delete from preferencias where matricula = ${M}`;
   await sql`delete from contas where matricula = ${M}`;
+  await sql`delete from visitas where matricula = ${M}`;
+  await sql`delete from pessoas where matricula = ${M}`;
+  await sql`delete from uso where campus = ${CAMPUS}`;
 });
 
 test('inserir ignora chave repetida e a lista pagina por id', { skip }, async () => {
@@ -67,4 +71,28 @@ test('preferências: junta seções, sobe a versão e só devolve o que o aparel
   assert.equal((await db.listar(M, 1)).prefs, null);
   assert.deepEqual(await db.tiposPush(M), ['nota']);
   assert.equal(await db.tiposPush('ninguem'), null);
+});
+
+test('uso: soma as telas, respeita quem desligou e apaga tudo da matrícula', { skip }, async () => {
+  const perfil = { campus: CAMPUS, curso: 'ADS', ingresso: '2025.1', periodo: 2, turno: 'Vespertino', aparelho: 'celular', instalado: true };
+  const meu = async () => { const p = await db.painel(); return { pessoa: p.pessoas.find((x) => x.matricula === M), uso: p.uso.filter((u) => u.campus === CAMPUS).sort((a, b) => a.nome.localeCompare(b.nome)) }; };
+  await db.registrarUso(M, perfil, [{ ha: 0, nome: 'hoje', vezes: 2 }, { ha: 1, nome: 'hoje', vezes: 1 }, { ha: 0, nome: 'agenda', vezes: 1 }]);
+  await db.registrarUso(M, { ...perfil, turno: '', aparelho: 'computador' }, [{ ha: 0, nome: 'hoje', vezes: 4 }]);
+  await db.registrarUso(M, perfil, []);
+  let r = await meu();
+  assert.deepEqual(r.uso.map((u) => [u.nome, u.vezes]), [['agenda', 1], ['hoje', 7]]);
+  assert.deepEqual([r.pessoa.campus, r.pessoa.curso, r.pessoa.ingresso, r.pessoa.periodo, r.pessoa.turno, r.pessoa.instalado, r.pessoa.dias], [CAMPUS, 'ADS', '2025.1', 2, 'Vespertino', true, [0]]);
+
+  await db.sairDoUso(M);
+  await db.salvarPreferencias(M, { uso: { contar: false } }, 0);
+  await db.registrarUso(M, perfil, [{ ha: 0, nome: 'hoje', vezes: 50 }]);
+  r = await meu();
+  assert.equal(r.pessoa, undefined);
+  assert.equal(r.uso.find((u) => u.nome === 'hoje').vezes, 7);
+
+  await db.inserir(M, [aviso('nota:Z:1')]);
+  await db.apagarTudo(M);
+  assert.equal((await db.listar(M, 5, undefined, 0)).itens.length, 0);
+  assert.equal((await db.listar(M, 5, undefined, 0)).prefs, null);
+  await db.limparUso();
 });

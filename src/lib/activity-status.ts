@@ -4,7 +4,7 @@ export type DeliveryPhase = '' | 'rec' | 'due' | 'last' | 'overdue';
 export function askOf(t: Task, now = Date.now()): DeliveryPhase {
   if (!t.due || (t.snooze && now < t.snooze)) return '';
   if (now >= t.due) return 'overdue';
-  if (now >= (t.last || t.due - 3600_000)) return 'last';
+  if (now >= (t.last || t.due - 30 * 60_000)) return 'last'; // SendBefore, em supaco-cli/internal/watch/delivery.go
   if (now >= (t.dueAsk || t.due - 2 * 3600_000)) return 'due';
   if (t.ready && t.rec && now >= t.rec) return 'rec';
   return '';

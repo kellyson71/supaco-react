@@ -45,3 +45,33 @@ create table if not exists preferencias (
   versao        int not null default 1,
   atualizada_em timestamptz not null default now()
 );
+
+-- Quem usa o Supaco: o mínimo para saber de que campus, curso e turma vem o uso. Sem nome, sem nota e sem falta.
+-- Quem desliga "Contar meu uso" sai daqui, e "Apagar meus dados" limpa todas as tabelas da matrícula.
+create table if not exists pessoas (
+  matricula  text primary key,
+  campus     text not null default '',
+  curso      text not null default '',
+  ingresso   text not null default '',   -- "2025.1", tirado da matrícula: com o curso e o turno, diz a turma
+  periodo    smallint,
+  turno      text not null default '',   -- Matutino | Vespertino | Noturno
+  aparelho   text not null default '',   -- celular | computador, o último usado
+  instalado  boolean not null default false,
+  criada_em  timestamptz not null default now(),
+  vista_em   timestamptz not null default now()
+);
+create table if not exists visitas (
+  matricula  text not null,
+  dia        date not null,
+  primary key (matricula, dia)
+);
+create index if not exists visitas_dia on visitas (dia);
+
+-- Quantas vezes cada tela ou recurso foi usado, por dia e campus. Não guarda quem usou.
+create table if not exists uso (
+  dia     date not null,
+  campus  text not null default '',
+  nome    text not null,
+  vezes   int not null default 0,
+  primary key (dia, campus, nome)
+);

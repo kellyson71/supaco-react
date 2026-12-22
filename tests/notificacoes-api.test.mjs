@@ -38,6 +38,7 @@ const fakeDb = {
   salvarConta: async (m, sessao, retrato) => { db.contas.set(m, { matricula: m, sessao, retrato: retrato ?? db.contas.get(m)?.retrato ?? null, conferida_em: null, erro: null }); },
   removerConta: async (m) => { db.contas.delete(m); },
   temConta: async (m) => { const c = db.contas.get(m); return { ativa: !!c && !c.erro, erro: c?.erro ?? null, conferida_em: c?.conferida_em ?? null }; },
+  limparUso: async () => {},
   contasParaConferir: async () => [...db.contas.values()].filter((c) => !c.erro).map((c) => ({ ...c })),
   atualizarConta: async (m, campos) => {
     const c = db.contas.get(m);

@@ -93,7 +93,7 @@ async function enviar(saindo = false) {
 
 /** Voltar ao padrão também precisa subir, senão o outro aparelho continua com o antigo. */
 const VAZIO: Record<Secao, unknown> = {
-  aparencia: {}, humor: { tone: 'serio', memes: false, palavrao: true, asked: false }, figurinhas: { vistas: [], amei: [], nao: [] }, avisos: { push: ['nota', 'final', 'limite', 'situacao'] }, horario: {},
+  aparencia: {}, humor: { tone: 'serio', memes: false, palavrao: true, asked: false }, figurinhas: { vistas: [], amei: [], nao: [] }, avisos: { push: ['nota', 'final', 'limite', 'situacao'] }, horario: {}, uso: { contar: true }, conquistas: { vistas: [] },
 };
 
 if (typeof window !== 'undefined') {

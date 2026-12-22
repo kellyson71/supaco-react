@@ -8,7 +8,8 @@ import { currentAverage, outlook, overallAverage, PASS } from '../lib/grades';
 import { fechada, passou, type Ferias as Dados } from '../lib/season';
 import { session } from '../lib/api';
 import type { Subject } from '../lib/suap';
-import { memesOn, useVibe } from '../lib/vibe';
+import { memesOn, useVibe, useVoz } from '../lib/vibe';
+import { Chegou } from './Chegou';
 import { Fill } from './Fill';
 import { Figurinha } from './Figurinha';
 import { CountUp, cx, EMPHASIZED, Icon, SectionHeader, Shape, Tap } from './ui';
@@ -18,7 +19,9 @@ export function Ferias({ f, now }: { f: Dados; now: Date }) {
   const lista = f.subjects ?? [];
   return (
     <div className="flex flex-col gap-9">
+      {f.novas && <Chegou subjects={f.novas} inicio={f.volta} now={now} label={f.proximo} />}
       <Praia f={f} now={now} />
+      <Retro f={f} />
       {lista.length > 0 && <Placar f={f} lista={lista} />}
       <Depois f={f} />
     </div>
@@ -177,16 +180,30 @@ const Total = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="flex flex-col-reverse"><dt className="mt-1.5 text-[13px] font-medium text-on-surface-variant">{label}</dt><dd className="num text-[24px] md:text-[34px]">{children}</dd></div>
 );
 
-/** O que dá para olhar nas férias: a retrospectiva, quanto falta do curso e o que ficou para refazer. */
+/** A história do ano, já pronta para tocar. */
+function Retro({ f }: { f: Dados }) {
+  const v = useVoz();
+  const ano = f.periodo?.ano;
+  if (!ano || !f.subjects?.length) return null;
+  return (
+    <Tap to="/retrospectiva#assistir" className="isolate flex min-h-56 flex-col justify-between gap-8 rounded-2xl bg-primary p-6 text-on-primary md:min-h-64 md:p-10">
+      <span aria-hidden className="num absolute -right-[0.05em] bottom-[-0.14em] -z-10 text-[clamp(9rem,26vw,22rem)] opacity-15">{ano}</span>
+      <span className="block max-w-[36rem] text-[clamp(2rem,5vw,4rem)] leading-none font-semibold tracking-[-0.035em] text-balance">{v(`Sua retrospectiva de ${ano} está pronta`, `eu fiz um filme do seu ${ano}`)}</span>
+      <span className="flex w-fit items-center gap-2 rounded-full bg-on-primary py-3 pr-6 pl-4 font-semibold text-primary"><Icon name="play_arrow" size={26} fill />Assistir</span>
+    </Tap>
+  );
+}
+
+/** O que dá para olhar nas férias: quanto falta do curso, as conquistas e o que ficou para refazer. */
 function Depois({ f }: { f: Dados }) {
   const { data: req } = useRequisitos();
   const devendo = usePendencias()?.filter((p) => p.status === 'devendo').length ?? 0;
   const pct = req ? Math.round(Number(req.percentual_cumprida) || 0) : null;
   return (
     <section className="grid gap-1 overflow-hidden rounded-2xl sm:grid-cols-2 lg:grid-cols-3">
-      <Cartao to="/retrospectiva" icon="auto_awesome" cls="bg-tertiary-container text-on-tertiary-container" titulo="Sua retrospectiva" sub={f.periodo ? `${f.periodo.label} em números, para guardar ou postar` : 'O semestre em números'} />
-      <Cartao to="/voce" icon="school" cls="bg-surface-container-high" titulo={pct !== null ? `${pct}% do curso feito` : 'Seu curso'} sub="Horas cumpridas e previsão de formatura" valor={pct !== null ? pct / 100 : undefined} />
-      <Cartao to="/disciplinas" icon={devendo ? 'history_edu' : 'verified'} cls="bg-surface-container" titulo={devendo ? `${devendo} ${devendo === 1 ? 'matéria' : 'matérias'} para refazer` : 'Nada para refazer'} sub={devendo ? `Fique de olho na matrícula de ${f.proximo}` : 'Nenhuma reprovação pendente no boletim'} />
+      <Cartao to="/curso" icon="stairs" cls="bg-surface-container-high" titulo={pct !== null ? `${pct}% do curso feito` : 'Seu curso'} sub="Todos os semestres e a previsão de formatura" valor={pct !== null ? pct / 100 : undefined} />
+      <Cartao to="/conquistas" icon="emoji_events" cls="bg-tertiary-container text-on-tertiary-container" titulo="Conquistas" sub="O que você já ganhou no curso" />
+      <Cartao to={devendo ? '/curso' : '/disciplinas'} icon={devendo ? 'history_edu' : 'verified'} cls="bg-surface-container" titulo={devendo ? `${devendo} ${devendo === 1 ? 'matéria' : 'matérias'} para refazer` : 'Nada para refazer'} sub={devendo ? `Fique de olho na matrícula de ${f.proximo}` : 'Nenhuma reprovação pendente no boletim'} />
     </section>
   );
 }

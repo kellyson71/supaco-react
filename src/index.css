@@ -181,3 +181,24 @@ select option { background-color: var(--md-surface-container-high); color: var(-
 .ferias-onda .edge-x { animation-direction: reverse; animation-duration: 9s; }
 .reduce-motion .boia, .reduce-motion .ferias-onda .edge-x { animation: none; }
 @media (prefers-reduced-motion: reduce) { .boia { animation: none; } }
+
+/* Retrospectiva: a barra enche no tempo da cena, e o fundo pulsa a cada batida (128 por minuto, em lib/trilha.ts).
+   --fase alinha a pulsação com a música quando a cena começa no meio de uma batida. */
+@keyframes cena { from { transform: scaleX(0); } }
+.cena { animation: cena 7.5s linear both; transform-origin: left; }
+@keyframes pulso { from { scale: 1.08; } to { scale: 1; } }
+.pulso { animation: pulso .46875s cubic-bezier(.15,.75,.3,1) infinite; animation-delay: var(--fase, 0s); }
+@keyframes corre { to { transform: translateX(-50%); } }
+.corre { animation: corre 22s linear infinite; }
+.corre-volta { animation: corre 22s linear infinite reverse; }
+.parada .cena, .parada .pulso, .parada .corre, .parada .corre-volta { animation-play-state: paused; }
+.reduce-motion .pulso, .reduce-motion .corre, .reduce-motion .corre-volta { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pulso, .corre, .corre-volta { animation: none; } }
+
+/* Medalhas: o reflexo atravessa a peça ao passar o mouse, ou sozinho quando ela está em destaque */
+@keyframes reflexo { 0% { transform: skewX(-18deg) translateX(0); } 45%, 100% { transform: skewX(-18deg) translateX(390px); } }
+.reflexo { transform: skewX(-18deg); }
+.reflexo-solto { animation: reflexo 4.2s ease-in-out 1.2s infinite; }
+.group:hover .reflexo { animation: reflexo 1.6s ease-in-out; }
+.reduce-motion .reflexo { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .reflexo { animation: none !important; } }

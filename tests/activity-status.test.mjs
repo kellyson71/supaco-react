@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { askOf, monitorHealth, priorityTasks } from '../src/lib/activity-status.ts';
 
@@ -16,13 +16,17 @@ test('deadline transitions keep overdue tasks visible, including unsolved tasks'
   assert.equal(askOf({ ...base, snooze: now + 1 }, now), '');
   assert.equal(askOf({ ...base, snooze: now }, now), 'rec');
 });
-test('QML and React use identical reminder phases', () => {
-  const source = readFileSync(new URL('../../supaco-cli/island/SupacoBackend.qml', import.meta.url), 'utf8');
+// O QML mora no repositório vizinho; onde ele não foi clonado não há com o que comparar
+const QML = new URL('../../supaco-cli/island/SupacoBackend.qml', import.meta.url);
+test('QML and React use identical reminder phases', { skip: !existsSync(QML) && 'supaco-cli não está ao lado' }, () => {
+  const source = readFileSync(QML, 'utf8');
   const body = source.match(/function askOf\(t\) \{([\s\S]*?)\n    \}/)[1];
   for (const ready of [true, false]) for (const time of [now, base.dueAsk, base.last, base.due, base.due + 60_000]) {
-    const task = { ...base, ready };
-    const actual = vm.runInNewContext(`(function(t) {${body}})(task)`, { task, sup: { now: time } });
-    assert.equal(actual, askOf(task, time), `ready=${ready} time=${time}`);
+    // Com os horários vindos do monitor e com os que cada lado calcula quando eles faltam
+    for (const task of [{ ...base, ready }, { ...base, ready, dueAsk: undefined, last: undefined }]) {
+      const actual = vm.runInNewContext(`(function(t) {${body}})(task)`, { task, sup: { now: time } });
+      assert.equal(actual, askOf(task, time), `ready=${ready} time=${time}`);
+    }
   }
 });
 test('a stale snapshot never says the PC is online', () => {

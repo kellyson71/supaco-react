@@ -13,7 +13,8 @@ const K = {
 
 export class AuthError extends Error {}
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
 type Listener = () => void;

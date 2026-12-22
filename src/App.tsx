@@ -4,6 +4,7 @@ import { useLoggedIn } from './lib/hooks';
 import { persistStorage } from './lib/pwa';
 import { navigate, usePath } from './lib/router';
 import { applyHead, publicPage } from './lib/seo';
+import { contarTela } from './lib/uso';
 import { Shell } from './components/Shell';
 import { Skeleton } from './components/ui';
 import { UpdatePrompt } from './components/UpdatePrompt';
@@ -39,6 +40,10 @@ const Retrospective = lazy(() => import('./pages/Retrospective').then((m) => ({ 
 const Notificacoes = lazy(() => import('./pages/Notificacoes').then((m) => ({ default: m.Notificacoes })));
 const Figurinhas = lazy(() => import('./pages/Figurinhas').then((m) => ({ default: m.Figurinhas })));
 const Connector = lazy(() => import('./pages/Connector').then((m) => ({ default: m.Connector })));
+const Curso = lazy(() => import('./pages/Curso').then((m) => ({ default: m.Curso })));
+const Conquistas = lazy(() => import('./pages/Conquistas').then((m) => ({ default: m.Conquistas })));
+const Semestre = lazy(() => import('./pages/Semestre').then((m) => ({ default: m.Semestre })));
+const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
 const Atividades = lazy(() => import('./pages/Atividades').then((m) => ({ default: m.Atividades })));
 
 /** As calculadoras abrem para qualquer pessoa, com ou sem login. */
@@ -67,6 +72,9 @@ export default function App() {
     if (loggedIn) persistStorage();
   }, [loggedIn]);
 
+  // Quantas vezes cada tela é aberta (lib/uso.ts); sem login não conta nada
+  useEffect(() => { if (loggedIn) contarTela(path); }, [loggedIn, path]);
+
   if (Tool) return <><Suspense fallback={null}><Tool /></Suspense><UpdatePrompt /></>;
   if (!loggedIn) return <><Suspense fallback={null}><Login /></Suspense><UpdatePrompt /></>;
 
@@ -85,6 +93,10 @@ export default function App() {
     path === '/campus' ? <Campus /> :
     path === '/retrospectiva' ? <Retrospective /> :
     path === '/figurinhas' ? <Figurinhas /> :
+    path === '/curso' ? <Curso /> :
+    path === '/conquistas' ? <Conquistas /> :
+    path === '/semestre' ? <Semestre /> :
+    path === '/admin' ? <Admin /> :
     path === '/conector' ? <Connector /> :
     path === '/notificacoes' ? <Notificacoes /> :
     path === '/atividades' || path === '/pessoal' ? <Atividades /> :

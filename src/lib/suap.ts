@@ -64,7 +64,11 @@ export type DadosAluno = {
 export type Periodo = { ano: number; periodo: number; label: string };
 
 /** Uma matéria num período já cursado (ou em curso), como saiu no boletim. */
-export type Cursada = { periodo: string; code: string; sigla: string; name: string; situacao: string; media: number | null };
+export type Cursada = {
+  periodo: string; code: string; sigla: string; name: string; situacao: string; media: number | null;
+  /** Carga horária, aulas dadas, faltas e nota da prova final, quando houve. */
+  ch: number; dadas: number; faltas: number; final: number | null;
+};
 /** Matéria reprovada que ainda não foi vencida: falta refazer, ou está sendo refeita agora. */
 export type Pendencia = Cursada & { status: 'devendo' | 'refazendo'; atual?: string };
 
@@ -380,6 +384,7 @@ export const api = {
       (await getAll<BoletimRaw>(`/api/ensino/meu-boletim/${p.ano}/${p.periodo}/`).catch(() => [] as BoletimRaw[])).map((b): Cursada => ({
         periodo: p.label, code: b.codigo_diario, sigla: siglaOf(b.disciplina), name: cleanName(b.disciplina), situacao: b.situacao ?? '',
         media: num(b.media_final_disciplina) ?? num(b.media_disciplina),
+        ch: b.carga_horaria ?? 0, dadas: b.carga_horaria_cumprida ?? 0, faltas: b.numero_faltas ?? 0, final: num(b.nota_avaliacao_final?.nota),
       }))));
     return lists.flat();
   },

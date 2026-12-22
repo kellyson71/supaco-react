@@ -10,6 +10,12 @@ Cliente web do SUAP (IFRN) focado no que o aluno precisa ver rápido: aula de ag
 - **Agenda** — avaliações do SUAP + tarefas pendentes do Google Classroom.
 - **Servidores** — quem trabalha no IFRN, com página de detalhes de cada professor ou técnico.
 - **Você** — curso, IRA, conclusão do curso, mensagens do SUAP, tema e conexão com o Classroom.
+- **Férias** (na Hoje, quando o semestre acaba) — quanto falta para voltar, como terminou cada matéria e a retrospectiva.
+- **Semestre novo** (`/semestre`) — as matérias que chegaram, a prévia da grade (dia livre, dia pesado, janelas) e quem você reencontra.
+- **Linha do tempo do curso** (`/curso`) — uma escada com um degrau por semestre, das matérias já feitas até a formatura prevista.
+- **Conquistas** (`/conquistas`) — medalhas calculadas do boletim e das aulas, com entrega animada quando sai uma nova.
+- **Retrospectiva** (`/retrospectiva`) — o ano em cenas montadas com os dados da pessoa, no ritmo da música.
+- **Administração** (`/admin`) — só para a matrícula de `SUPACO_PESSOAL_MATRICULA`: quem usa, por campus, curso e turma, e o que mais abre.
 
 Abertas, sem login:
 
@@ -46,6 +52,10 @@ O Classroom usa o fluxo de token do Google Identity Services (sem client secret)
 - Atualização: `.github/workflows/dados.yml` roda toda semana (e sob demanda), baixa o que falta e faz commit dos arquivos; precisa do segredo `PORTAL_TRANSPARENCIA_KEY` no GitHub. Enquanto os arquivos não existirem, os blocos de remuneração, viagens e orçamento não aparecem. Os arquivos guardam as pessoas pelo hash do nome, não pelo nome.
 - Horários vêm de `minhas-turmas-virtuais` (código `3V1234`), convertidos em `src/lib/schedule.ts`.
 - **Métricas de uso** (`src/lib/metrics.ts`): o Vercel Web Analytics conta visitantes e acessos por tela, sem cookies e só no site publicado. Páginas de detalhe entram como `/servidores/[id]` e `/disciplinas/[id]`, sem a matrícula nem o código. Precisa estar ligado em **Analytics** no painel do projeto no Vercel; desligado, o app só deixa de contar.
+
+- **Contagem de uso** (`src/lib/uso.ts`, `api/uso.ts`): diferente das métricas da Vercel, esta fica no nosso banco e alimenta a tela de administração. Por matrícula ficam campus, curso, semestre de ingresso, período, turno, tipo de aparelho e os dias em que abriu o app (até 400 dias); as telas abertas são somadas por campus, sem dizer de quem. Nome, notas e faltas não vão. Em Você dá para desligar a contagem e apagar tudo que o servidor guarda.
+- **Conquistas** (`src/lib/conquistas.ts`): nada é guardado além de quais medalhas já foram entregues (`src/lib/medalhas.ts`). Conquista nova precisa de um desenho em `src/components/Medalha.tsx`.
+- **Retrospectiva** (`src/lib/retro.ts` escolhe as cenas, `src/components/Stories.tsx` mostra): tudo segue o relógio de `src/lib/trilha.ts`, em batidas de 128 por minuto. Para trocar a música, ajuste `BATIDA`, `INICIO` e `VOLTA` lá. A atual é "Funky House", de Of Far Different Nature, em domínio público (CC0), de https://opengameart.org/content/funky-house.
 
 ## Para ser encontrado (busca, prévias de link e assistentes)
 

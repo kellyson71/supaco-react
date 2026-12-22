@@ -2,7 +2,7 @@
 // Chamada pelo cron da Vercel (uma vez por dia no plano grátis) e pelo GitHub Actions (.github/workflows/conferir-suap.yml),
 // que roda mais vezes. As duas provam que são o agendador com a CRON_SECRET.
 import { detectar, retratoDe, type Retrato } from '../src/lib/novidades.js';
-import { atualizarConta, contasParaConferir, inserir, type Conta as ContaDb } from './_lib/db.js';
+import { atualizarConta, contasParaConferir, inserir, limparUso, type Conta as ContaDb } from './_lib/db.js';
 import { enviar } from './_lib/push.js';
 import { seal, unseal } from './_lib/seal.js';
 import { Conta, pair, refreshPair, SuapAuthError } from './_lib/suap.js';
@@ -74,6 +74,7 @@ export async function GET(request: Request) {
   while (fila.length && Date.now() - inicio < PRAZO_MS) {
     resultados.push(...await Promise.all(fila.splice(0, POR_VEZ).map(conferir)));
   }
+  await limparUso().catch(() => { /* fica para a próxima rodada */ });
   const soma = (k: 'novas' | 'enviados') => resultados.reduce((a, r) => a + r[k], 0);
   return Response.json({
     conferidas: resultados.length, restantes: fila.length,

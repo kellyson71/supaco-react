@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { useAulas, useAvaliacoes, useCalendario, useCampus, useCurrentSubjects, useEu, useFrequencia, useHolidays, useMensagens, useParciais, usePeriod, useTasks, useTurma } from '../lib/data';
 import { loadSnapshot, saveSnapshot } from '../lib/news';
@@ -12,7 +12,7 @@ import { canSkip, currentStage, nextHoliday, type SkipVerdict } from '../lib/ins
 import { attendanceFor, markEnded, pollLive, recheckPending, useAttendance, type AttendanceCheck } from '../lib/attendance';
 import { noRecordReason } from '../lib/noclass';
 import { buildDeadlines, type Deadline } from '../lib/agenda';
-import { daysBetween, isoDay, longDate, relativeDay, time } from '../lib/dates';
+import { daysBetween, isoDay, longDate, parseDay, relativeDay, time } from '../lib/dates';
 import { useNow } from '../lib/hooks';
 import { aulaMatchesSubject, shortName, subjectTone, type Aula, type Subject } from '../lib/suap';
 import { TONES, toneFor } from '../lib/tones';
@@ -27,11 +27,17 @@ import { useVibe, useVoz } from '../lib/vibe';
 import { useFerias } from '../lib/season';
 import { piada } from '../lib/graca';
 import { Ferias } from '../components/Ferias';
+import { Chegou } from '../components/Chegou';
+import { useEntregues } from '../lib/medalhas';
 
 const greeting = (h: number) => (h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite');
 const greetingZueira = (h: number) => piada(h < 5 ? 'madrugada' : h < 12 ? 'manha' : h < 18 ? 'tarde' : 'noite');
 
+const MedalhasNovas = lazy(() => import('../components/MedalhasNovas').then((x) => ({ default: x.MedalhasNovas })));
+
 export function Today() {
+  // Só para quem já abriu as conquistas: antes disso não há como saber o que é novo
+  const medalhas = useEntregues() !== null;
   const now = useNow();
   const { data: eu } = useEu();
   const res = useCurrentSubjects();
@@ -66,6 +72,8 @@ export function Today() {
       {!ferias && <ShiftNotice />}
       {subjects && <News subjects={subjects} />}
 
+      {!ferias && subjects && <Volta subjects={subjects} now={now} />}
+      {medalhas && <Suspense fallback={null}><MedalhasNovas /></Suspense>}
       {ferias && <Ferias f={ferias} now={now} />}
 
       {/*
@@ -95,6 +103,16 @@ export function Today() {
       {!ferias && subjects && <div className="mt-8"><Highlights subjects={subjects} /></div>}
     </>
   );
+}
+
+/** Na primeira semana de aula, o caminho para conhecer o semestre. */
+function Volta({ subjects, now }: { subjects: Subject[]; now: Date }) {
+  const { current } = usePeriod();
+  const { data: cal } = useCalendario(current);
+  const inicio = parseDay(cal?.data_inicio);
+  const dia = inicio ? daysBetween(inicio, now) : -1;
+  if (!current || dia < 0 || dia > 6) return null;
+  return <div className="mb-7"><Chegou subjects={subjects} inicio={inicio} now={now} label={current.label} /></div>;
 }
 
 // ---------- Confere falta depois que a aula termina ----------

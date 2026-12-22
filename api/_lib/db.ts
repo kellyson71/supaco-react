@@ -1,11 +1,14 @@
 // Banco das notificações (Postgres no Neon, ligado ao projeto pela integração da Vercel: DATABASE_URL).
-// Quatro tabelas, criadas por sql/notificacoes.sql:
+// As tabelas são criadas por sql/notificacoes.sql:
 //   notificacoes    uma linha por novidade de cada matrícula, com data e se já foi lida
 //   push_inscricoes os navegadores de cada matrícula que aceitaram receber notificações
 //   preferencias    tema, humor, figurinhas e tipos de aviso de cada matrícula, numa linha só
+//   pessoas, visitas campus, curso, turma e dias em que cada matrícula usou o app
+//   uso             quantas vezes cada tela foi aberta por dia e campus, sem dizer por quem
 //   contas          quem pediu para o servidor conferir o SUAP sozinho: sessão lacrada e último retrato
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 import type { Aviso, Retrato, TipoAviso } from '../../src/lib/novidades.js';
+import type { Painel, Perfil, PessoaUso } from '../../src/lib/painel.js';
 import type { Pacote, Preferencias } from '../../src/lib/preferencias.js';
 
 let client: NeonQueryFunction<false, false> | null = null;
@@ -118,4 +121,78 @@ export async function atualizarConta(matricula: string, campos: { sessao?: strin
       erro = ${campos.erro ?? null},
       conferida_em = now()
     where matricula = ${matricula}`;
+}
+
+// ---------- Uso do app ----------
+
+/** `ha`: há quantos dias as telas foram abertas (0 = hoje), para a fila de ontem cair no dia certo. */
+export type Contagem = { ha: number; nome: string; vezes: number };
+
+/**
+ * Marca a visita de hoje, atualiza o perfil e soma as telas abertas, tudo num comando só.
+ * Quem desligou a contagem não entra em nenhuma das três tabelas.
+ */
+export async function registrarUso(matricula: string, p: Perfil, telas: Contagem[]): Promise<void> {
+  await sql()`
+    with quem as (
+      select ${matricula}::text as matricula, (now() at time zone 'America/Fortaleza')::date as hoje
+       where not exists (select 1 from preferencias where matricula = ${matricula} and dados->'uso'->>'contar' = 'false')
+    ), perfil as (
+      insert into pessoas (matricula, campus, curso, ingresso, periodo, turno, aparelho, instalado)
+      select matricula, ${p.campus}, ${p.curso}, ${p.ingresso}, ${p.periodo}::smallint, ${p.turno}, ${p.aparelho}, ${p.instalado}::boolean from quem
+      on conflict (matricula) do update set campus = excluded.campus, curso = coalesce(nullif(excluded.curso, ''), pessoas.curso), ingresso = excluded.ingresso, periodo = coalesce(excluded.periodo, pessoas.periodo),
+        turno = coalesce(nullif(excluded.turno, ''), pessoas.turno), aparelho = excluded.aparelho, instalado = excluded.instalado, vista_em = now()
+    ), visita as (
+      insert into visitas (matricula, dia) select matricula, hoje from quem on conflict do nothing
+    )
+    insert into uso (dia, campus, nome, vezes)
+    select quem.hoje - t.ha, ${p.campus}, t.nome, sum(t.vezes)::int
+      from quem, jsonb_to_recordset(${JSON.stringify(telas)}::jsonb) as t(ha int, nome text, vezes int)
+     group by 1, 3
+    on conflict (dia, campus, nome) do update set vezes = uso.vezes + excluded.vezes`;
+}
+
+/** Tira a pessoa da contagem. O total por tela fica, porque não diz de quem era. */
+export async function sairDoUso(matricula: string): Promise<void> {
+  const q = sql();
+  await q.transaction([q`delete from visitas where matricula = ${matricula}`, q`delete from pessoas where matricula = ${matricula}`]);
+}
+
+/** Apaga tudo que o banco tem ligado à matrícula. */
+export async function apagarTudo(matricula: string): Promise<void> {
+  const q = sql();
+  await q.transaction([
+    q`delete from contas where matricula = ${matricula}`,
+    q`delete from push_inscricoes where matricula = ${matricula}`,
+    q`delete from notificacoes where matricula = ${matricula}`,
+    q`delete from preferencias where matricula = ${matricula}`,
+    q`delete from visitas where matricula = ${matricula}`,
+    q`delete from pessoas where matricula = ${matricula}`,
+  ]);
+}
+
+/** Visitas e contagens de mais de um ano não servem para mais nada. */
+export async function limparUso(): Promise<void> {
+  const q = sql();
+  await q.transaction([q`delete from visitas where dia < current_date - 400`, q`delete from uso where dia < current_date - 400`]);
+}
+
+/** Tudo que o painel mostra. Os recortes por campus e turma são feitos na tela, com esta mesma resposta. */
+export async function painel(): Promise<Painel> {
+  const q = sql();
+  const [pessoas, uso, avisos, [{ fora }]] = await Promise.all([
+    q`with hoje as (select (now() at time zone 'America/Fortaleza')::date as d),
+           v as (select matricula, array_agg((select d from hoje) - dia order by dia desc) as dias from visitas where dia > (select d from hoje) - 60 group by 1)
+      select p.matricula, p.campus, p.curso, p.ingresso, p.periodo, p.turno, p.aparelho, p.instalado, p.criada_em, p.vista_em,
+             coalesce(v.dias, '{}') as dias, f.dados->'humor'->>'tone' as tom, f.dados->'aparencia'->>'mode' as modo,
+             exists (select 1 from push_inscricoes i where i.matricula = p.matricula) as push,
+             case when c.matricula is null then null when c.erro is null then 'ligada' else 'erro' end as conta
+        from pessoas p left join v using (matricula) left join preferencias f using (matricula) left join contas c using (matricula)
+       order by p.vista_em desc limit 3000` as unknown as Promise<PessoaUso[]>,
+    q`select campus, nome, sum(vezes)::int as vezes from uso where dia > (now() at time zone 'America/Fortaleza')::date - 30 group by 1, 2` as unknown as Promise<Painel['uso']>,
+    q`select tipo, count(*)::int as n, count(lida_em)::int as lidas from notificacoes where criada_em > now() - interval '30 days' group by 1 order by 2 desc` as unknown as Promise<Painel['avisos']>,
+    q`select count(*)::int as fora from (select matricula from notificacoes union select matricula from preferencias) x
+       where not exists (select 1 from pessoas p where p.matricula = x.matricula)` as unknown as Promise<{ fora: number }[]>,
+  ]);
+  return { pessoas, uso, avisos, fora };
 }

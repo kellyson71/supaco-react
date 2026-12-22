@@ -5,6 +5,7 @@ import { useAulas, useAvaliacoes, useCalendario, useParciais, usePeriod, useTask
 import { classroom } from '../lib/classroom';
 import { aGosto, dayGroups, decideDay, memePool, linesFor, loadPlans, MEMES, memeSrc, memesFor, planKey, REASONS, reply, SAMPLE, savePlans, say, verdictOf, type Choice, type Seen, type DayDecision, type Facts, type Reason, type Verdict } from '../lib/memes';
 import { amar, banir, useAlbum, viu } from '../lib/figurinhas';
+import { contarAcao } from '../lib/uso';
 import { memesOn, setVibe, useVibe } from '../lib/vibe';
 import type { Subject } from '../lib/suap';
 import { Fill } from './Fill';
@@ -153,7 +154,7 @@ function ScopeMenu({ day, sel, onPick }: { day: DayDecision; sel: number; onPick
 function Baralho({ atual, fundo, onJogar }: { atual: string; fundo: string[]; onJogar: () => void }) {
   const lado = useRef(1);
   const arrastou = useRef(false);
-  const jogar = (dir: number) => { lado.current = dir; onJogar(); };
+  const jogar = (dir: number) => { lado.current = dir; contarAcao('meme-trocado'); onJogar(); };
   return (
     <div className="relative size-60 md:size-72 lg:size-80">
       {fundo.map((id, i) => (
@@ -274,6 +275,7 @@ export function SkipHero({ subjects, now, holiday }: { subjects: Subject[]; now:
     setEnviando(true);
     try {
       const { compartilharFigurinha } = await import('../lib/compartilhar');
+      contarAcao('meme-enviado');
       await compartilharFigurinha({ meme: said.meme, titulo: h.tag, frase: linha, cor: verdict });
     } finally { setEnviando(false); }
   };

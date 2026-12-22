@@ -6,6 +6,7 @@ import { useNow } from '../lib/hooks';
 import { shortName, subjectTone, type Subject } from '../lib/suap';
 import { TONES, toneFor, type Tone } from '../lib/tones';
 import { downloadIcs } from '../lib/ics';
+import { contarAcao } from '../lib/uso';
 import { parseDay, time } from '../lib/dates';
 import { Button, Card, cx, EMPHASIZED, Empty, ErrorNote, Icon, IconButton, SectionHeader, Skeleton, spring, Tap, TopTitle } from '../components/ui';
 import { Fill } from '../components/Fill';
@@ -37,6 +38,7 @@ export function Schedule() {
   const exportIcs = () => {
     if (!data) return;
     const end = parseDay(cal?.data_fim) ?? new Date(now.getTime() + 20 * 7 * 86_400_000);
+    contarAcao('agenda-exportada');
     downloadIcs(data, end);
   };
 
@@ -45,6 +47,7 @@ export function Schedule() {
       <TopTitle title="Horário" sub={data && !empty ? `${totalLessons} aulas por semana` : 'Sua semana de aulas'}
         right={<>
           <PeriodSelect />
+          {isCurrent && data && !empty && <IconButton icon="query_stats" variant="tonal" label="Raio-x da semana" to="/semestre" />}
           {data && !empty && (
             <>
               <span className="md:hidden"><IconButton icon="calendar_add_on" variant="tonal" label="Exportar para a agenda do celular" onClick={exportIcs} /></span>

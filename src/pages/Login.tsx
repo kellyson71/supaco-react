@@ -231,7 +231,7 @@ function Privacy() {
       <Wrap>
         <div className="rounded-3xl bg-surface-container-low px-6 py-12 lg:px-14 lg:py-20">
           <SectionTitle title="Sua senha não passa pelo Supaco.">
-            Matrícula e senha vão do seu navegador direto para o SUAP. Suas notas ficam só no seu aparelho, e o Supaco não usa cookies nem sabe quem você é.
+            Matrícula e senha vão do seu navegador direto para o SUAP. O servidor do Supaco guarda suas notificações, suas preferências e, para entender o uso, seu campus, curso, turma e os dias em que você abriu o app. Dá para desligar a contagem ou apagar tudo na tela Você.
           </SectionTitle>
         </div>
       </Wrap>

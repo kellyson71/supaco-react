@@ -2,7 +2,7 @@
 import { TIPOS } from './novidades.js';
 
 /** Cada seção é gravada e baixada inteira; duas seções mudadas em aparelhos diferentes não se atropelam. */
-export const SECOES = ['aparencia', 'humor', 'figurinhas', 'avisos', 'horario'] as const;
+export const SECOES = ['aparencia', 'humor', 'figurinhas', 'avisos', 'horario', 'uso', 'conquistas'] as const;
 export type Secao = (typeof SECOES)[number];
 export type Preferencias = Partial<Record<Secao, unknown>>;
 /** Versão e conteúdo, como vão do servidor para o app. */
@@ -20,6 +20,8 @@ const REGRAS: Record<Secao, (v: Record<string, unknown>) => boolean> = {
   humor: (v) => ['serio', 'zueira'].includes(v.tone as string) && ['memes', 'palavrao', 'asked'].every((k) => typeof v[k] === 'boolean'),
   figurinhas: (v) => ['vistas', 'amei', 'nao'].every((k) => ids(v[k])),
   avisos: (v) => Array.isArray(v.push) && v.push.every((t) => (TIPOS as readonly unknown[]).includes(t)),
+  conquistas: (v) => ids(v.vistas),
+  uso: (v) => typeof v.contar === 'boolean',
   horario: (v) => Object.values(v).every((d) => objeto(d) && ['confirmed', 'ignored'].includes(d.status as string)),
 };
 

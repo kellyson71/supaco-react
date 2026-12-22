@@ -62,16 +62,30 @@ export async function compartilharFigurinha({ meme, titulo, frase, cor }: { meme
   g.restore();
 
   const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'));
-  if (!blob) return;
-  const file = new File([blob], 'supaco.png', { type: 'image/png' });
+  if (blob) await entregar(blob, 'supaco.png');
+}
+
+/** Abre a folha de compartilhamento do aparelho ou, onde ela não existe, baixa o arquivo. */
+async function entregar(blob: Blob, nome: string): Promise<'enviada' | 'salva'> {
+  const file = new File([blob], nome, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     // Fechar a folha de compartilhamento também rejeita: não é erro
     await navigator.share({ files: [file] }).catch(() => {});
-    return;
+    return 'enviada';
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5_000);
+  return 'salva';
+}
+
+/** Fotografa um cartão da tela e compartilha. O cartão não pode ter ícones: só a fonte do texto vai junto (a de ícones pesa ~1 MB). */
+export async function compartilharCartao(el: HTMLElement, nome: string): Promise<'enviada' | 'salva'> {
+  const { toBlob, getFontEmbedCSS } = await import('html-to-image');
+  const fonts = (await getFontEmbedCSS(el)).split(/(?=@font-face)/).filter((f) => !/Material Symbols/i.test(f)).join('');
+  const blob = await toBlob(el, { pixelRatio: 3, fontEmbedCSS: fonts });
+  if (!blob) throw new Error('imagem');
+  return entregar(blob, nome);
 }

@@ -59,7 +59,7 @@ ${o.suapUrl ? `<a class="botao" href="${esc(o.suapUrl)}">Entrar pelo site do SUA
 <label class="check"><input type="checkbox" name="manter" value="1"><span>Manter conectado. A senha fica cifrada dentro da conexão, e só o Supaco consegue abrir. Sem marcar, você entra de novo quando a sessão do SUAP vencer.</span></label>
 <button type="submit">Entrar e conectar</button>
 </form>
-<small>A senha vai direto para o SUAP. O Supaco não guarda nada em banco de dados.</small>
+<small>A senha vai direto para o SUAP. O conector não guarda nada em banco de dados.</small>
 </main></body></html>`;
   return new Response(html, {
     status: o.erro ? 400 : 200,

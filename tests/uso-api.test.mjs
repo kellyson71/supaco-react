@@ -1,0 +1,47 @@
+// API de uso (api/uso.ts): quem pode ver o painel, o que é aceito e o que é apagado. Banco e SUAP falsos.
+import { test, mock, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.SUPACO_PESSOAL_MATRICULA = '20251094040011';
+const feito = [];
+mock.module(new URL('../api/_lib/db.ts', import.meta.url).href, { exports: {
+  registrarUso: async (...a) => { feito.push(['registrar', ...a]); },
+  sairDoUso: async (m) => { feito.push(['sair', m]); },
+  apagarTudo: async (m) => { feito.push(['apagar', m]); },
+  painel: async () => ({ pessoas: [], uso: [], avisos: [], fora: 0 }),
+} });
+mock.method(globalThis, 'fetch', async (_url, opts) => {
+  const m = opts.headers.Authorization.replace('Bearer ', '');
+  return m === 'invalido' ? new Response('', { status: 401 }) : Response.json({ identificacao: m });
+});
+const { GET, POST, DELETE, lerPerfil, lerTelas } = await import('../api/uso.ts');
+const DONO = '20251094040011', OUTRA = '20242094040022';
+const req = (method, auth, body, op = '') => new Request(`https://local/api/uso${op}`, { method, headers: auth ? { authorization: `Bearer ${auth}` } : {}, body: body && JSON.stringify(body) });
+beforeEach(() => { feito.length = 0; });
+
+test('o painel só existe para o dono', async () => {
+  assert.equal((await GET(req('GET', DONO))).status, 200);
+  assert.equal((await GET(req('GET', OUTRA))).status, 404);
+  assert.equal((await GET(req('GET', 'invalido'))).status, 401);
+  assert.equal((await GET(req('GET', ''))).status, 401);
+  process.env.SUPACO_PESSOAL_MATRICULA = '';
+  assert.equal((await GET(req('GET', DONO))).status, 404, 'sem dono configurado, ninguém entra');
+  process.env.SUPACO_PESSOAL_MATRICULA = DONO;
+});
+test('registra para a própria matrícula, com o ingresso tirado dela', async () => {
+  await POST(req('POST', OUTRA, { matricula: DONO, perfil: { campus: 'pf', curso: ' ADS ', periodo: 3, turno: 'Vespertino', aparelho: 'celular', instalado: true, ingresso: '1990.1' }, telas: [{ ha: 0, nome: 'hoje', vezes: 3 }] }));
+  assert.deepEqual(feito, [['registrar', OUTRA, { campus: 'PF', curso: 'ADS', ingresso: '2024.2', periodo: 3, turno: 'Vespertino', aparelho: 'celular', instalado: true }, [{ ha: 0, nome: 'hoje', vezes: 3 }]]]);
+});
+test('perfil e telas fora do formato não passam', () => {
+  assert.deepEqual(lerPerfil(null, 'visitante'), { campus: '', curso: '', ingresso: '', periodo: null, turno: '', aparelho: '', instalado: false });
+  assert.equal(lerPerfil({ turno: 'Madrugada', periodo: 99 }, OUTRA).turno, '');
+  assert.deepEqual(lerTelas([{ ha: 0, nome: '/disciplinas/169113', vezes: 1 }, { ha: 30, nome: 'hoje', vezes: 1 }, { ha: 0, nome: 'hoje', vezes: -5 }, { ha: 1, nome: 'agenda', vezes: 1e9 }, null]), [{ ha: 1, nome: 'agenda', vezes: 200 }]);
+  assert.deepEqual(lerTelas('x'), []);
+});
+test('sair da contagem e apagar tudo valem só para quem pediu', async () => {
+  await POST(req('POST', OUTRA, undefined, '?op=sair'));
+  await DELETE(req('DELETE', OUTRA));
+  assert.deepEqual(feito, [['sair', OUTRA], ['apagar', OUTRA]]);
+  assert.equal((await DELETE(req('DELETE', 'invalido'))).status, 401);
+  assert.equal(feito.length, 2);
+});
