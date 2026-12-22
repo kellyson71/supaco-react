@@ -16,6 +16,7 @@ import { contarAcao } from '../lib/uso';
 import { useVoz } from '../lib/vibe';
 import type { Cena } from '../lib/retro';
 import { Estante } from '../components/Estante';
+import { Ficha } from '../components/retro/Professores';
 import { MapaDoAno } from '../components/MapaDoAno';
 import { trofeus } from '../lib/trofeus';
 import { Stories } from '../components/Stories';
@@ -135,6 +136,7 @@ function Capa() {
   const { data: eu } = useEu();
   const { ano, cenas, dados } = useRetro(now);
   const premios = useMemo(() => (dados && cenas ? cenas.find((c) => c.tipo === 'premios')?.trofeus ?? trofeus(dados) : []), [dados, cenas]);
+  const profs = cenas?.find((c) => c.tipo === 'professores');
   const mapa = cenas?.find((c) => c.tipo === 'mapa');
   // A história não muda no meio: se chegar dado novo, vale para a próxima vez
   const [tocando, setTocando] = useState<Cena[] | null>(null);
@@ -162,6 +164,12 @@ function Capa() {
       </button>
       {tocando && <Stories cenas={tocando} nome={nome} semente={`${session.user}:${ano}`} onClose={() => setTocando(null)} />}
     </header>
+    {profs?.tipo === 'professores' && (
+      <section className="mt-10 rounded-2xl bg-[#f3e9d8] px-4 py-7 text-[#2b1d16] md:p-10">
+        <h2 className="px-2 text-[clamp(2rem,6vw,4rem)] leading-none font-semibold tracking-[-0.04em]">{v('Professores do ano', 'professores do ano')}</h2>
+        <ul className="mt-6 grid gap-2.5 md:gap-4 lg:grid-cols-2">{profs.itens.map((x, n) => <li key={x.id}><Ficha x={x} n={n} frase={v(x.serio, x.zueira)} /></li>)}</ul>
+      </section>
+    )}
     {premios.length > 0 && <Estante ano={ano} trofeus={premios} quem={nome} />}
     {dados && mapa?.tipo === 'mapa' && <MapaDoAno ano={ano} dias={mapa.dias} aulas={dados.semestres.flatMap((s) => s.aulas)} feriados={dados.feriados} />}
     </>

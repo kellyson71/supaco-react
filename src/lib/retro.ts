@@ -7,6 +7,7 @@ import { presenceByDay, retrospective, streaks } from './semester';
 import { parseDay } from './dates';
 import { assuntosDoAno, emendas, maiorSequencia, professoresDoAno, reprises, saltosDoAno, semanas } from './retro-fatos';
 import { anoInteiro, comTacas, TROFEUS, trofeus, type DiaDoAno, type Trofeu } from './trofeus';
+import { professoresPremiados, type PremioDeProfessor } from './professores';
 import type { Aula, Frequencia, Parcial, Subject } from './suap';
 import { comparar, type Comparacao } from './comparacoes';
 import { nomeDoPerfil, PERFIS, type Perfil } from './perfis';
@@ -38,6 +39,7 @@ type Base =
   | ({ tipo: 'raspando'; media: number } & Materia)
   | { tipo: 'mapa'; ano: number; dias: DiaDoAno[]; aula: number; falta: number; livre: number }
   | { tipo: 'professor'; nome: string; foto: string; aulas: number; materias: Materia[] }
+  | { tipo: 'professores'; itens: PremioDeProfessor[] }
   | { tipo: 'assunto'; palavras: { word: string; count: number }[] }
   | { tipo: 'placar'; a: string; b: string; rounds: Round[] };
 /** O que vai para a imagem compartilhada: só o que dá orgulho ou risada. Reprovação, falta e média baixa ficam de fora. */
@@ -67,7 +69,7 @@ const REPETE: Partial<Record<Base['tipo'], string[]>> = {
 };
 /** Os três primeiros sobem ao palco: os que a história ainda não contou, com pelo menos um das aulas quando houver. */
 function noPalco(todos: Trofeu[], cenas: Base[]): Trofeu[] {
-  const ditos = new Set(cenas.flatMap((c) => REPETE[c.tipo] ?? []));
+  const ditos = new Set(cenas.flatMap((c) => (c.tipo === 'professores' ? c.itens.map((x) => x.id) : REPETE[c.tipo] ?? [])));
   const novos = [...todos.filter((t) => !ditos.has(t.id)), ...todos.filter((t) => ditos.has(t.id))];
   const palco = novos.slice(0, 3), aula = novos.find((t) => TROFEUS[t.id].lado === 'aulas' && !ditos.has(t.id));
   if (aula && !palco.includes(aula)) palco[2] = aula;
@@ -134,8 +136,11 @@ export function roteiro(dados: DadosRetro): Cena[] | null {
   const raspadas = notas.filter((x) => outlook(x.s).kind === 'passed' && x.media < PASS + 5);
   if (raspadas.length) add(1.3, { tipo: 'raspando', ...nota(raspadas[raspadas.length - 1]) });
 
+  // Dois ou mais que chamaram a atenção ganham a cena dos prêmios; com um só, fica a de quem mais deu aula
+  const ganhos = trofeus(dados), premiados = professoresPremiados(dados, ganhos);
   const [prof] = professoresDoAno(materias, professores);
-  if (prof && prof.aulas >= 20) add(1.3 + (prof.materias.length > 1 ? 0.6 : 0), { tipo: 'professor', ...prof });
+  if (premiados.length >= 2) add(8.2, { tipo: 'professores', itens: premiados });
+  else if (prof && prof.aulas >= 20) add(1.3 + (prof.materias.length > 1 ? 0.6 : 0), { tipo: 'professor', ...prof });
   const assuntos = assuntosDoAno(aulas, geral.words);
   if (assuntos.length >= 4) add(1, { tipo: 'assunto', palavras: assuntos });
 
@@ -153,7 +158,7 @@ export function roteiro(dados: DadosRetro): Cena[] | null {
   }
 
   // As aulas abrem, a disputa entre os semestres e a reviravolta fecham, e o resto vai do mais leve ao mais forte, para a história crescer
-  const fixa = (t: Base['tipo']) => ({ horas: -3, mapa: -2, top: -1, assunto: 1, placar: 2 } as Partial<Record<Base['tipo'], number>>)[t] ?? 0;
+  const fixa = (t: Base['tipo']) => ({ horas: -3, mapa: -2, top: -1, assunto: 1, professores: 1.5, placar: 2 } as Partial<Record<Base['tipo'], number>>)[t] ?? 0;
   const lugar = (c: Base) => (c.tipo === 'virada' && c.salvou ? 3 : fixa(c.tipo));
   const cenas = fatos.sort((a, b) => b.peso - a.peso).slice(0, MAX).sort((a, b) => lugar(a.cena) - lugar(b.cena) || a.peso - b.peso).map((f) => f.cena);
 
@@ -173,7 +178,7 @@ export function roteiro(dados: DadosRetro): Cena[] | null {
     notas.length >= 3 && alta.media >= 85 && alta.media - resto >= 12 ? 'apaixonado' : 'constante';
   const diaDoPerfil = perfil === 'fantasma' ? dia : null;
 
-  const premios = noPalco(trofeus(dados), cenas);
+  const premios = noPalco(ganhos, cenas);
   const recorde = Math.max(seq.dias, streaks(dias).best);
   const destaques = [
     presenca >= 0.85 && { valor: `${Math.round(presenca * 100)}%`, nome: 'de presença' },
@@ -259,6 +264,9 @@ export function texto(c: Cena, { nome, zueira, semente }: { nome: string; zueira
     case 'professor': return zueira
       ? t('quem mais aguentou você', primeiro(c.nome), `${c.aulas} aulas juntos. ${uma(['já dá pra chamar pro aniversário', 'tem casamento que dura menos', 'manda um feliz natal'])}`)
       : t('Com quem você mais teve aula', primeiro(c.nome), `Foram ${c.aulas} aulas juntos.`);
+    case 'professores': return zueira
+      ? t('e quem deu as aulas também merece prêmio', 'professores do ano', 'eles não sabem que ganharam. fica entre nós')
+      : t('Os destaques entre seus professores', 'Professores do ano', 'Pelo que está no diário e no boletim.');
     case 'assunto': return zueira
       ? t('o ano foi sobre', c.palavras[0].word, uma(['cita três coisas que você lembra. valendo', 'repetiram tanto que virou parente']))
       : t('O ano foi sobre', c.palavras[0].word, 'Foi o que mais apareceu no que os professores registraram.');

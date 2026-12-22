@@ -16,6 +16,7 @@ import { AnoInteiro, COR_DO_DIA } from '../AnoInteiro';
 import type { EstadoDoDia } from '../../lib/trofeus';
 import { Adesivo, Clipe, ClipeColado, useMemes } from './Memes';
 import { Premios, programa } from './Premios';
+import { chamadaDosProfessores, Professores } from './Professores';
 import { Detalhes, Reviravolta } from './Reviravolta';
 import { Chamada, Conta, em, Fala, FATO, FRASE, golpe, Letras, Palco, PRONTA, Selo, surge, tom, useBatida } from './tempo';
 
@@ -51,6 +52,7 @@ export function tempos(c: Cena, t: Texto, zueira: boolean, memes = false): { cha
       case 'placar': return [FATO + c.rounds.length * ROUND + 2, ler(t.depois)];
       case 'virada': return c.salvou ? [18, ler(c.nome) + 3.5] : [11, ler(c.nome) + 1.6];
       case 'raspando': return [10, ler(c.nome) + 0.6];
+      case 'professores': { const { quando, temMural } = chamadaDosProfessores(c, zueira); return !temMural ? [quando[quando.length - 1], 0] : [quando[quando.length - 1] + 2, ler(t.depois) + 0.7 * c.itens.length + 1]; }
       case 'professor': return [9 + Math.min(3, c.materias.length), ler(c.materias[0].nome) + 0.6];
       case 'perfil': return [31, 4];
       case 'semana': case 'emenda': case 'duelo': return [9, ler(t.depois) + DESENHO];
@@ -78,6 +80,7 @@ export function Tela({ c, t, quem }: { c: Exclude<Cena, { tipo: 'perfil' | 'fim'
     case 'emenda': return <Emenda c={c} t={t} />;
     case 'faltas': return <Faltas c={c} t={t} />;
     case 'professor': return <Professor c={c} t={t} />;
+    case 'professores': return <Professores c={c} t={t} zueira={quem.zueira} />;
     case 'placar': return <Placar c={c} t={t} />;
     case 'duelo': return <Copos t={t} itens={[{ ...c.alta, cls: tom('teal') }, { ...c.baixa, cls: tom('orange') }]} />;
     case 'virada': return <Reviravolta c={c} t={t} quem={quem} />;

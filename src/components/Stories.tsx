@@ -18,7 +18,7 @@ import { cx, Icon } from './ui';
 const COR: Record<Cena['tipo'], string> = {
   abertura: 'bg-primary text-on-primary', horas: 'bg-tertiary-container text-on-tertiary-container', top: 'bg-inverse-surface text-inverse-on-surface', reprise: tom('lilac'),
   semana: 'bg-inverse-surface text-inverse-on-surface', sequencia: 'bg-[#1d1a22] text-[#ffd15c]', emenda: tom('yellow'), faltas: 'bg-surface-container-high text-on-surface', duelo: 'bg-surface-container-high text-on-surface',
-  virada: 'bg-[#1d1a22] text-white', raspando: 'bg-error-container text-on-error-container', mapa: 'bg-[#0f3d3e] text-[#f6ecd2]', premios: 'bg-[#3b0d1b] text-[#fff1dc]', professor: tom('teal'), assunto: 'bg-surface-container text-on-surface', placar: 'bg-inverse-surface text-inverse-on-surface',
+  virada: 'bg-[#1d1a22] text-white', raspando: 'bg-error-container text-on-error-container', mapa: 'bg-[#0f3d3e] text-[#f6ecd2]', premios: 'bg-[#3b0d1b] text-[#fff1dc]', professor: tom('teal'), professores: 'bg-[#f3e9d8] text-[#2b1d16]', assunto: 'bg-surface-container text-on-surface', placar: 'bg-inverse-surface text-inverse-on-surface',
   perfil: 'bg-[#1d1a22] text-white', fim: 'bg-primary text-on-primary',
 };
 
@@ -68,6 +68,8 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
 
   // Os vídeos e as imagens das cenas vêm antes de elas chegarem
   useEffect(() => {
+    const profs = cenas.find((y) => y.tipo === 'professores');
+    if (profs?.tipo === 'professores') profs.itens.forEach((x) => { if (x.foto) new Image().src = x.foto; });
     if (!memesOn(vibe)) return;
     const tem = (x: Cena['tipo']) => cenas.some((y) => y.tipo === x);
     const lista = [tem('mapa') && 'perdido.webp', tem('premios') && 'gatsby.mp4', tem('semana') && 'homer.mp4', tem('sequencia') && 'forrest.mp4', tem('reprise') && 'cj.mp4', tem('raspando') && 'nazare.mp4', tem('placar') && 'stonks.mp4', tem('virada') && 'heroi.webp', tem('virada') && 'boxeador.webp'];
