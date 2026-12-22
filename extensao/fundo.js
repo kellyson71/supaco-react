@@ -15,6 +15,8 @@ async function buscar(caminho, corpo) {
     });
   } catch { return { erro: await semSessao() ? 'login' : 'rede' }; }
   if (!r.ok) return { erro: 'rede' };
+  // Às vezes a sessão vencida não sai do SIGAA: ele mesmo mostra a tela de entrar
+  if (/verTelaLogin|logon|expirada/i.test(new URL(r.url).pathname)) return { erro: 'login' };
   const charset = /charset=([\w-]+)/i.exec(r.headers.get('content-type') ?? '')?.[1] ?? 'iso-8859-1';
   return { html: new TextDecoder(charset).decode(await r.arrayBuffer()) };
 }

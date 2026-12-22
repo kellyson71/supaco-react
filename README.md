@@ -100,5 +100,6 @@ O Classroom usa o fluxo de token do Google Identity Services (sem client secret)
 Quem estuda na UFERSA conecta pela página `/sigaa`, com a extensão de navegador da pasta `extensao/`. A pessoa entra no site da própria universidade; a extensão só tem acesso a `sigaa.ufersa.edu.br` (a página de login fica em outro endereço), lê as telas do aluno e entrega o HTML ao Supaco, que interpreta tudo no navegador (`src/lib/sigaa/`). Nada disso passa pelo servidor.
 
 - `npm run extensao` gera `public/extensao/supaco-sigaa.zip`; rode depois de mudar algo em `extensao/`.
+- Os detalhes das páginas da UFERSA (formulários que fecham antes dos campos, onde ficam turmas, índices e atividades) seguem o [mcp-sigaa-ufersa](https://github.com/allefrodrigo/mcp-sigaa-ufersa), licença MIT.
 - `tests/sigaa-falso.mjs` é um SIGAA de mentira com a estrutura das páginas, usado nos testes da leitura.
 - As regras de nota e os horários de cada instituição ficam em `src/lib/instituicao.ts` e `src/lib/schedule.ts`.

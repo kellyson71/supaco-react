@@ -17,8 +17,11 @@ const m = (sigla, p = '2026.2') => r.materias[p].find((s) => s.sigla === sigla);
 test('SIGAA: quem é a pessoa, o curso e os semestres', () => {
   assert.deepEqual([r.eu.identificacao, r.eu.nome, r.eu.nome_usual, r.aluno.ingresso], ['2025010203', 'Marina Duarte de Almeida', 'Marina Almeida', '2025.2']);
   assert.deepEqual(r.periodos.map((p) => p.label), ['2026.2', '2026.1', '2025.2']);
-  assert.equal(r.requisitos.percentual_cumprida, 30);
-  assert.equal(r.requisitos.totais.ch_cumprida, 720);
+  assert.equal(r.requisitos.percentual_cumprida, 30.25);
+  assert.equal(r.requisitos.totais.ch_cumprida, 726);
+  assert.equal(r.aluno.ira, '3.9');
+  // O carrossel de novidades repete nomes de turmas e não conta
+  assert.equal(r.materias['2026.2'].length, 3);
 });
 test('SIGAA: notas por unidade na escala do app, com as avaliações dentro', () => {
   assert.deepEqual(m('PEX1241').grades, [81, 74, null]);

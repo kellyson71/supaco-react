@@ -1,4 +1,6 @@
 // Um SIGAA de mentira, com a estrutura das páginas reais (formulários JSF, ViewState, tabelas com colspan) e dados inventados.
+// As particularidades da UFERSA (form que fecha antes dos campos, carrossel, "48,75%", índices em pares) seguem
+// github.com/allefrodrigo/mcp-sigaa-ufersa (MIT), que lê o sistema de verdade.
 const PORTAL = '/sigaa/portais/discente/discente.jsf';
 export const TURMAS = [
   { cod: 'EXA0126', nome: 'CÁLCULO DIFERENCIAL E INTEGRAL II', ch: 60, hor: '24M34 (03/08/2026 - 18/12/2026)', local: 'BLOCO 2 - SALA 05', un: [['P1', 'Prova 1', '6,5'], null, null], notas: ['6,5', '', ''], prof: 'ANTÔNIA RIBEIRO DA COSTA', faltas: [['11/08', 0], ['17/08', 2]] },
@@ -12,10 +14,10 @@ export const portal = () => pg('Portal do Discente', `
 <form id="menu:form_menu_discente" name="menu:form_menu_discente" method="post" action="${PORTAL}"><input type="hidden" name="menu:form_menu_discente" value="menu:form_menu_discente"/><input type="hidden" name="id" value="99"/><input type="hidden" name="jscook_action"/><div id="menu"></div>
 <script>var menu = [[null,'Ensino','#',null,null,[null,'Consultar Minhas Notas','menu:form_menu_discente:discente_menu:A]#{ relatorioNotasAluno.gerarRelatorio }','menu:form_menu_discente',null]]];</script>${vs(1)}</form>
 <div id="info-usuario"><p class="usuario"><span>MARINA DUARTE DE ALMEIDA</span></p><p class="unidade">CENTRO MULTIDISCIPLINAR DE PAU DOS FERROS</p><p class="periodo-atual">Semestre atual: <strong>2026.2</strong></p></div>
-<div id="turmas-portal"><table><thead><tr><th>Componente Curricular</th><th>Local</th><th>Horário</th></tr></thead><tbody>${TURMAS.map((t, i) => `<tr><td colspan="5"></td></tr><tr><td class="descricao"><form id="form_acessarTurmaVirtual${i}" method="post" action="${PORTAL}"><input type="hidden" name="form_acessarTurmaVirtual${i}" value="form_acessarTurmaVirtual${i}"/><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('form_acessarTurmaVirtual${i}'),{'form_acessarTurmaVirtual${i}:turmaVirtual':'form_acessarTurmaVirtual${i}:turmaVirtual','frontEndIdTurma':'ABC${i}'},'');}return false">${t.nome}</a>${vs(2)}</form></td><td class="info">${t.local}</td><td class="info"><center>${t.hor}</center></td></tr>`).join('')}</tbody></table></div>
-<form id="formAtividades"><table><tr><th></th><th>Data</th><th>Atividade</th></tr><tr><td><img></td><td>16/10/2026 (10 dias)</td><td><small>${TURMAS[0].nome}<br><strong>Avaliação:</strong> 2ª Avaliação</small></td></tr></table></form>
+<div id="turmas-portal"><div id="atualizacoes-turma"><table><tr><td class="descricao"><a href="#" onclick="jsfcljs(document.getElementById('nov'),{'nov:x':'nov:x'},'')">${TURMAS[2].nome}</a></td></tr></table></div><table><thead><tr><th>Componente Curricular</th><th>Local</th><th>Horário</th></tr></thead><tbody>${TURMAS.map((t, i) => `<tr><td colspan="5"></td></tr><tr><td class="descricao"><form id="form_acessarTurmaVirtual${i}" method="post" action="${PORTAL}"><input type="hidden" name="form_acessarTurmaVirtual${i}" value="form_acessarTurmaVirtual${i}"/><a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.${i === 1 ? `forms['form_acessarTurmaVirtual${i}']` : `getElementById('form_acessarTurmaVirtual${i}')`},{'form_acessarTurmaVirtual${i}:turmaVirtual':'form_acessarTurmaVirtual${i}:turmaVirtual','frontEndIdTurma':'ABC${i}'},'');}return false">${t.nome}</a>${vs(2)}</form></td><td class="info">${t.local}</td><td class="info"><center>${t.hor}</center></td></tr>`).join('')}</tbody></table></div>
+<div id="avaliacao-portal"><form id="formAtividades"></form><table><tr><th></th><th>Data</th><th>Atividade</th></tr><tr><td><img></td><td>16/10/2026 (10 dias)</td><td><small>${TURMAS[0].nome}<br><strong>Avaliação:</strong> 2ª Avaliação</small></td></tr></table></div>
 <table><tr><td>Dados Institucionais</td></tr><tr><td><table><tr><td>Matrícula:</td><td> 2025010203 </td></tr><tr><td>Curso:</td><td>CIÊNCIA E TECNOLOGIA/CMPF - Pau dos Ferros - BACHARELADO - MT</td></tr><tr><td>Status:</td><td>ATIVO</td></tr><tr><td>Entrada:</td><td>2025.2</td></tr></table></td></tr>
-<tr><td><table><tr><td>Integralizações:</td></tr><tr><td>CH. Obrigatória Pendente</td><td>1500</td></tr><tr><td>CH. Total Currículo</td><td>2400</td></tr><tr><td colspan="2">30% Integralizado</td></tr></table></td></tr></table>`);
+<tr><td><table><tr><td>MC:</td><td>7.3</td><td>IRA:</td><td>3.9</td></tr><tr><td>Integralizações:</td></tr><tr><td>CH. Obrigatória Pendente</td><td>1500</td></tr><tr><td>CH. Total Currículo</td><td>2400</td></tr><tr><td colspan="2">30,25% Integralizado</td></tr></table></td></tr></table>`);
 
 export const boletim = () => {
   const tab = (p, l) => `<table class="tabelaRelatorio"><caption>${p}</caption><thead><tr><th>Código</th><th>Disciplina</th><th>Unidade 1</th><th>Unidade 2</th><th>Unidade 3</th><th>Prova Final</th><th>Resultado</th><th>Faltas</th><th>Situação</th></tr></thead><tbody>${l.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -31,7 +33,7 @@ export const historico = () => pg('Turmas', `<table class="listagem"><thead><tr>
 <tr class="destaque"><td colspan="4">2026.2</td></tr>${TURMAS.map((t) => `<tr><td>${t.cod} - ${t.nome}</td><td>01</td><td>${t.ch}h</td><td><center>${t.hor}</center></td></tr>`).join('')}</tbody></table>`);
 
 const MENU = [['Participantes', 'participantes'], ['Ver Notas', 'notas'], ['Frequência', 'frequencia'], ['Avaliações', 'avaliacoes'], ['Fóruns', 'foruns']];
-const ava = (t, i, c) => pg('Turma Virtual', `<div id="barraEsquerda"><form id="formMenu" method="post" action="/sigaa/ava/index.jsf"><input type="hidden" name="formMenu" value="formMenu"/><input type="hidden" name="turma" value="${i}"/>${MENU.map(([n, k]) => `<a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('formMenu'),{'formMenu:${k}':'formMenu:${k}'},'');}return false"><div class="itemMenu">${n}</div></a>`).join('')}${vs(5)}</form></div>
+const ava = (t, i, c) => pg('Turma Virtual', `<div id="barraEsquerda"><form id="formMenu" method="post" action="/sigaa/ava/index.jsf"></form>${MENU.map(([n, k]) => `<a href="#" onclick="if(typeof jsfcljs == 'function'){jsfcljs(document.getElementById('formMenu'),{'formMenu:${k}':'formMenu:${k}'},'');}return false"><div class="itemMenu">${n}</div></a>`).join('')}${vs(5)}</div>
 <div id="linkNomeTurma">${t.cod} - ${t.nome} (${t.ch}h) (2026.2)</div><div class="ui-layout-center">${c}</div>`);
 export const capa = (i) => ava(TURMAS[i], i, `<div class="topico-aula"><div class="titulo">Apresentação e revisão (03/08/2026 - 12/08/2026)</div><div class="conteudotopico">Plano de curso</div></div><div class="topico-aula"><div class="titulo">Listas encadeadas (13/08/2026 - 20/08/2026)</div></div>`);
 
@@ -53,6 +55,7 @@ export const tela = (k, i) => ava(TURMAS[i], i, TELAS[k](TURMAS[i], i));
 export const paginas = () => ({ portal: portal(), notas: boletim(), historico: historico(), turmas: TURMAS.map((t, i) => ({ nome: t.nome, capa: capa(i), ...Object.fromEntries(Object.keys(TELAS).map((k) => [k, tela(k, i)])) })) });
 
 /** Responde como o servidor: precisa de sessão, e as telas da turma só abrem por POST com o ViewState da página. */
+let aberta = 0; // a turma fica guardada na sessão do servidor, não no formulário
 export function responder({ metodo, caminho, corpo, logado }) {
   if (caminho === '/sigaa/entrar') return { status: 302, local: PORTAL, cookie: 'JSESSIONID=ok; Path=/; Secure; HttpOnly' };
   if (caminho === '/sigaa/verTelaLogin.do' && !logado) return { status: 200, html: pg('Login', '<h1>Login do SIGAA (falso)</h1><a id="entrar" href="/sigaa/entrar">Entrar</a>') };
@@ -61,10 +64,10 @@ export function responder({ metodo, caminho, corpo, logado }) {
   if (metodo === 'POST' && !f.get('javax.faces.ViewState')) return { status: 200, html: pg('Erro', 'A página expirou') };
   if (caminho === PORTAL) {
     if (/gerarRelatorio/.test(f.get('jscook_action') ?? '')) return { status: 200, html: boletim() };
-    if (f.get('frontEndIdTurma')) return { status: 200, html: capa(Number(f.get('frontEndIdTurma').slice(3))) };
+    if (f.get('frontEndIdTurma')) { aberta = Number(f.get('frontEndIdTurma').slice(3)); return { status: 200, html: capa(aberta) }; }
     return { status: 200, html: portal() };
   }
   if (caminho === '/sigaa/portais/discente/turmas.jsf') return { status: 200, html: historico() };
-  if (caminho === '/sigaa/ava/index.jsf') { const k = Object.keys(TELAS).find((x) => f.has(`formMenu:${x}`)); if (k) return { status: 200, html: tela(k, Number(f.get('turma'))) }; }
+  if (caminho === '/sigaa/ava/index.jsf') { const k = Object.keys(TELAS).find((x) => f.has('formMenu') && f.has(`formMenu:${x}`)); if (k) return { status: 200, html: tela(k, aberta) }; }
   return { status: 404, html: pg('404', '') };
 }

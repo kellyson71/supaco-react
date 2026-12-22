@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Supaco para o SIGAA",
   "short_name": "Supaco SIGAA",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Mostra no Supaco as suas notas, faltas e horários do SIGAA da UFERSA. Só lê, e não tem acesso à sua senha.",
   "permissions": ["storage"],
   "host_permissions": ["https://sigaa.ufersa.edu.br/*"],

@@ -50,7 +50,7 @@ export function montar(p: Paginas, html: (s: string) => Document, agora = new Da
     const notas = pg?.notas ? lerNotas(html(pg.notas)) : null, freq = pg?.frequencia ? lerFrequencia(html(pg.frequencia)) : null;
     const slots = horario(t.horario || linha?.horario || '', t.local, hoje);
     // A tela da turma tem a nota antes do boletim; o boletim completa o que ela não trouxer
-    const base = notas ?? doBoletim, s = materia(sigla, t.nome, atual, base && { ...base, faltas: base.faltas ?? doBoletim?.faltas ?? null, situacao: aberta(base.situacao) ? doBoletim?.situacao ?? base.situacao : base.situacao }, ch, slots, t.local);
+    const base = notas ?? doBoletim, s = materia(sigla, t.nome, atual, base && { ...base, final: base.final ?? doBoletim?.final ?? null, resultado: base.resultado ?? doBoletim?.resultado ?? null, faltas: base.faltas ?? doBoletim?.faltas ?? null, situacao: aberta(base.situacao) ? doBoletim?.situacao ?? base.situacao : base.situacao }, ch, slots, t.local);
     if (notas?.parciais.length) parciais[s.code] = notas.parciais;
     if (pg?.participantes) turmas[s.code] = { professores: lerDocentes(html(pg.participantes)).map((d) => ({ ...d, matricula: '' })), colegas: [], materiais: [] };
     if (pg?.avaliacoes) lerAvaliacoes(html(pg.avaliacoes)).filter((a) => a.data >= hoje).forEach((a) => avaliacoes.push({ id: null, tipo: 'Avaliação', sigla: '', descricao: a.descricao, data: a.data, nota_maxima: 10, peso: null, diario: `${sigla} - ${t.nome}`, etapa: null }));
@@ -89,7 +89,7 @@ export function montar(p: Paginas, html: (s: string) => Document, agora = new Da
     v: 1, em: agora.getTime(), periodos: labels.map(periodo), materias, historico, parciais, turmas,
     aulas: aulas.sort((a, b) => b.data.localeCompare(a.data)), avaliacoes: avaliacoes.sort((a, b) => a.data!.localeCompare(b.data!)),
     eu: { identificacao: portal.matricula, nome: portal.nome, nome_usual: [primeiro, resto.at(-1)].filter(Boolean).join(' '), primeiro_nome: primeiro, email: '', email_academico: '', email_google_classroom: '', campus: '', foto: '', tipo_usuario: 'Aluno' },
-    aluno: { ingresso: entrada, curso: portal.curso, matriz: '', ira: '', situacao: portal.status, periodo_referencia: labels.length, qtd_periodos: 0, email_academico: '' },
+    aluno: { ingresso: entrada, curso: portal.curso, matriz: '', ira: portal.ira, situacao: portal.status, periodo_referencia: labels.length, qtd_periodos: 0, email_academico: '' },
     requisitos: pct !== null && chTotal ? { percentual_cumprida: pct, totais: { ch_esperada: chTotal, ch_cumprida: cumprida, ch_pendente: chTotal - cumprida } } : null,
   };
 }

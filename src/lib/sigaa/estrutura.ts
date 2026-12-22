@@ -12,7 +12,7 @@ function no(e: Element, nivel: number): string {
   const tag = e.tagName.toLowerCase();
   if (/^(script|style|link|meta|img|br|noscript|svg)$/.test(tag)) return '';
   const attrs = ['id', 'class', 'name', 'type', 'colspan', 'rowspan', 'action'].flatMap((a) => { const v = e.getAttribute(a); return v ? [`${a}="${digitos(v.replace(/[;?].*$/, ''))}"`] : []; });
-  const js = /getElementById\('([^']+)'\)\s*,\s*\{([^}]*)\}/.exec(e.getAttribute('onclick') ?? '');
+  const js = /(?:getElementById\(\s*|forms\[\s*)'([^']+)'\s*[)\]]\s*,\s*\{([^}]*)\}/.exec(e.getAttribute('onclick') ?? '');
   if (js) attrs.push(`envia="${digitos(js[1])}: ${[...js[2].matchAll(/'([^']+)'\s*:/g)].map((k) => digitos(k[1])).join(', ')}"`);
   const recuo = ' '.repeat(nivel);
   let linhas = 0, pulou = 0, dentro = '';
@@ -33,7 +33,7 @@ function no(e: Element, nivel: number): string {
 export function estrutura(p: Paginas, html: (s: string) => Document): string {
   const tela = (nome: string, s: string | null | undefined) => `\n===== ${nome}${s ? '' : ': não abriu'}\n${s ? no(html(s).body, 0) : ''}`;
   return [
-    `Boletim no menu: ${/relatorioNotasAluno\.gerarRelatorio/.test(p.portal) ? 'sim' : 'não'}; turmas: ${p.turmas.length}`,
+    `Boletim no menu: ${/relatorioNotasAluno/.test(p.portal) ? 'sim' : 'não'}; turmas: ${p.turmas.length}`,
     tela('portal', p.portal), tela('notas de todos os semestres', p.notas), tela('turmas anteriores', p.historico),
     ...p.turmas.flatMap((t, i) => (['capa', 'notas', 'frequencia', 'avaliacoes', 'participantes'] as const).map((k) => tela(`turma ${i + 1}, ${k}`, t[k]))),
   ].join('\n');

@@ -8,6 +8,8 @@ export type Portal = {
   turmas: TurmaPortal[]; atividades: { data: string; turma: string; tipo: string; titulo: string }[];
   /** Quanto do curso já foi cumprido e as horas do currículo, quando o portal mostra. */
   integralizado: number | null; chTotal: number | null;
+  /** Índice de rendimento acadêmico, do jeito que o SIGAA mostra. */
+  ira: string;
 };
 export type LinhaBoletim = { periodo: string; codigo: string; nome: string; unidades: (number | null)[]; final: number | null; resultado: number | null; faltas: number | null; situacao: string };
 export type LinhaTurma = { periodo: string; codigo: string; nome: string; ch: number; horario: string };
@@ -41,11 +43,11 @@ const folhas = (doc: ParentNode) => todos(doc, 'table').filter((t) => !t.querySe
 
 /** Cabeçalho aberto em colunas, respeitando colspan e rowspan: cada coluna vira a lista dos títulos acima dela. */
 function colunas(t: Element) {
-  const linhas = todos(t, 'tr').filter((r) => r.querySelector('th') && !r.querySelector('td'));
+  const linhas = todos(t, 'tr').filter((r) => r.closest('thead') || (r.querySelector('th') && !r.querySelector('td')));
   const grade: { t: string; id: string }[][] = linhas.map(() => []);
   linhas.forEach((r, y) => {
     let x = 0;
-    for (const c of todos(r, 'th')) {
+    for (const c of todos(r, 'th, td')) {
       while (grade[y][x]) x++;
       const cs = Number(c.getAttribute('colspan')) || 1, rs = Number(c.getAttribute('rowspan')) || 1;
       for (let dy = 0; dy < rs && y + dy < grade.length; dy++) for (let dx = 0; dx < cs; dx++) grade[y + dy][x + dx] = { t: txt(c), id: c.id };
@@ -81,28 +83,33 @@ function valores(cols: ReturnType<typeof colunas>, v: string[]) {
   return { unidades, final: fim as number | null, resultado: resultado as number | null, faltas: faltas as number | null, situacao: situacao(sit) };
 }
 
+/** Links da tabela "Turmas do semestre", sem o carrossel de novidades, que repete os nomes. Mesma regra de extensao/ponte.js. */
+const linksDeTurma = (doc: ParentNode) => todos(doc, '#turmas-portal td.descricao a[onclick*="jsfcljs"]').filter((a) => !a.closest('#atualizacoes-turma') && txt(a) && !/turmas anteriores|todas as turmas/i.test(txt(a)));
+
 export function lerPortal(doc: Document): Portal {
   const campo: Record<string, string> = {};
   for (const r of todos(doc, 'tr')) {
     const c = todos(r, 'td').filter((x) => x.closest('tr') === r);
-    if (c.length >= 2 && !c[0].querySelector('table')) campo[semAcento(txt(c[0])).replace(/:$/, '')] ??= txt(c[1]);
+    if (c.length < 2 || r.querySelector('table')) continue;
+    // Uma linha pode ter mais de um par: "MC: | 7.3 | IRA: | 3.9"
+    for (let i = 0; i + 1 < c.length; i += 2) campo[semAcento(txt(c[i])).replace(/:$/, '')] ??= txt(c[i + 1]);
   }
-  const turmas = todos(doc, 'td.descricao').filter((d) => /frontEndIdTurma/.test(d.querySelector('a[onclick]')?.getAttribute('onclick') ?? '')).map((d) => {
-    const info = todos(d.closest('tr')!, 'td.info').map(txt);
+  const turmas = linksDeTurma(doc).map((a) => {
+    const info = todos(a.closest('td.descricao')!.closest('tr')!, 'td.info').map(txt);
     const horario = info.find((x) => /\b[2-7]+[MTN][1-6]+\b/.test(x)) ?? '';
-    return { nome: titulo(txt(d.querySelector('a[onclick]'))), local: info.find((x) => x && x !== horario) ?? '', horario };
+    return { nome: titulo(txt(a)), local: info.find((x) => x && x !== horario) ?? '', horario };
   });
-  const atividades = todos(doc, '#formAtividades tr').flatMap((r) => {
+  const atividades = todos(doc, '#avaliacao-portal tr, #formAtividades tr').flatMap((r) => {
     const c = todos(r, 'td'), data = iso(txt(c[1])), alvo = c[2]?.querySelector('small') ?? c[2];
     if (!data || !alvo) return [];
     const tipo = txt(alvo.querySelector('strong')).replace(/:$/, ''), inteiro = txt(alvo), corte = tipo ? inteiro.indexOf(tipo) : -1;
     return [{ data, turma: titulo(corte > 0 ? inteiro.slice(0, corte).trim() : ''), tipo, titulo: corte >= 0 ? inteiro.slice(corte + tipo.length).replace(/^\s*:\s*/, '') : inteiro }];
   });
-  const pct = todos(doc, 'td').filter((c) => !c.querySelector('td')).map((c) => /^(\d{1,3})\s*%\s*(do curr[ií]culo )?integralizad/i.exec(txt(c))?.[1]).find(Boolean);
+  const pct = todos(doc, 'td').filter((c) => !c.querySelector('td')).map((c) => /^(\d{1,3}(?:[.,]\d+)?)\s*%\s*(do curr[ií]culo )?integralizad/i.exec(txt(c))?.[1]).find(Boolean);
   return {
-    nome: titulo(txt(doc.querySelector('#info-usuario .usuario'))), matricula: campo['matricula'] ?? '', curso: titulo((campo['curso'] ?? '').split(/\s*\/|\s+-\s+/)[0]), entrada: campo['entrada'] ?? '',
+    nome: titulo(['#info-usuario .usuario', '#perfil-docente .nome', '.usuario span'].map((q) => txt(doc.querySelector(q))).find(Boolean) ?? ''), matricula: campo['matricula'] ?? '', curso: titulo((campo['curso'] ?? '').split(/\s*\/|\s+-\s+/)[0]), entrada: campo['entrada'] ?? '',
     status: titulo(campo['status'] ?? ''), periodo: PERIODO.exec(txt(doc.querySelector('#info-usuario .periodo-atual')))?.[0] ?? '', turmas, atividades,
-    integralizado: pct ? Number(pct) : null, chTotal: inteiro(Object.entries(campo).find(([k]) => /total (do )?curriculo/.test(k))?.[1]),
+    integralizado: pct ? Number(pct.replace(',', '.')) : null, ira: /^\d+([.,]\d+)?$/.exec(campo['ira'] ?? '')?.[0] ?? '', chTotal: inteiro(Object.entries(campo).find(([k]) => /total (do )?curriculo/.test(k))?.[1]),
   };
 }
 
@@ -112,7 +119,7 @@ export function lerBoletim(doc: Document): LinhaBoletim[] {
     const periodo = (PERIODO.exec(txt(t.querySelector('caption'))) ?? PERIODO.exec(txt(t.previousElementSibling)))?.[0];
     const cols = colunas(t), cod = cols.findIndex((c) => /^cod/.test(c.topo)), nome = cols.findIndex((c) => /^(discip|compon|nome)/.test(c.topo));
     if (!periodo || cod < 0 || nome < 0) return [];
-    return todos(t, 'tr').map(celulas).filter((v) => v.length > nome && v[cod]).map((v) => ({ periodo, codigo: v[cod], nome: titulo(v[nome]), ...valores(cols, v) }));
+    return todos(t, 'tr').filter((r) => !r.closest('thead')).map(celulas).filter((v) => v.length > nome && v[cod]).map((v) => ({ periodo, codigo: v[cod], nome: titulo(v[nome]), ...valores(cols, v) }));
   });
 }
 

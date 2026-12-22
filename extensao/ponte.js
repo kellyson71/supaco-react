@@ -17,31 +17,41 @@ async function pagina(caminho, corpo) {
 
 /** Os links do SIGAA enviam um formulário por JavaScript; isto monta o mesmo envio. */
 function envio(doc, link, padrao) {
-  const m = /getElementById\('([^']+)'\)\s*,\s*\{([^}]*)\}/.exec(link.getAttribute('onclick') ?? '');
-  const form = m && doc.getElementById(m[1]);
+  const m = /(?:getElementById\(\s*|forms\[\s*)'([^']+)'\s*[)\]]\s*,\s*\{([^}]*)\}/.exec(link?.getAttribute('onclick') ?? '');
+  const form = m && [...doc.forms].find((f) => f.id === m[1] || f.getAttribute('name') === m[1]);
   if (!form) return null;
-  const corpo = campos(form);
+  const corpo = campos(doc, form);
   for (const [, k, v] of m[2].matchAll(/'([^']+)'\s*:\s*'([^']*)'/g)) corpo.set(k, v);
   return { caminho: caminhoDe(form, padrao), corpo: corpo.toString() };
 }
 const caminhoDe = (form, padrao) => (form.getAttribute('action') || padrao).replace(/^https?:\/\/[^/]+/, '').replace(/[;?#].*$/, '');
-function campos(form) {
+function campos(doc, form) {
   const corpo = new URLSearchParams();
-  for (const i of form.querySelectorAll('input[name]')) {
-    if (/^(submit|button|image|file)$/i.test(i.type) || (/^(checkbox|radio)$/i.test(i.type) && !i.hasAttribute('checked'))) continue;
-    corpo.set(i.name, i.getAttribute('value') ?? '');
+  // form.elements, e não querySelectorAll: há <form> aberto no meio de tabela, e os campos acabam fora dele no documento
+  for (const i of form.elements) {
+    if (!i.name || i.disabled || /^(submit|button|image|file|reset|fieldset)$/i.test(i.type) || (/^(checkbox|radio)$/i.test(i.type) && !i.checked)) continue;
+    corpo.set(i.name, i.value ?? '');
   }
+  // Em várias telas o <form> fecha antes dos campos. Sem estes dois, o SIGAA só devolve a mesma página
+  const id = form.id || form.getAttribute('name'), estado = doc.querySelector('input[name="javax.faces.ViewState"]')?.getAttribute('value');
+  if (id && !corpo.has(id)) corpo.set(id, id);
+  if (estado && !corpo.has('javax.faces.ViewState')) corpo.set('javax.faces.ViewState', estado);
   return corpo;
 }
 
-const linksDeTurma = (doc) => [...doc.querySelectorAll('td.descricao a[onclick]')].filter((a) => /frontEndIdTurma/.test(a.getAttribute('onclick')));
+/** Mesma regra de linksDeTurma em src/lib/sigaa/leitura.ts: as duas listas precisam sair na mesma ordem. */
+const linksDeTurma = (doc) => [...doc.querySelectorAll('#turmas-portal td.descricao a[onclick*="jsfcljs"]')].filter((a) => !a.closest('#atualizacoes-turma') && texto(a) && !/turmas anteriores|todas as turmas/i.test(texto(a)));
+
+const igualar = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+/** O SIGAA guarda a turma aberta no servidor e pode responder com outra: só vale se o título for o da turma pedida. */
+const abriu = (doc, nome) => { const t = texto(doc.querySelector('#nomeTurma')) || texto(doc.querySelector('#linkNomeTurma')); return !t || igualar(t).includes(igualar(nome)); };
 
 /** O boletim com todos os semestres fica no menu do topo ("Consultar Minhas Notas"). */
 async function boletim({ html, doc }) {
-  const acao = /["']([^"']*relatorioNotasAluno\.gerarRelatorio[^"']*)["']/.exec(html)?.[1];
+  const acao = /["']([^"']*relatorioNotasAluno[^"']*)["']/.exec(html)?.[1];
   const form = [...doc.forms].find((f) => f.querySelector('[name="jscook_action"]')) ?? [...doc.forms].find((f) => /menu/.test(f.id) && /discente/.test(f.id));
   if (!acao || !form) return null;
-  const corpo = campos(form);
+  const corpo = campos(doc, form);
   corpo.set('jscook_action', acao);
   return (await pagina(caminhoDe(form, PORTAL), corpo.toString())).html;
 }
@@ -61,12 +71,14 @@ async function ler(avisar) {
     avisar({ feito: n + 2, total: nomes.length + 2, nome });
     const atual = await pagina(PORTAL);
     const abrir = envio(atual.doc, linksDeTurma(atual.doc)[n], PORTAL);
-    const capa = abrir && await opcional(pagina(abrir.caminho, abrir.corpo));
+    const aberta = abrir && await opcional(pagina(abrir.caminho, abrir.corpo));
+    const capa = aberta && abriu(aberta.doc, nome) ? aberta : null;
     const turma = { nome, capa: capa?.html ?? null };
     if (capa) for (const [tela, rotulo] of Object.entries(TELAS)) {
-      const link = [...capa.doc.querySelectorAll('a[onclick]')].find((a) => rotulo.test(texto(a)));
+      const link = [...(capa.doc.querySelector('#barraEsquerda') ?? capa.doc.body).querySelectorAll('[onclick*="jsfcljs"]')].find((a) => rotulo.test(texto(a)));
       const ida = link && envio(capa.doc, link, '/sigaa/ava/index.jsf');
-      turma[tela] = ida ? (await opcional(pagina(ida.caminho, ida.corpo)))?.html ?? null : null;
+      const p = ida && await opcional(pagina(ida.caminho, ida.corpo));
+      turma[tela] = p && abriu(p.doc, nome) ? p.html : null;
     }
     turmas.push(turma);
   }

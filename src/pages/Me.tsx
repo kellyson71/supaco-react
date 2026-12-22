@@ -153,7 +153,7 @@ function Ticket() {
           )}
         </div>
       </div>
-      {/* Picote entre o bilhete e o canhoto; sem IRA (o SIGAA não mostra) o bilhete fica inteiro */}
+      {/* Picote entre o bilhete e o canhoto; sem IRA (nem todo SIGAA mostra) o bilhete fica inteiro */}
       {aluno?.ira !== '' && <>
       <span aria-hidden className="mx-8 border-t-[3px] border-dotted border-primary-container md:mx-0 md:my-8 md:border-t-0 md:border-l-[3px]" />
       <div className="flex shrink-0 items-end justify-between gap-6 rounded-2xl bg-primary-container p-5 md:w-64 md:flex-col md:items-start md:p-8">
