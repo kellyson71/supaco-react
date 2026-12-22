@@ -115,7 +115,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <div className="md:pl-24">
         {/* Barra superior (celular) */}
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-1 bg-surface/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-1 bg-surface/90 px-2 max-[380px]:gap-0 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
           {searching ? <SearchPanel variant="mobile" /> : (
             <>
               <Link to="/" label="Início" className="flex items-center gap-2 rounded-full px-2">
