@@ -6,6 +6,7 @@ process.env.SUPACO_PESSOAL_MATRICULA = '20251094040011';
 const feito = [];
 mock.module(new URL('../api/_lib/db.ts', import.meta.url).href, { exports: {
   registrarUso: async (...a) => { feito.push(['registrar', ...a]); },
+  registrarPasso: async (...a) => { feito.push(['passo', ...a]); },
   sairDoUso: async (m) => { feito.push(['sair', m]); },
   apagarTudo: async (m) => { feito.push(['apagar', m]); },
   painel: async () => ({ pessoas: [], uso: [], avisos: [], fora: 0 }),
@@ -30,7 +31,7 @@ test('o painel só existe para o dono', async () => {
 });
 test('registra para a própria matrícula, com o ingresso tirado dela', async () => {
   await POST(req('POST', OUTRA, { matricula: DONO, perfil: { campus: 'pf', curso: ' ADS ', periodo: 3, turno: 'Vespertino', aparelho: 'celular', instalado: true, ingresso: '1990.1' }, telas: [{ ha: 0, nome: 'hoje', vezes: 3 }] }));
-  assert.deepEqual(feito, [['registrar', OUTRA, { campus: 'PF', curso: 'ADS', ingresso: '2024.2', periodo: 3, turno: 'Vespertino', aparelho: 'celular', instalado: true }, [{ ha: 0, nome: 'hoje', vezes: 3 }]]]);
+  assert.deepEqual(feito, [['registrar', OUTRA, { campus: 'PF', curso: 'ADS', ingresso: '2024.2', periodo: 3, turno: 'Vespertino', aparelho: 'celular', instalado: true }, [{ ha: 0, nome: 'hoje', vezes: 3 }], '']]);
 });
 test('perfil e telas fora do formato não passam', () => {
   assert.deepEqual(lerPerfil(null, 'visitante'), { campus: '', curso: '', ingresso: '', periodo: null, turno: '', aparelho: '', instalado: false });
@@ -44,4 +45,14 @@ test('sair da contagem e apagar tudo valem só para quem pediu', async () => {
   assert.deepEqual(feito, [['sair', OUTRA], ['apagar', OUTRA]]);
   assert.equal((await DELETE(req('DELETE', 'invalido'))).status, 401);
   assert.equal(feito.length, 2);
+});
+test('os passos de quem chega são abertos, mas só do próprio site e só com nomes conhecidos', async () => {
+  const passo = (body, origin = 'https://local') => POST(new Request('https://local/api/uso?op=passo', { method: 'POST', headers: origin ? { origin } : {}, body: JSON.stringify(body) }));
+  const bom = { origem: 'instagram', porta: 'retrospectiva', passo: 'chegou' };
+  assert.equal((await passo(bom)).status, 200);
+  assert.deepEqual(feito, [['passo', 'instagram', 'retrospectiva', 'chegou']]);
+  assert.equal((await passo(bom, 'https://outro.site')).status, 403);
+  assert.equal((await passo(bom, '')).status, 403);
+  for (const ruim of [{ ...bom, origem: 'tiktok' }, { ...bom, passo: 'toString' }, { ...bom, porta: '/r/2026-foguete-Ana' }, null]) assert.equal((await passo(ruim)).status, 400);
+  assert.equal(feito.length, 1);
 });

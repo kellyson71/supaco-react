@@ -75,3 +75,16 @@ create table if not exists uso (
   vezes   int not null default 0,
   primary key (dia, campus, nome)
 );
+
+-- De onde a pessoa veio na primeira vez (src/lib/funil.ts), para saber se quem vem de cada lugar volta.
+alter table pessoas add column if not exists origem text not null default '';
+
+-- Quantos aparelhos chegaram, tocaram em entrar, entraram e assistiram à retrospectiva, por dia. Não guarda quais.
+create table if not exists funil (
+  dia     date not null,
+  origem  text not null,
+  porta   text not null,
+  passo   text not null,
+  vezes   int not null default 0,
+  primary key (dia, origem, porta, passo)
+);

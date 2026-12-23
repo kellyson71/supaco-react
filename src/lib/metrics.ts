@@ -5,10 +5,10 @@ export function startMetrics() {
   if (!import.meta.env.PROD) return;
   inject({
     mode: 'production',
-    // A contagem é por tela: a matrícula do servidor e o código da disciplina não saem do aparelho
+    // A contagem é por tela: a matrícula do servidor, o código da disciplina e o nome no link da retrospectiva não saem do aparelho
     beforeSend: (event) => {
       const url = new URL(event.url);
-      url.pathname = url.pathname.replace(/^\/(servidores|disciplinas)\/.+/, '/$1/[id]');
+      url.pathname = url.pathname.replace(/^\/(servidores|disciplinas)\/.+/, '/$1/[id]').replace(/^\/r\/([^-]+-[^-]+)-.*/, '/r/$1');
       return { ...event, url: url.toString() };
     },
   });

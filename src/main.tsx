@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { LazyMotion, MotionConfig } from 'motion/react';
 import App, { preloadPublic } from './App';
 import { session, voltaDoSuap } from './lib/api';
+import { contarChegada } from './lib/chegada';
 import { terminarEntrada } from './lib/entrada';
 import { applyTheme, useThemeState } from './lib/theme';
 import { registerServiceWorker } from './lib/pwa';
@@ -26,6 +27,7 @@ try {
 
 // Antes de qualquer coisa: o código de entrada não pode ficar no endereço nem chegar às métricas
 const volta = voltaDoSuap();
+contarChegada();
 if (volta) void terminarEntrada(volta);
 
 registerServiceWorker();

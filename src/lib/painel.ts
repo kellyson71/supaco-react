@@ -1,8 +1,12 @@
 // Os números do painel de administração, calculados na tela a partir de uma resposta só da API (api/uso.ts).
 
+import type { LinhaFunil, Origem } from './funil.js';
+
 export type Perfil = { campus: string; curso: string; ingresso: string; periodo: number | null; turno: string; aparelho: string; instalado: boolean };
 export type PessoaUso = Perfil & {
   matricula: string; criada_em: string; vista_em: string;
+  /** De onde veio na primeira vez, para quem entrou depois que isso passou a ser contado. */
+  origem: Origem | '';
   /** Há quantos dias a pessoa abriu o app, nos últimos 60 (0 = hoje). */
   dias: number[];
   tom: string | null; modo: string | null; push: boolean; conta: 'ligada' | 'erro' | null;
@@ -11,6 +15,7 @@ export type Painel = {
   pessoas: PessoaUso[];
   uso: { campus: string; nome: string; vezes: number }[];
   avisos: { tipo: string; n: number; lidas: number }[];
+  funil: LinhaFunil[];
   /** Matrículas que têm algo guardado (avisos, preferências) mas não entram na contagem. */
   fora: number;
 };
@@ -60,4 +65,33 @@ export function resumir(p: Painel, f: Filtro, agora = Date.now()) {
     ],
     uso: [...uso].map(([nome, vezes]) => ({ nome, vezes })).sort((a, b) => b.vezes - a.vezes),
   };
+}
+
+// ---------- Quem volta ----------
+
+const DIA = 86_400_000;
+/** Há quantos dias a pessoa entrou pela primeira vez, pelo calendário daqui (o mesmo que o banco usa nas visitas). */
+export function idadeDe(criada_em: string, agora = Date.now()) {
+  const dia = (t: number) => Date.parse(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(t));
+  return Math.round((dia(agora) - dia(Date.parse(criada_em))) / DIA);
+}
+
+export type Volta = { n: number; de: number; taxa: number | null };
+/**
+ * Quantos voltaram depois da primeira vez. Só entra na conta quem já teve o prazo inteiro para voltar:
+ * quem chegou ontem ainda pode aparecer hoje, e contá-lo derrubaria a taxa sem motivo.
+ */
+export function retencao(pessoas: Pick<PessoaUso, 'criada_em' | 'dias'>[], agora = Date.now()) {
+  // As visitas do painel vão até 60 dias atrás
+  const com = pessoas.map((p) => ({ idade: idadeDe(p.criada_em, agora), dias: p.dias })).filter((p) => p.idade < 60);
+  const entre = (de: number, ate: number): Volta => {
+    const pode = com.filter((p) => p.idade > ate), n = pode.filter((p) => p.dias.some((d) => p.idade - d >= de && p.idade - d <= ate)).length;
+    return { n, de: pode.length, taxa: pode.length ? n / pode.length : null };
+  };
+  const semanas = Array.from({ length: 8 }, (_, s) => {
+    const turma = com.filter((p) => Math.floor(p.idade / 7) === s);
+    // A semana 0 é a da chegada; a última coluna ainda está correndo
+    return { ha: s, n: turma.length, voltas: Array.from({ length: s + 1 }, (_, k) => turma.filter((p) => p.dias.some((d) => Math.floor((p.idade - d) / 7) === k)).length) };
+  }).filter((s) => s.n);
+  return { amanha: entre(1, 1), semana: entre(1, 7), segunda: entre(8, 14), semanas };
 }

@@ -20,6 +20,7 @@ after(async () => {
   await sql`delete from visitas where matricula = ${M}`;
   await sql`delete from pessoas where matricula = ${M}`;
   await sql`delete from uso where campus = ${CAMPUS}`;
+  await sql`delete from funil where origem = ${CAMPUS}`;
 });
 
 test('inserir ignora chave repetida e a lista pagina por id', { skip }, async () => {
@@ -95,4 +96,16 @@ test('uso: soma as telas, respeita quem desligou e apaga tudo da matrícula', { 
   assert.equal((await db.listar(M, 5, undefined, 0)).itens.length, 0);
   assert.equal((await db.listar(M, 5, undefined, 0)).prefs, null);
   await db.limparUso();
+});
+
+test('os passos de quem chega somam no dia, e a origem fica com quem entrou pela primeira vez', { skip }, async () => {
+  for (const passo of ['chegou', 'chegou', 'entrou']) await db.registrarPasso(CAMPUS, 'retrospectiva', passo);
+  const f = (await db.painel()).funil.filter((l) => l.origem === CAMPUS).sort((a, b) => a.passo.localeCompare(b.passo));
+  assert.deepEqual(f, [{ ha: 0, origem: CAMPUS, porta: 'retrospectiva', passo: 'chegou', vezes: 2 }, { ha: 0, origem: CAMPUS, porta: 'retrospectiva', passo: 'entrou', vezes: 1 }]);
+  const perfil = { campus: CAMPUS, curso: '', ingresso: '', periodo: null, turno: '', aparelho: '', instalado: false };
+  const origem = async () => (await db.painel()).pessoas.find((x) => x.matricula === M)?.origem;
+  await db.registrarUso(M, perfil, [], 'instagram');
+  assert.equal(await origem(), 'instagram');
+  await db.registrarUso(M, perfil, [], 'whatsapp');
+  assert.equal(await origem(), 'instagram', 'a segunda visita não troca a origem');
 });

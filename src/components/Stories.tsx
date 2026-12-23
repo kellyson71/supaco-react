@@ -7,6 +7,7 @@ import { trofeuSrc } from '../lib/trofeus';
 import { useThemeState } from '../lib/theme';
 import { Trilha } from './retro/Trilha';
 import { BATIDA, compassos, Relogio } from '../lib/ritmo';
+import { passo } from '../lib/chegada';
 import { contarAcao } from '../lib/uso';
 import { memesOn, useVibe } from '../lib/vibe';
 import { cenarioEm, Tela, tempos } from './retro/Cenas';
@@ -103,7 +104,7 @@ export function Stories({ cenas, nome, semente, onClose, onTipos }: { cenas: Cen
     const rolagem = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     box.current?.focus();
-    contarAcao('retro-assistida');
+    contarAcao('retro-assistida'); passo('assistiu');
     return () => { document.documentElement.style.overflow = rolagem; antes?.focus?.(); };
   }, []);
   useEffect(() => {

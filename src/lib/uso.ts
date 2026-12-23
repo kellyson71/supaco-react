@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { get, onSessionChange, session } from './api';
 import { daysBetween, isoDay, parseDay } from './dates';
+import { origemDeHoje } from './chegada';
 import { isStandalone } from './hooks';
 import { peek } from './store';
 import type { DadosAluno, Eu, Periodo, Subject } from './suap';
@@ -23,11 +24,12 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 const conta = () => { try { return localStorage.getItem(NAO) === null; } catch { return true; } };
 const gravar = (v: boolean) => {
-  try { if (v) localStorage.removeItem(NAO); else { localStorage.setItem(NAO, '1'); localStorage.removeItem(KEY); } } catch { /* storage indisponível */ }
+  try { if (v) localStorage.removeItem(NAO); else { localStorage.setItem(NAO, '1'); localStorage.removeItem(KEY); localStorage.removeItem('supaco:chegada'); } } catch { /* storage indisponível */ }
   subs.forEach((f) => f());
 };
 sincronizar('uso', { ler: () => (conta() ? undefined : { contar: false }), aplicar: (v: { contar: boolean }) => gravar(v.contar) });
 
+export const contaUso = () => conta();
 export const useContaUso = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, conta, () => true);
 export function setContaUso(v: boolean) {
   gravar(v);
@@ -88,7 +90,7 @@ async function enviar(saindo = false) {
         perfil: {
           campus: eu.campus, curso: aluno?.curso.replace(/^\d+\s*-\s*/, '').replace(/\s*\(.*$/, '') ?? '', periodo: periodos?.length,
           turno: turnoDe(periodos?.[0] && peek<Subject[]>(`disciplinas:${periodos[0].label}`)),
-          aparelho: matchMedia('(pointer: coarse)').matches ? 'celular' : 'computador', instalado: isStandalone(),
+          aparelho: matchMedia('(pointer: coarse)').matches ? 'celular' : 'computador', instalado: isStandalone(), origem: origemDeHoje(),
         },
         telas,
       }),

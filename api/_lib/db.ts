@@ -4,10 +4,12 @@
 //   push_inscricoes os navegadores de cada matrícula que aceitaram receber notificações
 //   preferencias    tema, humor, figurinhas e tipos de aviso de cada matrícula, numa linha só
 //   pessoas, visitas campus, curso, turma e dias em que cada matrícula usou o app
+//   funil           quantos aparelhos chegaram, tocaram em entrar e entraram por dia, sem dizer quais
 //   uso             quantas vezes cada tela foi aberta por dia e campus, sem dizer por quem
 //   contas          quem pediu para o servidor conferir o SUAP sozinho: sessão lacrada e último retrato
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 import type { Aviso, Retrato, TipoAviso } from '../../src/lib/novidades.js';
+import type { LinhaFunil, Origem, Passo, Porta } from '../../src/lib/funil.js';
 import type { Painel, Perfil, PessoaUso } from '../../src/lib/painel.js';
 import type { Pacote, Preferencias } from '../../src/lib/preferencias.js';
 
@@ -132,14 +134,14 @@ export type Contagem = { ha: number; nome: string; vezes: number };
  * Marca a visita de hoje, atualiza o perfil e soma as telas abertas, tudo num comando só.
  * Quem desligou a contagem não entra em nenhuma das três tabelas.
  */
-export async function registrarUso(matricula: string, p: Perfil, telas: Contagem[]): Promise<void> {
+export async function registrarUso(matricula: string, p: Perfil, telas: Contagem[], origem: Origem | '' = ''): Promise<void> {
   await sql()`
     with quem as (
       select ${matricula}::text as matricula, (now() at time zone 'America/Fortaleza')::date as hoje
        where not exists (select 1 from preferencias where matricula = ${matricula} and dados->'uso'->>'contar' = 'false')
     ), perfil as (
-      insert into pessoas (matricula, campus, curso, ingresso, periodo, turno, aparelho, instalado)
-      select matricula, ${p.campus}, ${p.curso}, ${p.ingresso}, ${p.periodo}::smallint, ${p.turno}, ${p.aparelho}, ${p.instalado}::boolean from quem
+      insert into pessoas (matricula, campus, curso, ingresso, periodo, turno, aparelho, instalado, origem)
+      select matricula, ${p.campus}, ${p.curso}, ${p.ingresso}, ${p.periodo}::smallint, ${p.turno}, ${p.aparelho}, ${p.instalado}::boolean, ${origem} from quem
       on conflict (matricula) do update set campus = excluded.campus, curso = coalesce(nullif(excluded.curso, ''), pessoas.curso), ingresso = excluded.ingresso, periodo = coalesce(excluded.periodo, pessoas.periodo),
         turno = coalesce(nullif(excluded.turno, ''), pessoas.turno), aparelho = excluded.aparelho, instalado = excluded.instalado, vista_em = now()
     ), visita as (
@@ -150,6 +152,13 @@ export async function registrarUso(matricula: string, p: Perfil, telas: Contagem
       from quem, jsonb_to_recordset(${JSON.stringify(telas)}::jsonb) as t(ha int, nome text, vezes int)
      group by 1, 3
     on conflict (dia, campus, nome) do update set vezes = uso.vezes + excluded.vezes`;
+}
+
+/** Soma um passo de quem chegou. Não recebe nem guarda nada que diga quem foi. */
+export async function registrarPasso(origem: Origem, porta: Porta, passo: Passo): Promise<void> {
+  await sql()`
+    insert into funil (dia, origem, porta, passo, vezes) values ((now() at time zone 'America/Fortaleza')::date, ${origem}, ${porta}, ${passo}, 1)
+    on conflict (dia, origem, porta, passo) do update set vezes = funil.vezes + 1`;
 }
 
 /** Tira a pessoa da contagem. O total por tela fica, porque não diz de quem era. */
@@ -174,16 +183,16 @@ export async function apagarTudo(matricula: string): Promise<void> {
 /** Visitas e contagens de mais de um ano não servem para mais nada. */
 export async function limparUso(): Promise<void> {
   const q = sql();
-  await q.transaction([q`delete from visitas where dia < current_date - 400`, q`delete from uso where dia < current_date - 400`]);
+  await q.transaction([q`delete from visitas where dia < current_date - 400`, q`delete from uso where dia < current_date - 400`, q`delete from funil where dia < current_date - 400`]);
 }
 
 /** Tudo que o painel mostra. Os recortes por campus e turma são feitos na tela, com esta mesma resposta. */
 export async function painel(): Promise<Painel> {
   const q = sql();
-  const [pessoas, uso, avisos, [{ fora }]] = await Promise.all([
+  const [pessoas, uso, avisos, [{ fora }], funil] = await Promise.all([
     q`with hoje as (select (now() at time zone 'America/Fortaleza')::date as d),
            v as (select matricula, array_agg((select d from hoje) - dia order by dia desc) as dias from visitas where dia > (select d from hoje) - 60 group by 1)
-      select p.matricula, p.campus, p.curso, p.ingresso, p.periodo, p.turno, p.aparelho, p.instalado, p.criada_em, p.vista_em,
+      select p.matricula, p.campus, p.curso, p.ingresso, p.periodo, p.turno, p.aparelho, p.instalado, p.origem, p.criada_em, p.vista_em,
              coalesce(v.dias, '{}') as dias, f.dados->'humor'->>'tone' as tom, f.dados->'aparencia'->>'mode' as modo,
              exists (select 1 from push_inscricoes i where i.matricula = p.matricula) as push,
              case when c.matricula is null then null when c.erro is null then 'ligada' else 'erro' end as conta
@@ -193,6 +202,8 @@ export async function painel(): Promise<Painel> {
     q`select tipo, count(*)::int as n, count(lida_em)::int as lidas from notificacoes where criada_em > now() - interval '30 days' group by 1 order by 2 desc` as unknown as Promise<Painel['avisos']>,
     q`select count(*)::int as fora from (select matricula from notificacoes union select matricula from preferencias) x
        where not exists (select 1 from pessoas p where p.matricula = x.matricula)` as unknown as Promise<{ fora: number }[]>,
+    q`with hoje as (select (now() at time zone 'America/Fortaleza')::date as d)
+      select (select d from hoje) - dia as ha, origem, porta, passo, vezes from funil where dia > (select d from hoje) - 30` as unknown as Promise<LinhaFunil[]>,
   ]);
-  return { pessoas, uso, avisos, fora };
+  return { pessoas, uso, avisos, fora, funil };
 }

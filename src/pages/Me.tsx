@@ -656,7 +656,7 @@ function KeepLoginRow() {
 function UsoRow() {
   const on = useContaUso();
   return (
-    <InfoRow icon="query_stats" label="Contar meu uso" sub={on ? 'O Supaco sabe seu campus, curso, turma, os dias em que você abriu o app e quantas vezes cada tela é aberta. Notas e faltas ficam de fora dessa conta.' : 'Desligado: você não entra na contagem de uso'}
+    <InfoRow icon="query_stats" label="Contar meu uso" sub={on ? 'O Supaco sabe seu campus, curso, turma, por onde você chegou (Instagram, por exemplo), os dias em que você abriu o app e quantas vezes cada tela é aberta. Notas e faltas ficam de fora dessa conta.' : 'Desligado: você não entra na contagem de uso'}
       right={<Switch on={on} onChange={setContaUso} label="Contar meu uso" />} />
   );
 }

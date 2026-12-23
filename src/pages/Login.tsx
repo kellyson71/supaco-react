@@ -3,6 +3,7 @@ import { navigate } from '../lib/router';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { m } from 'motion/react';
 import { entrarPeloSuap, login, session, temEntradaPeloSuap } from '../lib/api';
+import { tocouEmEntrar } from '../lib/chegada';
 import { useEntrada } from '../lib/entrada';
 import { shareSite, SITE_URL, useInstall } from '../lib/hooks';
 import { Button, cx, Icon, IconButton, Switch, TextField } from '../components/ui';
@@ -31,7 +32,7 @@ export function Login() {
 // ---------- A entrada ----------
 
 /** Quem chegou por um link (o da retrospectiva, por exemplo) volta para ele depois de conectar o SIGAA. */
-const irParaSigaa = () => { if (location.pathname !== '/') sessionStorage.setItem('supaco:volta', location.pathname + location.hash); navigate('/sigaa'); };
+const irParaSigaa = () => { tocouEmEntrar('sigaa'); if (location.pathname !== '/') sessionStorage.setItem('supaco:volta', location.pathname + location.hash); navigate('/sigaa'); };
 
 /** Um jeito de entrar: a sigla de quem usa, o que o botão faz e para onde ele leva. */
 function Porta({ siglas, titulo, sub, icon, cheia, onClick, disabled }: { siglas: string; titulo: string; sub: string; icon: ReactNode; cheia?: boolean; onClick: () => void; disabled?: boolean }) {
@@ -61,7 +62,7 @@ function LoginCard() {
 
   const suap = () => {
     if (!temEntradaPeloSuap()) return setManual(true);
-    setIndo(true); setFalha('');
+    setIndo(true); setFalha(''); tocouEmEntrar('suap');
     entrarPeloSuap().catch(() => { setIndo(false); setManual(true); setFalha('O navegador não deixou abrir o SUAP. Entre com a matrícula e a senha.'); });
   };
   const share = async () => {
@@ -78,7 +79,7 @@ function LoginCard() {
           <Porta siglas="UFRN e UFERSA" titulo="Entrar com o SIGAA" sub="Leva 1 minuto, no computador" onClick={irParaSigaa} icon={<Icon name="arrow_forward" size={24} />} />
         </div>
 
-        <button type="button" aria-expanded={manual} aria-controls="manual" onClick={() => setManual(!manual)} className="state mt-3 flex h-12 w-full items-center justify-center gap-1.5 rounded-full text-sm font-medium text-on-surface-variant">
+        <button type="button" aria-expanded={manual} aria-controls="manual" onClick={() => { if (!manual) tocouEmEntrar('senha'); setManual(!manual); }} className="state mt-3 flex h-12 w-full items-center justify-center gap-1.5 rounded-full text-sm font-medium text-on-surface-variant">
           Sou do IFRN e prefiro digitar a matrícula aqui<Icon name="expand_more" size={20} className={cx('transition-transform', manual && 'rotate-180')} />
         </button>
         {manual && <Manual aviso={erro} />}

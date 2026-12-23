@@ -1,5 +1,6 @@
 // A volta do site do SUAP: enquanto o login termina, a tela mostra que está entrando; se falhar, a de login diz por quê.
 import { useSyncExternalStore } from 'react';
+import { passo } from './chegada';
 import { concluirEntrada, type voltaDoSuap } from './api';
 import { navigate } from './router';
 
@@ -14,7 +15,7 @@ export async function terminarEntrada(v: NonNullable<ReturnType<typeof voltaDoSu
     const para = await concluirEntrada(v);
     mudar({ entrando: false, erro: '' });
     if (para !== '/') navigate(para, true);
-  } catch (e) { mudar({ entrando: false, erro: (e as Error).message }); }
+  } catch (e) { passo(v.error === 'access_denied' ? 'recusou' : 'falhou'); mudar({ entrando: false, erro: (e as Error).message }); }
 }
 
 export const useEntrada = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => estado, () => estado);

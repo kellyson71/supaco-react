@@ -1,12 +1,14 @@
 // Função serverless (Vercel): quem usa o Supaco e o que usa. A pessoa prova quem é com o próprio token do SUAP.
 //
 //   POST   /api/uso            marca a visita do dia e soma as telas abertas {perfil, telas}
+//   POST   /api/uso?op=passo   soma um passo de quem chegou, sem login e sem dizer quem é {origem, porta, passo}
 //   POST   /api/uso?op=sair    tira a pessoa da contagem
 //   DELETE /api/uso            apaga tudo que o banco tem ligado à matrícula
 //   GET    /api/uso            o painel, só para o dono (SUPACO_PESSOAL_MATRICULA)
+import { ehOrigem, ehPasso, ehPorta } from '../src/lib/funil.js';
 import type { Perfil } from '../src/lib/painel.js';
 import { conhecido } from '../src/lib/telas.js';
-import { apagarTudo, painel, registrarUso, sairDoUso, type Contagem } from './_lib/db.js';
+import { apagarTudo, painel, registrarPasso, registrarUso, sairDoUso, type Contagem } from './_lib/db.js';
 import { autenticar } from './_lib/quem.js';
 
 const noStore = { 'Cache-Control': 'no-store' };
@@ -38,13 +40,27 @@ export function lerTelas(raw: unknown): Contagem[] {
   });
 }
 
+/** Aberto, porque conta quem ainda não entrou: aceita só nomes conhecidos, um por vez e vindos do próprio site. */
+async function somarPasso(request: Request) {
+  let host = '';
+  try { host = new URL(request.headers.get('origin') ?? '').host; } catch { /* sem origem */ }
+  if (!host || host !== (request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? new URL(request.url).host)) return bad('origem inválida', 403);
+  const b = await request.json().catch(() => null) as Record<string, unknown> | null;
+  if (!b || !ehOrigem(b.origem) || !ehPorta(b.porta) || !ehPasso(b.passo)) return bad('Formato inválido.');
+  await registrarPasso(b.origem, b.porta, b.passo);
+  return ok({ ok: true });
+}
+
 export async function POST(request: Request) {
+  const op = new URL(request.url).searchParams.get('op');
+  if (op === 'passo') return somarPasso(request);
   const who = await autenticar(request);
   if (who instanceof Response) return who;
-  if (new URL(request.url).searchParams.get('op') === 'sair') { await sairDoUso(who); return ok({ ok: true }); }
+  if (op === 'sair') { await sairDoUso(who); return ok({ ok: true }); }
   const b = await request.json().catch(() => null) as { perfil?: unknown; telas?: unknown } | null;
   if (!b || typeof b !== 'object') return bad('Formato inválido.');
-  await registrarUso(who, lerPerfil(b.perfil, who), lerTelas(b.telas));
+  const veio = (b.perfil as Record<string, unknown> | undefined)?.origem;
+  await registrarUso(who, lerPerfil(b.perfil, who), lerTelas(b.telas), ehOrigem(veio) ? veio : '');
   return ok({ ok: true });
 }
 

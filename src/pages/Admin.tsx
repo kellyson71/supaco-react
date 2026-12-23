@@ -4,7 +4,8 @@ import { ApiError, get } from '../lib/api';
 import { useUnidades } from '../lib/data';
 import { parseDay, timeAgo } from '../lib/dates';
 import { useResource } from '../lib/store';
-import { nomeTurma, resumir, type Grupo, type Painel, type PessoaUso } from '../lib/painel';
+import { ORIGENS, resumirFunil, type LinhaFunil } from '../lib/funil';
+import { nomeTurma, resumir, retencao, type Grupo, type Painel, type PessoaUso } from '../lib/painel';
 import { RECURSOS, TELAS } from '../lib/telas';
 import { Button, Card, Chip, CountUp, cx, EMPHASIZED, Empty, ErrorNote, Icon, SectionHeader, Skeleton, TopTitle } from '../components/ui';
 
@@ -35,6 +36,7 @@ export function Admin() {
   return (
     <>
       <TopTitle title="Administração" sub={updatedAt ? `Atualizado ${timeAgo(updatedAt)}` : undefined} right={<Button variant="tonal" icon="refresh" onClick={refresh}>Atualizar</Button>} />
+      <Chegadas linhas={data.funil} />
       {!data.pessoas.length ? (
         <Card className="rounded-2xl"><Empty icon="groups" title="Ninguém contado ainda">A contagem começa na primeira vez que alguém abre esta versão do app. {data.fora > 0 && `Já há ${n(data.fora)} ${data.fora === 1 ? 'matrícula' : 'matrículas'} com avisos ou preferências guardados.`}</Empty></Card>
       ) : (
@@ -54,6 +56,8 @@ export function Admin() {
             </div>
             <Dias dias={r.porDia} voltaram={r.voltaram} />
           </section>
+
+          <QuemVolta pessoas={r.pessoas} />
 
           <div className="grid gap-x-4 gap-y-10 lg:grid-cols-2">
             {!campus && <Barras titulo="Campus" itens={campi} />}
@@ -81,6 +85,97 @@ export function Admin() {
         </div>
       )}
     </>
+  );
+}
+
+const PRAZOS: [string, number][] = [['Hoje', 1], ['7 dias', 7], ['30 dias', 30]];
+const pct = (parte: number, todo: number) => (todo ? `${Math.round((parte / todo) * 100)}%` : '');
+
+/** Quem abriu o Supaco sem estar na conta e até onde foi. Conta aparelhos por dia, sem saber de quem são. */
+function Chegadas({ linhas }: { linhas: LinhaFunil[] }) {
+  const [dias, setDias] = useState(1);
+  const f = useMemo(() => resumirFunil(linhas, dias), [linhas, dias]);
+  const passos = [{ nome: 'Abriram', v: f.chegou }, { nome: 'Tocaram em entrar', v: f.tocou }, { nome: 'Entraram', v: f.entrou }, { nome: 'Assistiram à retrospectiva', v: f.assistiu }];
+  const max = Math.max(1, ...passos.map((p) => p.v));
+  const jeitos = [['SUAP', f.jeitos.suap], ['SIGAA', f.jeitos.sigaa], ['Matrícula e senha', f.jeitos.senha], ['Não autorizou no SUAP', f.recusou], ['Deu erro', f.falhou]] as const;
+  return (
+    <section className="mb-10">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="px-1 text-[22px] leading-7 font-medium tracking-tight">Quem chegou</h2>
+        <div className="flex gap-2" role="group" aria-label="Período">{PRAZOS.map(([nome, d]) => <Chip key={d} label={nome} selected={dias === d} onClick={() => setDias(d)} />)}</div>
+      </div>
+      {!f.chegou && !f.dentro ? <p className="rounded-2xl bg-surface-container-low p-6 text-on-surface-variant">Nenhuma chegada contada nesse período. A contagem começou em 23 de dezembro de 2026.</p> : (
+        <>
+          <ol className="flex flex-col gap-1 overflow-hidden rounded-2xl">
+            {passos.map((p, i) => (
+              <li key={p.nome} className="relative isolate flex min-h-20 items-center justify-between gap-4 overflow-hidden rounded-sm bg-surface-container-low px-6 py-4 md:px-8">
+                <m.span aria-hidden initial={false} animate={{ width: `${(p.v / max) * 100}%` }} transition={{ duration: 0.6, ease: EMPHASIZED, delay: i * 0.05 }} className="absolute inset-y-0 left-0 -z-10 bg-primary-container" />
+                <span><span className="block text-lg leading-6 font-semibold">{p.nome}</span>{i > 0 && passos[i - 1].v > 0 && <span className="mt-0.5 block text-sm text-on-surface-variant tabular">{pct(p.v, passos[i - 1].v)} do passo anterior</span>}</span>
+                <span className="num shrink-0 text-[2.2rem]"><CountUp value={p.v} /></span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 px-1 text-sm text-on-surface-variant">Cada aparelho conta uma vez por dia.{f.dentro > 0 && ` Outros ${n(f.dentro)} abriram já na conta.`}{jeitos.some(([, v]) => v > 0) && ` ${jeitos.filter(([, v]) => v > 0).map(([nome, v]) => `${nome}: ${n(v)}`).join('. ')}.`}</p>
+          <div className="mt-8 grid gap-x-4 gap-y-10 lg:grid-cols-2">
+            <Barras titulo="De onde vieram" itens={f.origens} forte="entrou" nomes={['entrou', 'entraram']} />
+            <Barras titulo="Por onde chegaram" itens={f.portas} forte="entrou" nomes={['entrou', 'entraram']} />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Retenção: quantos voltaram depois da primeira vez, no geral, por semana de chegada e por origem. */
+function QuemVolta({ pessoas }: { pessoas: PessoaUso[] }) {
+  const r = useMemo(() => retencao(pessoas), [pessoas]);
+  const origens = useMemo(() => {
+    const g = new Map<string, Grupo>();
+    pessoas.forEach((p) => {
+      if (!p.origem) return;
+      const x = g.get(p.origem) ?? { id: p.origem, nome: ORIGENS[p.origem], n: 0, ativos: 0 };
+      g.set(p.origem, { ...x, n: x.n + 1, ativos: x.ativos + (p.dias.length > 1 ? 1 : 0) });
+    });
+    return [...g.values()].sort((a, b) => b.n - a.n);
+  }, [pessoas]);
+  const prazos = [['No dia seguinte', r.amanha], ['Na primeira semana', r.semana], ['Na segunda semana', r.segunda]] as const;
+  const semana = (ha: number) => (ha === 0 ? 'Últimos 7 dias' : `Há ${ha} ${ha === 1 ? 'semana' : 'semanas'}`);
+  return (
+    <section>
+      <SectionHeader title="Quem volta" />
+      <dl className="grid gap-1 overflow-hidden rounded-2xl sm:grid-cols-3">
+        {prazos.map(([nome, v]) => (
+          <div key={nome} className="flex flex-col-reverse justify-end gap-2 rounded-sm bg-surface-container-low p-6">
+            <dt><span className="block font-semibold">{nome}</span><span className="mt-0.5 block text-sm text-on-surface-variant">{v.de ? `${n(v.n)} de ${n(v.de)} pessoas` : 'Ninguém completou esse prazo ainda'}</span></dt>
+            <dd className="num text-[3rem]">{v.taxa === null ? '–' : `${Math.round(v.taxa * 100)}%`}</dd>
+          </div>
+        ))}
+      </dl>
+      {r.semanas.length > 0 && (
+        <div className="mt-6">
+          <p id="legenda-semanas" className="mb-2 px-1 text-sm text-on-surface-variant">Quantos de cada semana de chegada usaram nas semanas seguintes</p>
+          <div className="overflow-x-auto">
+          <table aria-labelledby="legenda-semanas" className="w-full min-w-[34rem] border-separate border-spacing-0.5 text-sm tabular">
+            <thead><tr className="text-on-surface-variant"><th scope="col" className="px-2 py-1.5 text-left font-medium">Chegaram</th><th scope="col" className="px-2 py-1.5 text-right font-medium">Pessoas</th>{Array.from({ length: 7 }, (_, k) => <th key={k} scope="col" className="px-2 py-1.5 font-medium">{k + 1}ª sem.</th>)}</tr></thead>
+            <tbody>
+              {r.semanas.map((s) => (
+                <tr key={s.ha}>
+                  <th scope="row" className="px-2 text-left font-medium whitespace-nowrap">{semana(s.ha)}</th><td className="px-2 text-right">{n(s.n)}</td>
+                  {Array.from({ length: 7 }, (_, k) => {
+                    const v = s.voltas[k + 1];
+                    if (v === undefined) return <td key={k} />;
+                    const t = v / s.n;
+                    return <td key={k} title={`${v} de ${s.n}${k + 1 === s.ha ? ', semana ainda correndo' : ''}`} style={{ background: `color-mix(in oklab, var(--color-primary) ${Math.round(t * 100)}%, var(--color-surface-container-low))` }} className={cx('h-10 rounded-[4px] text-center font-medium', t > 0.7 && 'text-on-primary')}>{Math.round(t * 100)}%</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        </div>
+      )}
+      {origens.length > 0 && <div className="mt-8"><Barras titulo="Voltaram, por origem" itens={origens} forte="abriu em mais de um dia" nomes={['voltou', 'voltaram']} /></div>}
+    </section>
   );
 }
 
@@ -112,7 +207,7 @@ function Dias({ dias, voltaram }: { dias: { ha: number; n: number }[]; voltaram:
 }
 
 /** Grupos de pessoas: a barra inteira é o total e a parte forte é quem usou nos últimos 7 dias. */
-function Barras({ titulo, dica, itens, sel, onSel }: { titulo: string; dica?: string; itens: Grupo[]; sel?: string; onSel?: (id: string) => void }) {
+function Barras({ titulo, dica, itens, sel, onSel, forte = 'usou em 7 dias', nomes = ['ativo', 'ativos'] }: { titulo: string; dica?: string; itens: Grupo[]; forte?: string; nomes?: [string, string]; sel?: string; onSel?: (id: string) => void }) {
   const [tudo, setTudo] = useState(false);
   const max = Math.max(1, ...itens.map((i) => i.n));
   const lista = tudo ? itens : itens.slice(0, 8);
@@ -121,14 +216,14 @@ function Barras({ titulo, dica, itens, sel, onSel }: { titulo: string; dica?: st
       <SectionHeader title={titulo} />
       <p className="-mt-2 mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-on-surface-variant">
         {dica && <span>{dica}</span>}
-        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-primary" />usou em 7 dias</span>
+        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-primary" />{forte}</span>
         <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-[3px] bg-primary/30" />o resto</span>
       </p>
       <ul className="flex flex-col gap-3.5">
         {lista.map((g) => {
           const linha = (
             <>
-              <span className="flex items-baseline justify-between gap-4 text-[15px] leading-5"><span className={cx('text-left font-medium', sel === g.id && 'text-primary')}>{g.nome}</span><span className="shrink-0 tabular"><b className="font-semibold">{n(g.n)}</b> <span className="text-sm text-on-surface-variant">{g.ativos} {g.ativos === 1 ? 'ativo' : 'ativos'}</span></span></span>
+              <span className="flex items-baseline justify-between gap-4 text-[15px] leading-5"><span className={cx('text-left font-medium', sel === g.id && 'text-primary')}>{g.nome}</span><span className="shrink-0 tabular"><b className="font-semibold">{n(g.n)}</b> <span className="text-sm text-on-surface-variant">{g.ativos} {nomes[g.ativos === 1 ? 0 : 1]}</span></span></span>
               <span className="mt-1.5 flex h-3 gap-[2px]" style={{ width: `${(g.n / max) * 100}%` }}>
                 {g.ativos > 0 && <span className={cx('bg-primary', g.ativos === g.n ? 'rounded-r-[4px]' : '')} style={{ flexGrow: g.ativos }} />}
                 {g.ativos < g.n && <span className="rounded-r-[4px] bg-primary/30" style={{ flexGrow: g.n - g.ativos }} />}
