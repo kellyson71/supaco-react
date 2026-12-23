@@ -150,7 +150,7 @@ test('tipos de estudante: os 12 completos, e cada par existe', () => {
   assert.equal(TIPOS.length, 12);
   for (const k of TIPOS) {
     const p = PERFIS[k];
-    assert.ok(PERFIS[p.par] && p.zueira.length >= 2, k);
+    assert.ok(PERFIS[p.par] && p.zueira.length >= 2 && p.como && !p.como.endsWith('.'), k);
     for (const d of [p.poder, p.fraco, p.frase, p.porque]) assert.equal(d.length, 2, k);
   }
 });

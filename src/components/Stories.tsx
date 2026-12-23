@@ -36,7 +36,7 @@ function corDoTopo(c: Cena, b: number, zueira: boolean): string | undefined {
  * A retrospectiva em tela cheia: uma cena por fato, que passa sozinha. Tocar avança (no terço da
  * esquerda, volta), segurar pausa, e as setas, o espaço e o Esc funcionam no teclado.
  */
-export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome: string; semente: string; onClose: () => void }) {
+export function Stories({ cenas, nome, semente, onClose, onTipos }: { cenas: Cena[]; nome: string; semente: string; onClose: () => void; onTipos: () => void }) {
   const vibe = useVibe();
   const zueira = vibe.tone === 'zueira';
   const { prefs } = useThemeState();
@@ -141,7 +141,7 @@ export function Stories({ cenas, nome, semente, onClose }: { cenas: Cena[]; nome
             if (!segurou) { if (pausa) setPausa(false); else ir(e.clientX < window.innerWidth / 3 ? -1 : 1); }
           }}>
           <Entrada tipo={parado || (i === 0 && p.dir > 0) ? null : p.dir < 0 ? 'volta' : ORDEM[i % ORDEM.length]} className={COR[c.tipo]}>
-            <Batida.Provider value={parado ? PRONTA : b}>{c.tipo === 'perfil' ? <Tipo {...c} t={t} nome={nome} zueira={zueira} pausar={() => setPausa(true)} /> : c.tipo === 'fim' ? <Fim r={c.resumo} t={t} nome={nome} /> : <Tela c={c} t={t} quem={quem} />}</Batida.Provider>
+            <Batida.Provider value={parado ? PRONTA : b}>{c.tipo === 'perfil' ? <Tipo {...c} t={t} nome={nome} zueira={zueira} pausar={() => setPausa(true)} /> : c.tipo === 'fim' ? <Fim r={c.resumo} t={t} nome={nome} aoVerTipos={onTipos} /> : <Tela c={c} t={t} quem={quem} />}</Batida.Provider>
           </Entrada>
         </m.div>
       </AnimatePresence>

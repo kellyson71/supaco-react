@@ -16,6 +16,7 @@ import { contarAcao } from '../lib/uso';
 import { useVoz } from '../lib/vibe';
 import { texto, type Cena } from '../lib/retro';
 import { Estante } from '../components/Estante';
+import { TiposDeAluno } from '../components/TiposDeAluno';
 import { Mandavel } from '../components/retro/Mandavel';
 import { Ficha } from '../components/retro/Professores';
 import { MapaDoAno } from '../components/MapaDoAno';
@@ -127,8 +128,16 @@ export function Retrospective() {
           <div className="md:col-span-2 xl:col-span-3"><ShareCard r={r} label={current?.label ?? ''} /></div>
         </div>
       )}
+      <Tipos />
     </>
   );
+}
+
+/** Todos os tipos de aluno, com o da pessoa marcado quando a retrospectiva dela já existe. */
+function Tipos() {
+  const { cenas } = useRetro(useNow(60 * 60_000));
+  const fim = cenas?.find((c) => c.tipo === 'fim');
+  return <TiposDeAluno meu={fim?.tipo === 'fim' ? fim.resumo.perfil : undefined} />;
 }
 
 /** A capa da retrospectiva do ano: o ano gigante e o botão de assistir. `/retrospectiva#assistir` já abre tocando. */
@@ -143,6 +152,9 @@ function Capa() {
   // A história não muda no meio: se chegar dado novo, vale para a próxima vez
   const [tocando, setTocando] = useState<Cena[] | null>(null);
   const [mandando, setMandando] = useState(false);
+  // O fim da história leva para os tipos, que ficam no pé da página: rola depois que ela fecha
+  const [verTipos, setVerTipos] = useState(false);
+  useEffect(() => { if (verTipos) { document.getElementById('tipos')?.scrollIntoView(); setVerTipos(false); } }, [verTipos]);
   const [pediu, setPediu] = useState(() => window.location.hash === '#assistir');
   useEffect(() => {
     if (!pediu || !cenas) return;
@@ -165,7 +177,7 @@ function Capa() {
       <button type="button" disabled={!cenas} onClick={() => cenas && setTocando(cenas)} className="state mt-10 inline-flex h-16 w-fit items-center gap-3 rounded-full bg-on-primary pr-8 pl-6 text-lg font-semibold text-primary disabled:opacity-70">
         <Icon name={cenas ? 'play_arrow' : 'progress_activity'} size={30} fill />{cenas ? 'Assistir' : 'Preparando'}
       </button>
-      {tocando && <Stories cenas={tocando} nome={nome} semente={`${session.user}:${ano}`} onClose={() => setTocando(null)} />}
+      {tocando && <Stories cenas={tocando} nome={nome} semente={`${session.user}:${ano}`} onClose={() => setTocando(null)} onTipos={() => { setTocando(null); setVerTipos(true); }} />}
     </header>
     {profs?.tipo === 'professores' && (
       <section className="mt-10 rounded-2xl bg-[#f3e9d8] px-4 py-7 text-[#2b1d16] md:p-10">

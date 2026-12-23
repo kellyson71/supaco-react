@@ -158,16 +158,17 @@ function CartaoAno({ ref, r, nome }: { ref: Ref<HTMLDivElement>; r: Resumo; nome
   );
 }
 
-export function Fim({ r, t, nome }: { r: Resumo; t: Texto; nome: string }) {
+export function Fim({ r, t, nome, aoVerTipos }: { r: Resumo; t: Texto; nome: string; aoVerTipos: () => void }) {
   const cartao = useRef<HTMLDivElement>(null);
   return (
     <div className="flex h-full flex-col items-center justify-center gap-5 overflow-y-auto px-6 pt-24 pb-5 md:flex-row md:gap-20 md:px-16 md:pt-16">
-      <m.div initial={{ y: '110vh', rotate: 24 }} animate={{ y: 0, rotate: -2 }} transition={{ type: 'spring', stiffness: 90, damping: 15 }} className="shrink-0 overflow-hidden rounded-[22px] [--f:min(56dvh,calc((100vw-3rem)*1.25))] md:[--f:min(80dvh,46rem,56vw)] shadow-[0_8px_40px_rgb(0_0_0/.28)]"><CartaoAno ref={cartao} r={r} nome={nome} /></m.div>
+      <m.div initial={{ y: '110vh', rotate: 24 }} animate={{ y: 0, rotate: -2 }} transition={{ type: 'spring', stiffness: 90, damping: 15 }} className="shrink-0 overflow-hidden rounded-[22px] [--f:min(52dvh,calc((100vw-3rem)*1.25))] md:[--f:min(80dvh,46rem,56vw)] shadow-[0_8px_40px_rgb(0_0_0/.28)]"><CartaoAno ref={cartao} r={r} nome={nome} /></m.div>
       <div className="w-full max-w-md">
         <Letras s={t.titulo} atraso={em(1)} className="text-3xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance md:text-6xl" />
         <p className="mt-2 text-base leading-6 font-medium text-pretty md:mt-5 md:text-2xl md:leading-8">{t.depois}</p>
         <div className="mt-4 md:mt-8"><Mandar cartao={cartao} arquivo={`supaco-${r.ano}.png`} convite={{ ano: r.ano, perfil: r.perfil, dia: r.dia, nome }} style={{ background: 'var(--md-on-primary)', color: 'var(--md-primary)' }} /></div>
         <p className="mt-1 text-xs leading-5 md:text-sm">O link leva só o primeiro nome, o ano e o tipo.</p>
+        <button type="button" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={aoVerTipos} className="mt-1 inline-flex min-h-11 items-center gap-1 text-[15px] font-semibold underline decoration-1 underline-offset-4 md:text-base">Ver todos os tipos de aluno</button>
       </div>
     </div>
   );
