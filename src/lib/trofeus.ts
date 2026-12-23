@@ -122,7 +122,7 @@ export function trofeus({ ano, semestres, feriados, professores, hoje = isoDay()
   const beira = materias.filter((m) => m.s.limit > 0 && m.s.absences <= m.s.limit && m.s.absences / m.s.limit >= 0.7).sort((a, b) => b.s.absences / b.s.limit - a.s.absences / a.s.limit)[0];
   if (beira) {
     const sobra = beira.s.limit - beira.s.absences;
-    dar('limite', `${beira.s.absences}/${beira.s.limit}`, 'faltas usadas', sobra ? `Você terminou a ${plural(sobra, 'falta', 'faltas')} do limite.` : 'Você usou exatamente o limite.', sobra ? `sobrou ${plural(sobra, 'falta', 'faltas')}. isso não é sorte, é engenharia` : 'usou tudo. nem a NASA pousa tão justo', { onde: onde(beira), peso: 0.9 * (beira.s.absences / beira.s.limit) });
+    dar('limite', `${beira.s.absences}/${beira.s.limit}`, 'faltas usadas', sobra ? `Você terminou a ${plural(sobra, 'falta', 'faltas')} do limite.` : 'Você usou exatamente o limite.', sobra ? `${sobra === 1 ? 'sobrou' : 'sobraram'} ${plural(sobra, 'falta', 'faltas')}. isso não é sorte, é engenharia` : 'usou tudo. nem a NASA pousa tão justo', { onde: onde(beira), peso: 0.9 * (beira.s.absences / beira.s.limit) });
   }
   const porDia = [0, 0, 0, 0, 0, 0, 0], porMes = Array<number>(12).fill(0);
   dias.forEach((d) => { const x = parseDay(d.date)!; porDia[x.getDay()] += d.absences; porMes[x.getMonth()] += d.absences; });
