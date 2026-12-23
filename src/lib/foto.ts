@@ -14,7 +14,7 @@ export function useFotosParaImagem(enderecos: string[]): Record<string, string> 
       const v = url.match(VINCULO)?.[1];
       if (!v) return;
       try {
-        if (!prontas.has(url)) prontas.set(url, (await get<{ foto: string }>(`${window.location.origin}/api/foto?v=${v}`)).foto);
+        if (!prontas.has(url)) prontas.set(url, (await get<{ foto: string }>(`${window.location.origin}/api/campus?foto=${v}`)).foto);
         if (vivo) setFotos((f) => ({ ...f, [url]: prontas.get(url)! }));
       } catch { /* a imagem sai sem a foto */ }
     });

@@ -2,6 +2,7 @@
 // e devolve só o essencial. O SUAP não filtra por campus e cada página tem ~250 KB.
 
 import he from 'he';
+import { fotoDoVinculo } from './_lib/foto.js';
 
 const SUAP = 'https://suap.ifrn.edu.br/api';
 const EVENT_PAGES = 3;
@@ -53,7 +54,8 @@ const hhmm = (t?: string | null) => (t ? t.slice(0, 5) : null);
 const todayRN = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
+  const url = new URL(request.url), foto = url.searchParams.get('foto');
+  if (foto !== null) return fotoDoVinculo(request, foto);
   const campus = (url.searchParams.get('campus') ?? '').toUpperCase();
   const auth = request.headers.get('authorization') ?? '';
   if (!/^[A-Z]{1,8}$/.test(campus)) return Response.json({ detail: 'campus inválido' }, { status: 400 });

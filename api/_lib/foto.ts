@@ -1,15 +1,15 @@
-// Função serverless (Vercel): a foto de um professor em texto, para entrar na imagem compartilhada da retrospectiva.
+// A foto de um professor em texto, para entrar na imagem compartilhada da retrospectiva.
 // O SUAP mostra a foto, mas não deixa o navegador copiá-la. Só responde a quem está logado, e nada fica guardado aqui.
-import { autenticar } from './_lib/quem.js';
-import { SUAP } from './_lib/suap.js';
+// É atendida por api/campus.ts (?foto=): o plano da Vercel aceita 12 funções, e já são 12.
+import { autenticar } from './quem.js';
+import { SUAP } from './suap.js';
 
 const VINCULO = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const CDN = 'cdn.suap.ifrn.edu.br';
 const LIMITE = 200_000;
 const naoTem = () => Response.json({ detail: 'Foto não encontrada' }, { status: 404 });
 
-export async function GET(request: Request): Promise<Response> {
-  const vinculo = new URL(request.url).searchParams.get('v') ?? '';
+export async function fotoDoVinculo(request: Request, vinculo: string): Promise<Response> {
   if (!VINCULO.test(vinculo)) return Response.json({ detail: 'Foto inválida' }, { status: 400 });
   const quem = await autenticar(request);
   if (quem instanceof Response) return quem;

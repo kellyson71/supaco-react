@@ -1,4 +1,4 @@
-// API da foto (api/foto.ts): só para quem está logado, só do SUAP e só imagem. SUAP falso.
+// API da foto (api/campus.ts?foto=): só para quem está logado, só do SUAP e só imagem. SUAP falso.
 import { test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -10,9 +10,9 @@ mock.method(globalThis, 'fetch', async (url, opts) => {
   if (u.includes('/vinculo/')) return new Response(null, { status: 302, headers: { location: destino } });
   return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': tipo } });
 });
-const { GET } = await import('../api/foto.ts');
+const { GET } = await import('../api/campus.ts');
 const ID = '0a5a83dd-0000-4000-8000-000000000001';
-const pede = (v = ID, auth = 'bom') => GET(new Request(`https://local/api/foto?v=${encodeURIComponent(v)}`, { headers: auth ? { authorization: `Bearer ${auth}` } : {} }));
+const pede = (v = ID, auth = 'bom') => GET(new Request(`https://local/api/campus?foto=${encodeURIComponent(v)}`, { headers: auth ? { authorization: `Bearer ${auth}` } : {} }));
 beforeEach(() => { pedidos = []; destino = 'https://cdn.suap.ifrn.edu.br/media/fotos/75x100/1.jpg?x=1'; tipo = 'image/jpeg'; });
 
 test('devolve a foto em texto para quem está logado', async () => {
