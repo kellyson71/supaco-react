@@ -44,6 +44,13 @@ test('registro: atraso, lote e aula lançada antes da hora saem do número, semp
   assert.ok(de(cedo).atraso <= -26 && de(cedo).atraso >= -28, String(de(cedo).atraso));
 });
 
+test('registro: uma aula solta, lançada antes da hora, não aumenta o atraso de ninguém', () => {
+  const solta = em('CCC', '2026-09-23', '2026-09-14'), tarde = em('BBB', '2026-08-10', '2026-09-15');
+  const l = lancamentos([...pontual('AAA').filter((a) => a.data <= '2026-09-11'), solta, tarde], '2026-12-22'), t = l.find((x) => x.aula.id === tarde.id);
+  assert.ok(t.atraso <= 36, `disse ${t.atraso}, e foram 36`);
+  assert.ok(t.atraso >= 30);
+});
+
 test('registro: sem número (SIGAA), número repetido ou pouca aula não rende conclusão', () => {
   assert.equal(lancamentos(pontual('AAA').map((a) => ({ ...a, id: 0 })), '2026-12-22'), null);
   assert.equal(lancamentos(pontual('AAA').slice(0, 8), '2026-12-22'), null);

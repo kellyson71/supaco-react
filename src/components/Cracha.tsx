@@ -33,7 +33,7 @@ const MarcaSupaco = ({ cor, className }: { cor: string; className?: string }) =>
 const LADO = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' } as const;
 const furo = <span className="absolute top-[4cqw] left-1/2 z-10 h-[3.4cqw] w-[20cqw] -translate-x-1/2 rounded-full bg-[#f3e9d8] shadow-[inset_0_1px_2px_rgb(60_35_15/.35)]" />;
 
-/** A frente. Na imagem compartilhada não vai a foto, que o SUAP não deixa sair de lá: a medalha ocupa o lugar dela. */
+/** A frente. Na imagem compartilhada, a foto só vai se já veio pelo nosso servidor (lib/foto.ts); sem ela, a medalha ocupa o lugar. */
 function Frente({ x, n, vira, imagem, nome = nomeCurto(x.nome), materia: dita }: { x: PremioDeProfessor; n: number; vira?: number; imagem?: boolean; nome?: string; materia?: string }) {
   const [, m1 = x.onde, semestre] = x.onde.match(/^(.*), (\d{4}\.\d)$/) ?? [], materia = dita ?? m1, cor = corDoCordao(n);
   const medalha = <MedalhaDoAno id={x.medalha} icone={x.icone} valor={x.valor} imagem={imagem} className="w-full drop-shadow-[0_6px_8px_rgb(0_0_0/.25)]" />;
@@ -43,7 +43,12 @@ function Frente({ x, n, vira, imagem, nome = nomeCurto(x.nome), materia: dita }:
       <div className="flex items-center gap-[3.5cqw] px-[8cqw] pt-[12cqw]">
         {inst.id === 'ifrn' ? <><MarcaIF className="w-[11cqw] shrink-0" /><p className="text-[6.3cqw] leading-[1.08] font-bold tracking-[-0.02em]">Instituto Federal<span className="block font-normal">Rio Grande do Norte</span></p></> : <p className="text-[14cqw] leading-none font-bold tracking-[-0.04em]">{inst.sigla}</p>}
       </div>
-      {imagem ? <div className="mx-auto mt-[4cqw] w-[48cqw]">{medalha}</div> : (
+      {imagem && x.foto.startsWith('data:') ? (
+        <div className="mt-[6cqw] flex items-center justify-between pr-[5cqw] pl-[8cqw]">
+          <img src={x.foto} alt="" className="aspect-[3/4] w-[41cqw] rounded-[3.5cqw] object-cover" />
+          <div className="w-[39cqw] rotate-[5deg]">{medalha}</div>
+        </div>
+      ) : imagem ? <div className="mx-auto mt-[4cqw] w-[48cqw]">{medalha}</div> : (
         <div className="mt-[6cqw] flex items-center justify-between pr-[5cqw] pl-[8cqw]">
           <FotoDoProfessor src={x.foto} className="w-[min(41cqw,6.5rem)] rounded-[3.5cqw]" />
           <m.div initial={{ scale: 2, opacity: 0, rotate: 24 }} animate={{ scale: 1, opacity: 1, rotate: 5 }} transition={{ type: 'spring', stiffness: 260, damping: 17, delay: (vira ?? 0) + 0.75 }} className="w-[min(39cqw,8rem)]">{medalha}</m.div>
@@ -74,7 +79,7 @@ export function Cracha({ x, n, vira, className }: { x: PremioDeProfessor; n: num
   );
 }
 
-/** O crachá parado, para a imagem compartilhada, onde a matéria ficaria miúda demais. `oculto` troca o nome. */
+/** O crachá parado, para a imagem compartilhada, onde a matéria ficaria miúda demais. `oculto` troca o nome e tira a foto. */
 export const CrachaImpresso = ({ x, n, oculto, className }: { x: PremioDeProfessor; n: number; oculto?: string; className?: string }) => (
-  <div className={cx('@container', className)}><div className={cx('relative bg-white text-[#2b1d16]', canto)}><Frente x={x} n={n} imagem nome={oculto} materia="" /></div></div>
+  <div className={cx('@container', className)}><div className={cx('relative bg-white text-[#2b1d16]', canto)}><Frente x={oculto ? { ...x, foto: '' } : x} n={n} imagem nome={oculto} materia="" /></div></div>
 );

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { m } from 'motion/react';
 import { vezes } from '../../lib/comparacoes';
 import { parseDay } from '../../lib/dates';
+import { useFotosParaImagem } from '../../lib/foto';
 import { PASS } from '../../lib/grades';
 import { PERFIS } from '../../lib/perfis';
 import { feito, type PremioDeProfessor } from '../../lib/professores';
@@ -34,10 +35,12 @@ const SEM_NOME = 'Identidade protegida';
 const noticia = (x: PremioDeProfessor, esconde: boolean) => `${esconde ? 'Alguém' : nomeCurto(x.nome)} ${feito(x)}`;
 
 /** A folha com a prévia e os botões. `professor` é quem estava na tela. */
-export function Mandavel({ c, t, quem, professor, onClose }: { c: ComImagem; t: Texto; quem: Quem; professor?: number; onClose: () => void }) {
+export function Mandavel({ c: cena, t, quem, professor, onClose }: { c: ComImagem; t: Texto; quem: Quem; professor?: number; onClose: () => void }) {
   const [esconde, setEsconde] = useState(false);
   const [k, setK] = useState(professor ?? -1);
   const box = useRef<HTMLDivElement>(null), cartao = useRef<HTMLDivElement>(null);
+  const fotos = useFotosParaImagem(cena.tipo === 'professores' ? cena.itens.map((x) => x.foto) : cena.tipo === 'professor' ? [cena.foto] : []);
+  const c: ComImagem = cena.tipo === 'professores' ? { ...cena, itens: cena.itens.map((x) => ({ ...x, foto: fotos[x.foto] ?? '' })) } : cena.tipo === 'professor' ? { ...cena, foto: fotos[cena.foto] ?? '' } : cena;
   const { ano } = quem.convite, oculta = OCULTA[c.tipo];
   useEffect(() => {
     const antes = document.activeElement as HTMLElement | null, rolagem = document.documentElement.style.overflow;
@@ -215,7 +218,7 @@ function Arte({ c, esconde }: { c: Exclude<ComImagem, { tipo: 'perfil' }>; escon
         <div key={x.id} className="min-w-0 text-center"><div className="mx-auto flex h-[10em] w-[9em] items-end justify-center">{x.taca ? <Trofeu id={x.id} valor={x.valor} imagem className="max-h-full w-full" /> : <MedalhaDoAno id={x.id} valor={x.valor} imagem className="max-h-full w-[7.4em]" />}</div><p className="mt-[0.5em] text-[1.8em] leading-[1.05] font-semibold text-balance">{x.nome}</p></div>))}</div>
     );
     case 'professor': return (
-      <div><p className="num text-[14em]">{c.aulas}</p><ul className="mt-[1.2em] grid gap-[0.4em]">{!esconde && c.materias.slice(0, 3).map((x) => <li key={`${x.nome}${x.semestre}`} className="text-[2.2em] leading-[1.1] font-semibold text-balance">{x.nome}, {x.semestre}</li>)}</ul></div>
+      <div><div className="flex items-center justify-between"><p className="num text-[14em]">{c.aulas}</p>{!esconde && c.foto && <img src={c.foto} alt="" className="aspect-[3/4] w-[9em] rotate-[3deg] rounded-[1.2em] border-[0.4em] border-white object-cover" />}</div><ul className="mt-[1.2em] grid gap-[0.4em]">{!esconde && c.materias.slice(0, 3).map((x) => <li key={`${x.nome}${x.semestre}`} className="text-[2.2em] leading-[1.1] font-semibold text-balance">{x.nome}, {x.semestre}</li>)}</ul></div>
     );
     case 'professores': return (
       <ul className="grid gap-[0.8em]">{c.itens.slice(0, 5).map((x, n) => (

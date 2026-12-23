@@ -42,7 +42,8 @@ export function lancamentos(aulas: Aula[], hoje: string): Lancamento[] | null {
   if (fila.length < MINIMO) return null;
   return l.map((aula, i) => {
     const primeiro = lotes[doLote[i]][0].id;
-    const de = fila.filter((x) => x.id <= primeiro).pop()?.data ?? fila[0].data, ate = fila.find((x) => x.id >= primeiro)?.data ?? hoje;
+    // O vizinho mais próximo pode ser uma aula lançada antes da hora ou com atraso, sozinha: vale o segundo, que é mais seguro
+    const de = fila.filter((x) => x.id <= primeiro).slice(-2)[0]?.data ?? fila[0].data, ate = fila.filter((x) => x.id >= primeiro)[1]?.data ?? hoje;
     const dia = aula.data < de ? de : aula.data > ate ? ate : aula.data;
     return { aula, dia, atraso: entre(aula.data, dia), lote: doLote[i], de, ate };
   });
