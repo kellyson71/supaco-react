@@ -87,6 +87,7 @@ export function Me() {
         <Item className="max-lg:order-5">
           <SectionHeader title="Mais" />
           <List>
+            {!ehSigaa() && <Row to="/sugestao" icon="rate_review" label="Sugestões e problemas" sub="Achou um erro ou tem uma ideia? Manda aqui" right={<Icon name="chevron_right" />} />}
             <ClassroomRow />
             {!ehSigaa() && <Row to="/conector" icon="cable" label="Conector" sub="Usar o Supaco no Claude, no ChatGPT e em outros" right={<Icon name="chevron_right" />} />}
             <Row href={inst.site} icon="open_in_new" label={`Abrir o ${inst.sistema}`} sub={inst.site.replace('https://', '')} right={<Icon name="arrow_outward" />} />

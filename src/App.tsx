@@ -45,6 +45,7 @@ const Curso = lazy(() => import('./pages/Curso').then((m) => ({ default: m.Curso
 const Conquistas = lazy(() => import('./pages/Conquistas').then((m) => ({ default: m.Conquistas })));
 const Semestre = lazy(() => import('./pages/Semestre').then((m) => ({ default: m.Semestre })));
 const Termos = lazy(() => import('./pages/Termos').then((m) => ({ default: m.Termos })));
+const Sugestao = lazy(() => import('./pages/Sugestao').then((m) => ({ default: m.Sugestao })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
 const Convite = lazy(() => import('./pages/Convite').then((m) => ({ default: m.Convite })));
 const Sigaa = lazy(() => import('./pages/Sigaa').then((m) => ({ default: m.Sigaa })));
@@ -106,6 +107,7 @@ export default function App() {
     path === '/semestre' ? <Semestre /> :
     path === '/admin' ? <Admin /> :
     path === '/termos' ? <Termos /> :
+    path === '/sugestao' && !ehSigaa() ? <Sugestao /> :
     path === '/conector' ? <Connector /> :
     path === '/notificacoes' ? <Notificacoes /> :
     path === '/atividades' || path === '/pessoal' ? <Atividades /> :

@@ -2,7 +2,11 @@
 
 import type { LinhaFunil, Origem } from './funil.js';
 
-export type Perfil = { campus: string; curso: string; ingresso: string; periodo: number | null; turno: string; aparelho: string; instalado: boolean };
+export type Perfil = {
+  campus: string; curso: string; ingresso: string; periodo: number | null; turno: string; aparelho: string; instalado: boolean;
+  /** Endereço da foto no SUAP, só para o painel mostrar quem é. */
+  foto: string;
+};
 export type PessoaUso = Perfil & {
   matricula: string; criada_em: string; vista_em: string;
   /** De onde veio na primeira vez, para quem entrou depois que isso passou a ser contado. */
@@ -18,7 +22,13 @@ export type Painel = {
   funil: LinhaFunil[];
   /** Matrículas que têm algo guardado (avisos, preferências) mas não entram na contagem. */
   fora: number;
+  sugestoes: Sugestao[];
 };
+
+export const TIPOS_SUGESTAO = { bug: 'Problema', ideia: 'Sugestão', outro: 'Outro assunto' } as const;
+export type TipoSugestao = keyof typeof TIPOS_SUGESTAO;
+export const ehTipoSugestao = (v: unknown): v is TipoSugestao => typeof v === 'string' && Object.hasOwn(TIPOS_SUGESTAO, v);
+export type Sugestao = { id: number; matricula: string; foto: string; tipo: TipoSugestao; texto: string; tela: string; aparelho: string; criada_em: string };
 
 export type Filtro = { campus?: string; turma?: string };
 export type Grupo = { id: string; nome: string; n: number; ativos: number };

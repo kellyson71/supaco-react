@@ -88,3 +88,18 @@ create table if not exists funil (
   vezes   int not null default 0,
   primary key (dia, origem, porta, passo)
 );
+
+-- A foto do SUAP de quem usa, só o endereço, para o painel mostrar quem é cada matrícula.
+alter table pessoas add column if not exists foto text not null default '';
+
+-- Sugestões e problemas que as pessoas mandam pelo app (/sugestao). "Apagar meus dados" também limpa estas.
+create table if not exists sugestoes (
+  id         bigint generated always as identity primary key,
+  matricula  text not null,
+  tipo       text not null,              -- bug | ideia | outro
+  texto      text not null,
+  tela       text not null default '',   -- de onde a pessoa veio, se veio de alguma tela conhecida
+  aparelho   text not null default '',
+  criada_em  timestamptz not null default now()
+);
+create index if not exists sugestoes_criada on sugestoes (criada_em desc);

@@ -145,7 +145,7 @@ export function Privacidade() {
             <Certeza icon="computer" forma="flower">Suas notas ficam no seu aparelho</Certeza>
             <Certeza icon="delete_forever" forma="clover">Dá para apagar tudo na tela Você</Certeza>
           </ul>
-          <p className="mt-9 text-[15px] leading-6 text-on-surface-variant">Nosso servidor guarda só suas notificações, suas preferências e, para entender o uso, seu campus, curso, turma, por onde você chegou e os dias em que abriu o app. Também soma quantas visitas a página recebe, sem saber de quem. A contagem pode ser desligada.</p>
+          <p className="mt-9 text-[15px] leading-6 text-on-surface-variant">Nosso servidor guarda só suas notificações, suas preferências e, para entender o uso, seu campus, curso, turma, o endereço da sua foto no SUAP, por onde você chegou e os dias em que abriu o app. Também soma quantas visitas a página recebe, sem saber de quem. A contagem pode ser desligada.</p>
         </div>
       </Wrap>
     </section>

@@ -27,7 +27,7 @@ const NAV = [
 ];
 
 // Os mesmos cinco destinos no trilho e na barra do celular. O resto mora dentro de "Você" (e os avisos, no sino do topo).
-const DENTRO_DE_VOCE = ['/mensagens', '/diagnostico', '/campus', '/retrospectiva', '/servidores', '/conector', '/conquistas', '/figurinhas', '/curso', '/atividades', '/pessoal', '/admin', '/termos'];
+const DENTRO_DE_VOCE = ['/mensagens', '/diagnostico', '/campus', '/retrospectiva', '/servidores', '/conector', '/conquistas', '/figurinhas', '/curso', '/atividades', '/pessoal', '/admin', '/termos', '/sugestao'];
 
 const isActive = (path: string, to: string) =>
   to === '/' ? path === '/' : path.startsWith(to) || (to === '/voce' && DENTRO_DE_VOCE.some((p) => path === p || path.startsWith(`${p}/`)));

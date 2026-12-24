@@ -1,5 +1,5 @@
 // Conta quais telas são abertas e, uma vez por dia, de que campus, curso e turno a pessoa é (painel em /admin).
-// Nada de nota, falta ou nome. As aberturas se juntam no aparelho e vão em lote: na primeira visita do dia e,
+// Nada de nota, falta ou nome; só a foto do SUAP, para o painel reconhecer a pessoa. As aberturas se juntam no aparelho e vão em lote: na primeira visita do dia e,
 // depois, quando o app sai da tela, no máximo a cada 20 minutos.
 import { useSyncExternalStore } from 'react';
 import { get, onSessionChange, session } from './api';
@@ -36,6 +36,12 @@ export function setContaUso(v: boolean) {
   mudou('uso');
   if (!v) void get(`${API()}?op=sair`, { method: 'POST' }).catch(() => { /* a preferência já impede novas contagens */ });
 }
+
+/** Manda uma sugestão ou um problema para o painel. Lança erro se o servidor não aceitar. */
+export const mandarSugestao = (s: { tipo: string; texto: string; tela: string }) => get(`${API()}?op=sugestao`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ ...s, aparelho: matchMedia('(pointer: coarse)').matches ? 'celular' : 'computador' }),
+});
 
 /** Apaga do banco tudo que está ligado à matrícula. Lança erro se o servidor não confirmar. */
 export const apagarDados = () => get(API(), { method: 'DELETE' });
@@ -90,7 +96,7 @@ async function enviar(saindo = false) {
         perfil: {
           campus: eu.campus, curso: aluno?.curso.replace(/^\d+\s*-\s*/, '').replace(/\s*\(.*$/, '') ?? '', periodo: periodos?.length,
           turno: turnoDe(periodos?.[0] && peek<Subject[]>(`disciplinas:${periodos[0].label}`)),
-          aparelho: matchMedia('(pointer: coarse)').matches ? 'celular' : 'computador', instalado: isStandalone(), origem: origemDeHoje(),
+          aparelho: matchMedia('(pointer: coarse)').matches ? 'celular' : 'computador', instalado: isStandalone(), origem: origemDeHoje(), foto: eu.foto ?? '',
         },
         telas,
       }),

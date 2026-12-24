@@ -6,11 +6,12 @@
 //   pessoas, visitas campus, curso, turma e dias em que cada matrícula usou o app
 //   funil           quantos aparelhos chegaram, tocaram em entrar e entraram por dia, sem dizer quais
 //   uso             quantas vezes cada tela foi aberta por dia e campus, sem dizer por quem
+//   sugestoes       sugestões e problemas que as pessoas mandam pelo app
 //   contas          quem pediu para o servidor conferir o SUAP sozinho: sessão lacrada e último retrato
 import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 import type { Aviso, Retrato, TipoAviso } from '../../src/lib/novidades.js';
 import type { LinhaFunil, Origem, Passo, Porta } from '../../src/lib/funil.js';
-import type { Painel, Perfil, PessoaUso } from '../../src/lib/painel.js';
+import type { Painel, Perfil, PessoaUso, Sugestao, TipoSugestao } from '../../src/lib/painel.js';
 import type { Pacote, Preferencias } from '../../src/lib/preferencias.js';
 
 let client: NeonQueryFunction<false, false> | null = null;
@@ -140,9 +141,9 @@ export async function registrarUso(matricula: string, p: Perfil, telas: Contagem
       select ${matricula}::text as matricula, (now() at time zone 'America/Fortaleza')::date as hoje
        where not exists (select 1 from preferencias where matricula = ${matricula} and dados->'uso'->>'contar' = 'false')
     ), perfil as (
-      insert into pessoas (matricula, campus, curso, ingresso, periodo, turno, aparelho, instalado, origem)
-      select matricula, ${p.campus}, ${p.curso}, ${p.ingresso}, ${p.periodo}::smallint, ${p.turno}, ${p.aparelho}, ${p.instalado}::boolean, ${origem} from quem
-      on conflict (matricula) do update set campus = excluded.campus, curso = coalesce(nullif(excluded.curso, ''), pessoas.curso), ingresso = excluded.ingresso, periodo = coalesce(excluded.periodo, pessoas.periodo),
+      insert into pessoas (matricula, campus, curso, ingresso, periodo, turno, aparelho, instalado, origem, foto)
+      select matricula, ${p.campus}, ${p.curso}, ${p.ingresso}, ${p.periodo}::smallint, ${p.turno}, ${p.aparelho}, ${p.instalado}::boolean, ${origem}, ${p.foto} from quem
+      on conflict (matricula) do update set campus = excluded.campus, foto = coalesce(nullif(excluded.foto, ''), pessoas.foto), curso = coalesce(nullif(excluded.curso, ''), pessoas.curso), ingresso = excluded.ingresso, periodo = coalesce(excluded.periodo, pessoas.periodo),
         turno = coalesce(nullif(excluded.turno, ''), pessoas.turno), aparelho = excluded.aparelho, instalado = excluded.instalado, vista_em = now()
     ), visita as (
       insert into visitas (matricula, dia) select matricula, hoje from quem on conflict do nothing
@@ -161,6 +162,16 @@ export async function registrarPasso(origem: Origem, porta: Porta, passo: Passo)
     on conflict (dia, origem, porta, passo) do update set vezes = funil.vezes + 1`;
 }
 
+/** Guarda uma sugestão. Quem manda muitas seguidas fica sem gravar até o dia seguinte. */
+export async function registrarSugestao(matricula: string, s: { tipo: TipoSugestao; texto: string; tela: string; aparelho: string }): Promise<boolean> {
+  const rows = await sql()`
+    insert into sugestoes (matricula, tipo, texto, tela, aparelho)
+    select ${matricula}, ${s.tipo}, ${s.texto}, ${s.tela}, ${s.aparelho}
+     where (select count(*) from sugestoes where matricula = ${matricula} and criada_em > now() - interval '1 day') < 10
+    returning id` as { id: number }[];
+  return rows.length > 0;
+}
+
 /** Tira a pessoa da contagem. O total por tela fica, porque não diz de quem era. */
 export async function sairDoUso(matricula: string): Promise<void> {
   const q = sql();
@@ -172,6 +183,7 @@ export async function apagarTudo(matricula: string): Promise<void> {
   const q = sql();
   await q.transaction([
     q`delete from contas where matricula = ${matricula}`,
+    q`delete from sugestoes where matricula = ${matricula}`,
     q`delete from push_inscricoes where matricula = ${matricula}`,
     q`delete from notificacoes where matricula = ${matricula}`,
     q`delete from preferencias where matricula = ${matricula}`,
@@ -189,10 +201,10 @@ export async function limparUso(): Promise<void> {
 /** Tudo que o painel mostra. Os recortes por campus e turma são feitos na tela, com esta mesma resposta. */
 export async function painel(): Promise<Painel> {
   const q = sql();
-  const [pessoas, uso, avisos, [{ fora }], funil] = await Promise.all([
+  const [pessoas, uso, avisos, [{ fora }], funil, sugestoes] = await Promise.all([
     q`with hoje as (select (now() at time zone 'America/Fortaleza')::date as d),
            v as (select matricula, array_agg((select d from hoje) - dia order by dia desc) as dias from visitas where dia > (select d from hoje) - 60 group by 1)
-      select p.matricula, p.campus, p.curso, p.ingresso, p.periodo, p.turno, p.aparelho, p.instalado, p.origem, p.criada_em, p.vista_em,
+      select p.matricula, p.foto, p.campus, p.curso, p.ingresso, p.periodo, p.turno, p.aparelho, p.instalado, p.origem, p.criada_em, p.vista_em,
              coalesce(v.dias, '{}') as dias, f.dados->'humor'->>'tone' as tom, f.dados->'aparencia'->>'mode' as modo,
              exists (select 1 from push_inscricoes i where i.matricula = p.matricula) as push,
              case when c.matricula is null then null when c.erro is null then 'ligada' else 'erro' end as conta
@@ -204,6 +216,8 @@ export async function painel(): Promise<Painel> {
        where not exists (select 1 from pessoas p where p.matricula = x.matricula)` as unknown as Promise<{ fora: number }[]>,
     q`with hoje as (select (now() at time zone 'America/Fortaleza')::date as d)
       select (select d from hoje) - dia as ha, origem, porta, passo, vezes from funil where dia > (select d from hoje) - 30` as unknown as Promise<LinhaFunil[]>,
+    q`select s.id::int as id, s.matricula, coalesce(p.foto, '') as foto, s.tipo, s.texto, s.tela, s.aparelho, s.criada_em
+        from sugestoes s left join pessoas p using (matricula) order by s.criada_em desc limit 200` as unknown as Promise<Sugestao[]>,
   ]);
-  return { pessoas, uso, avisos, fora, funil };
+  return { pessoas, uso, avisos, fora, funil, sugestoes };
 }

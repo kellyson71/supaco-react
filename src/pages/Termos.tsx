@@ -33,7 +33,8 @@ export function Termos() {
           </Bloco>
           {!sigaa && <Bloco titulo="O que fica no servidor">
             <p>Suas notificações, suas preferências, suas figurinhas e, se você ligou os avisos com o app fechado, a sessão que ele usa para conferir o {inst.sistema} por você.</p>
-            <p>Se “Contar meu uso” estiver ligado, também seu campus, curso, turma, por onde você chegou (Instagram, por exemplo), os dias em que abriu o app e quantas vezes cada tela é aberta. Notas e faltas ficam de fora dessa conta.</p>
+            <p>Se “Contar meu uso” estiver ligado, também seu campus, curso, turma, o endereço da sua foto no {inst.sistema}, por onde você chegou (Instagram, por exemplo), os dias em que abriu o app e quantas vezes cada tela é aberta. Notas e faltas ficam de fora dessa conta.</p>
+            <p>As sugestões e os problemas que você mandar pelo app ficam guardados com a sua matrícula, para dar para entender cada caso.</p>
             <p>Você pode apagar tudo isso quando quiser, aqui mesmo. No {inst.sistema} nada muda.</p>
           </Bloco>}
         </div>
@@ -66,7 +67,7 @@ function KeepLoginRow() {
 function UsoRow() {
   const on = useContaUso();
   return (
-    <InfoRow icon="query_stats" label="Contar meu uso" sub={on ? 'Ligado · campus, curso, turma, dias de uso e telas abertas, sem notas nem faltas' : 'Desligado · você não entra na contagem de uso'}
+    <InfoRow icon="query_stats" label="Contar meu uso" sub={on ? 'Ligado · campus, curso, turma, foto, dias de uso e telas abertas, sem notas nem faltas' : 'Desligado · você não entra na contagem de uso'}
       right={<Switch on={on} onChange={setContaUso} label="Contar meu uso" />} />
   );
 }
