@@ -19,6 +19,7 @@ const ROTAS: [RegExp, string, string][] = [
   [/^\/campus$/, 'campus', 'Campus'],
   [/^\/figurinhas$/, 'figurinhas', 'Álbum de figurinhas'],
   [/^\/conector$/, 'conector', 'Conector'],
+  [/^\/termos$/, 'termos', 'Termos e privacidade'],
 ];
 
 /** O que a pessoa fez, além de abrir telas. */

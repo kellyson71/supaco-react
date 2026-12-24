@@ -9,7 +9,6 @@ import { applyHead, publicPage } from './lib/seo';
 import { contarTela } from './lib/uso';
 import { Shell } from './components/Shell';
 import { Skeleton } from './components/ui';
-import { UpdatePrompt } from './components/UpdatePrompt';
 import { Today } from './pages/Today';
 
 /**
@@ -45,6 +44,7 @@ const Connector = lazy(() => import('./pages/Connector').then((m) => ({ default:
 const Curso = lazy(() => import('./pages/Curso').then((m) => ({ default: m.Curso })));
 const Conquistas = lazy(() => import('./pages/Conquistas').then((m) => ({ default: m.Conquistas })));
 const Semestre = lazy(() => import('./pages/Semestre').then((m) => ({ default: m.Semestre })));
+const Termos = lazy(() => import('./pages/Termos').then((m) => ({ default: m.Termos })));
 const Admin = lazy(() => import('./pages/Admin').then((m) => ({ default: m.Admin })));
 const Convite = lazy(() => import('./pages/Convite').then((m) => ({ default: m.Convite })));
 const Sigaa = lazy(() => import('./pages/Sigaa').then((m) => ({ default: m.Sigaa })));
@@ -81,10 +81,10 @@ export default function App() {
   // Quantas vezes cada tela é aberta (lib/uso.ts); sem login não conta nada
   useEffect(() => { if (loggedIn && !path.startsWith('/r/')) contarTela(path); }, [loggedIn, path]);
 
-  if (convite) return <><Suspense fallback={null}><Convite c={convite} /></Suspense><UpdatePrompt /></>;
-  if (path === '/sigaa') return <><Suspense fallback={null}><Sigaa /></Suspense><UpdatePrompt /></>;
-  if (Tool && (!loggedIn || temTela(path))) return <><Suspense fallback={null}><Tool /></Suspense><UpdatePrompt /></>;
-  if (!loggedIn) return <><Suspense fallback={null}><Login /></Suspense><UpdatePrompt /></>;
+  if (convite) return <Suspense fallback={null}><Convite c={convite} /></Suspense>;
+  if (path === '/sigaa') return <Suspense fallback={null}><Sigaa /></Suspense>;
+  if (Tool && (!loggedIn || temTela(path))) return <Suspense fallback={null}><Tool /></Suspense>;
+  if (!loggedIn) return <Suspense fallback={null}><Login /></Suspense>;
 
   const detail = path.match(/^\/disciplinas\/([^/]+)/);
   const staff = path.match(/^\/servidores\/([^/]+)/);
@@ -105,6 +105,7 @@ export default function App() {
     path === '/conquistas' ? <Conquistas /> :
     path === '/semestre' ? <Semestre /> :
     path === '/admin' ? <Admin /> :
+    path === '/termos' ? <Termos /> :
     path === '/conector' ? <Connector /> :
     path === '/notificacoes' ? <Notificacoes /> :
     path === '/atividades' || path === '/pessoal' ? <Atividades /> :
@@ -113,7 +114,6 @@ export default function App() {
   return (
     <PeriodProvider>
       <Shell>{ehSigaa() && <Suspense fallback={null}><SigaaAviso /></Suspense>}<Suspense fallback={<Skeleton className="mt-4 h-96" />}>{page}</Suspense></Shell>
-      <UpdatePrompt />
     </PeriodProvider>
   );
 }

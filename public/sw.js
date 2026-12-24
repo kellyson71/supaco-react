@@ -28,7 +28,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// A versão nova só assume quando a pessoa aceita atualizar (ou quando o app é fechado e aberto de novo)
+// A versão nova assume quando o app pede (lib/pwa.ts: ao abrir ou quando a pessoa sai dele) ou quando é fechado e aberto de novo
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });

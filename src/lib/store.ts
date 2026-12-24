@@ -52,7 +52,7 @@ const isStale = (key: string) => {
   return !e.updatedAt || Date.now() - e.updatedAt > ttl;
 };
 
-/** Revalida tudo que está registrado (botão "atualizar" / pull-to-refresh). */
+/** Revalida tudo que está registrado (a sincronia automática do Shell, ao abrir e ao voltar para o app). */
 export function refreshAll(force = true) {
   return Promise.all([...fetchers.keys()].filter((k) => force || isStale(k)).map(run));
 }

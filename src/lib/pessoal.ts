@@ -43,8 +43,6 @@ async function fetchAccess(): Promise<boolean> {
   catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return false; throw e; }
 }
 export const usePessoalAccess = () => useResource('pessoal:access', fetchAccess, 12 * 60);
-/** Só para saber se mostra o atalho: quem não é o dono não precisa perguntar de novo tão cedo. */
-export const usePessoalProbe = () => useResource('pessoal:probe', fetchPessoal, 12 * 60);
 
 export const isData = (d: unknown): d is Pessoal => !!d && typeof d === 'object' && 'pending' in d;
 

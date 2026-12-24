@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore, type ReactNode, Suspense, lazy } from 'react';
+import { useMemo, useState, type ReactNode, Suspense, lazy } from 'react';
 import { AnimatePresence, m } from 'motion/react';
 import { useAluno, useAulas, useCalendario, useEu, useFrequencia, useMensagens, usePeriod, usePeriodos, useRequisitos } from '../lib/data';
 import { graduationForecast, presenceByDay, streaks, type Forecast } from '../lib/semester';
@@ -6,19 +6,18 @@ import { daysBetween, isoDay, parseDay } from '../lib/dates';
 import { PresenceCalendar } from '../components/PresenceCalendar';
 import { ehSigaa, inst } from '../lib/instituicao';
 import { classroom, connectClassroom } from '../lib/classroom';
-import { onSessionChange, session } from '../lib/api';
-import { clearCache, refreshAll } from '../lib/store';
+import { refreshAll } from '../lib/store';
 import { buildVars, DEFAULT_PREFS, FAMILIES, resetTheme, SEEDS, seedHex, setCustomColor, setMode, setPref, setSeed, STYLES, swatch, useThemeState, type Mode, type Palette, type Prefs } from '../lib/theme';
 import { memesOn, setVibe, useVibe } from '../lib/vibe';
-import { useAlbum } from '../lib/figurinhas';
-import { MEMES } from '../lib/memes';
 import { shareSite, useInstall } from '../lib/hooks';
 import { Button, Card, Chip, CountUp, cx, EMPHASIZED, Icon, Item, SectionHeader, Segmented, Skeleton, spring, Stagger, Switch, Tap } from '../components/ui';
 import { Fill } from '../components/Fill';
 import { Avatar } from '../components/Avatar';
 import { Link } from '../components/Link';
-import { apagarDados, setContaUso, useContaUso } from '../lib/uso';
-import { usePessoalAccess, usePessoalProbe } from '../lib/pessoal';
+import { InfoRow, List, Row } from '../components/Linhas';
+import { sairDaConta } from '../lib/sair';
+import { isData, usePessoal, usePessoalAccess } from '../lib/pessoal';
+import { askOf, monitorHealth } from '../lib/activity-status';
 
 const REQ_LABELS: Record<string, string> = {
   regulares_obrigatorios: 'Disciplinas obrigatórias',
@@ -46,14 +45,7 @@ export function Me() {
   const unread = msgs?.filter((x) => !x.registro_leitura).length ?? 0;
   const { canInstall, install, iosHint } = useInstall();
   const [shareMsg, setShareMsg] = useState('');
-
-  const logout = () => {
-    classroom.unlink();
-    clearCache();
-    Object.keys(localStorage).filter((k) => k.startsWith('supaco:sigaa:')).forEach((k) => localStorage.removeItem(k));
-    session.clear();
-    navigator.clearAppBadge?.().catch(() => { /* sem permissão */ });
-  };
+  const { data: dono } = usePessoalAccess();
 
   const share = async () => {
     const r = await shareSite();
@@ -75,31 +67,40 @@ export function Me() {
           <SectionHeader title="Atalhos" />
           <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-2xl">
             {!ehSigaa() && <><Tile to="/mensagens" icon="mail" label="Mensagens" sub={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Caixa de entrada'} alert={unread > 0} />
-            <Tile to="/notificacoes" icon="notifications" label="Notificações" sub="Notas, faltas e avisos" /></>}
-            <Tile to="/retrospectiva" icon="auto_awesome" label="Retrospectiva" sub="O seu ano, em cenas" />
-            <Tile to="/curso" icon="stairs" label="Linha do tempo" sub="O curso, degrau por degrau" />
-            <Tile to="/conquistas" icon="emoji_events" label="Conquistas" sub="O que você já ganhou" />
-            {!ehSigaa() && <><Tile to="/campus" icon="apartment" label="Campus" sub="Eventos e projetos" />
             <Tile to="/servidores" icon="badge" label="Servidores" sub="Cargo, remuneração e viagens" />
-            <Tile to="/conector" icon="cable" label="Conector" sub="Usar no Claude, ChatGPT e outros" />
-            <PessoalTile />
-            <AdminTile /></>}
-            <AlbumTile />
+            <Tile to="/campus" icon="apartment" label="Campus" sub="Eventos e projetos" /></>}
+            <Tile to="/conquistas" icon="emoji_events" label="Conquistas" sub="O que você já ganhou" />
+            <Tile to="/retrospectiva" icon="auto_awesome" label="Retrospectiva" sub="O seu ano, em cenas" />
             <Tile onClick={share} icon="share" label="Compartilhar" sub={shareMsg || 'Mande para a turma'} />
-            <Tile href={inst.site} icon="open_in_new" label={`Abrir o ${inst.sistema}`} sub={inst.site.replace('https://', '')} />
-            {canInstall && <Tile onClick={install} icon="install_mobile" label="Instalar o app" sub="Direto na tela inicial" />}
-            {!ehSigaa() && <Tile to="/diagnostico" icon="troubleshoot" label="Diagnóstico" sub="O que o SUAP responde" />}
           </div>
-          {iosHint && <div className="mt-1 overflow-hidden rounded-2xl"><InfoRow icon="ios_share" label="Instalar o Supaco" sub="No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”" /></div>}
         </Item>
+        {/* Atividades e Administração só existem para o dono: ficam à parte para não misturar com o que todo mundo vê */}
+        {dono === true && !ehSigaa() && (
+          <Item className="max-lg:order-1">
+            <SectionHeader title="Só para você" />
+            <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-2xl">
+              <PessoalTile />
+              <Tile to="/admin" icon="manage_accounts" label="Administração" sub="Quem usa o app, de onde e o quê" />
+            </div>
+          </Item>
+        )}
         <Item className="max-lg:order-5">
-          <SectionHeader title="Conta" />
+          <SectionHeader title="Mais" />
           <List>
             <ClassroomRow />
-            {!ehSigaa() && <><KeepLoginRow /><UsoRow /></>}
+            {!ehSigaa() && <Row to="/conector" icon="cable" label="Conector" sub="Usar o Supaco no Claude, no ChatGPT e em outros" right={<Icon name="chevron_right" />} />}
+            <Row href={inst.site} icon="open_in_new" label={`Abrir o ${inst.sistema}`} sub={inst.site.replace('https://', '')} right={<Icon name="arrow_outward" />} />
+            {canInstall && <Row onClick={install} icon="install_mobile" label="Instalar o app" sub="Direto na tela inicial" />}
+            {iosHint && <InfoRow icon="ios_share" label="Instalar o Supaco" sub="No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”" />}
+            {!ehSigaa() && <Row to="/diagnostico" icon="troubleshoot" label="Diagnóstico" sub="O que o SUAP responde" right={<Icon name="chevron_right" />} />}
+          </List>
+        </Item>
+        <Item className="max-lg:order-6">
+          <SectionHeader title="Conta" />
+          <List>
             {ehSigaa() && <Suspense fallback={null}><SigaaEstrutura /></Suspense>}
-            <Row onClick={logout} icon="logout" label="Sair da conta" sub="Apaga os dados salvos neste aparelho" danger />
-            {!ehSigaa() && <ApagarRow onApagado={logout} />}
+            <Row to="/termos" icon="policy" label="Termos de uso e privacidade" sub={ehSigaa() ? undefined : 'Manter conectado, contagem de uso e apagar dados'} right={<Icon name="chevron_right" />} />
+            <Row onClick={sairDaConta} icon="logout" label="Sair da conta" danger />
           </List>
         </Item>
       </div>
@@ -179,25 +180,6 @@ function Tile({ icon, label, sub, alert, to, href, onClick }: { icon: string; la
         <span className="block font-semibold">{label}</span>
         <span className={cx('block text-[13px] leading-[1.3]', alert ? 'font-medium' : 'text-on-surface-variant')}>{sub}</span>
       </span>
-    </Tap>
-  );
-}
-
-function List({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-1 overflow-hidden rounded-2xl">{children}</div>;
-}
-
-function Row({ icon, label, sub, right, to, href, onClick, danger }: { icon: string; label: string; sub?: string; right?: ReactNode; to?: string; href?: string; onClick?: () => void; danger?: boolean }) {
-  return (
-    <Tap to={to} href={href} onClick={onClick} className="flex min-h-[72px] items-center gap-4 rounded-sm bg-surface-container px-4 py-3">
-      <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-full', danger ? 'bg-error-container text-on-error-container' : 'bg-secondary-container text-on-secondary-container')}>
-        <Icon name={icon} size={22} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className={cx('text-base', danger && 'text-error')}>{label}</p>
-        {sub && <p className="truncate text-sm text-on-surface-variant">{sub}</p>}
-      </div>
-      <span className="text-on-surface-variant">{right}</span>
     </Tap>
   );
 }
@@ -331,6 +313,8 @@ function Appearance() {
   const vibe = useVibe();
   const [open, setOpen] = useState<GroupId | null>(null);
   const toggle = (g: GroupId) => setOpen(open === g ? null : g);
+  // Só o modo fica à vista; o resto abre quando a pessoa quer personalizar
+  const [mais, setMais] = useState(false);
 
   const dynamic = prefs.theme === 'dinamico';
   const own = prefs.theme === 'custom';
@@ -364,12 +348,23 @@ function Appearance() {
   return (
     <>
       <SectionHeader title="Aparência" />
-      <Card variant="filled" className="rounded-2xl p-5">
-        <BlockLabel icon={dark ? 'dark_mode' : 'light_mode'}>Modo</BlockLabel>
+      <Card variant="filled" className="rounded-2xl p-4">
         <Segmented<Mode> value={mode} onChange={setMode} className="w-full"
           options={[{ value: 'dark', label: 'Escuro', icon: 'dark_mode' }, { value: 'light', label: 'Claro', icon: 'light_mode' }, { value: 'system', label: 'Sistema', icon: 'brightness_auto' }]} />
 
-        <div className="mt-6">
+        <button onClick={() => setMais(!mais)} aria-expanded={mais} className="state mt-2 flex w-full items-center gap-3 rounded-xl px-1 py-2 text-left">
+          <Icon name="palette" size={22} className="shrink-0 text-primary" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">Personalizar</span>
+            <span className="block truncate text-xs text-on-surface-variant">Tema {tiles.find((t) => t.id === prefs.theme)?.label} · {summary.clima}</span>
+          </span>
+          <m.span animate={{ rotate: mais ? 180 : 0 }} transition={spring} className="inline-flex text-on-surface-variant"><Icon name="expand_more" /></m.span>
+        </button>
+
+        <AnimatePresence initial={false}>
+        {mais && (
+        <m.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: EMPHASIZED }} className="overflow-hidden">
+        <div className="mt-3">
           <BlockLabel icon="brush" aside={`${tiles.find((t) => t.id === prefs.theme)?.label} ${MODE_LABEL[dark ? 'dark' : 'light']}`}>Tema</BlockLabel>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2">
             {tiles.map((t) => <ThemeTile key={t.id} label={t.label} icon={t.icon} pal={t.pal} on={prefs.theme === t.id} onClick={() => setPref('theme', t.id)} />)}
@@ -508,6 +503,9 @@ function Appearance() {
         </div>
 
         {changed && <div className="mt-1 flex justify-end"><Button variant="text" size="sm" icon="refresh" onClick={resetTheme}>Restaurar padrão</Button></div>}
+        </m.div>
+        )}
+        </AnimatePresence>
       </Card>
     </>
   );
@@ -628,66 +626,6 @@ function Mark({ value, label }: { value: number; label: string }) {
   );
 }
 
-/** Linha só informativa (ou com um controle à direita): o texto de apoio quebra em vez de cortar. */
-function InfoRow({ icon, label, sub, right }: { icon: string; label: string; sub: string; right?: ReactNode }) {
-  return (
-    <div className="flex min-h-[72px] items-center gap-4 rounded-sm bg-surface-container px-4 py-3">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container"><Icon name={icon} size={22} /></span>
-      <div className="min-w-0 flex-1">
-        <p className="text-base">{label}</p>
-        <p className="text-sm text-on-surface-variant">{sub}</p>
-      </div>
-      {right}
-    </div>
-  );
-}
-
-function KeepLoginRow() {
-  const keeps = useSyncExternalStore(onSessionChange, () => session.keepsLogin);
-  // Religar exige a senha, e ela só passa pelo app na tela de login
-  if (!keeps) return <InfoRow icon="key" label="Manter conectado" sub="Desligado · para ligar, saia e entre de novo com a opção marcada" />;
-  return (
-    <InfoRow icon="key" label="Manter conectado" sub="Senha cifrada neste aparelho · o app entra de novo sozinho quando o SUAP encerra a sessão"
-      right={<Switch on onChange={() => session.forgetPassword()} label="Manter conectado" />} />
-  );
-}
-
-/** O que o servidor sabe sobre o uso, dito por extenso, e a chave para sair da conta. */
-function UsoRow() {
-  const on = useContaUso();
-  return (
-    <InfoRow icon="query_stats" label="Contar meu uso" sub={on ? 'O Supaco sabe seu campus, curso, turma, por onde você chegou (Instagram, por exemplo), os dias em que você abriu o app e quantas vezes cada tela é aberta. Notas e faltas ficam de fora dessa conta.' : 'Desligado: você não entra na contagem de uso'}
-      right={<Switch on={on} onChange={setContaUso} label="Contar meu uso" />} />
-  );
-}
-
-/** Pede confirmação na própria linha, apaga no servidor e só então sai da conta. */
-function ApagarRow({ onApagado }: { onApagado: () => void }) {
-  const [estado, setEstado] = useState<'' | 'confirma' | 'indo' | 'erro'>('');
-  const apagar = async () => {
-    setEstado('indo');
-    try { await apagarDados(); onApagado(); } catch { setEstado('erro'); }
-  };
-  if (!estado) return <Row onClick={() => setEstado('confirma')} icon="delete_forever" label="Apagar meus dados" sub="Tudo que o Supaco guarda no servidor sobre você" danger />;
-  return (
-    <div role="group" aria-label="Apagar meus dados" className="rounded-sm bg-error-container p-5 text-on-error-container">
-      <p className="text-lg font-semibold">Apagar tudo do servidor?</p>
-      <p className="mt-1.5 text-sm leading-5 text-pretty">Somem suas notificações, preferências, figurinhas, a sessão de conferência e o registro de uso. Você também sai da conta neste aparelho. No SUAP nada muda. Se entrar de novo, começa do zero.</p>
-      {estado === 'erro' && <p role="alert" className="mt-2 text-sm font-semibold">O servidor não respondeu, e nada foi apagado. Tente de novo.</p>}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" disabled={estado === 'indo'} onClick={apagar} className="state inline-flex h-11 items-center gap-2 rounded-full bg-error px-5 font-semibold text-on-error disabled:opacity-60">{estado === 'indo' ? 'Apagando' : 'Apagar'}</button>
-        <button type="button" disabled={estado === 'indo'} onClick={() => setEstado('')} className="state inline-flex h-11 items-center rounded-full px-5 font-semibold">Cancelar</button>
-      </div>
-    </div>
-  );
-}
-
-/** O painel de uso responde 404 para qualquer conta que não seja a do dono. */
-function AdminTile() {
-  const { data } = usePessoalAccess();
-  return data ? <Tile to="/admin" icon="manage_accounts" label="Administração" sub="Quem usa o app, de onde e o quê" /> : null;
-}
-
 function ClassroomRow() {
   const [linked, setLinked] = useState(classroom.linked);
   const [busy, setBusy] = useState(false);
@@ -708,18 +646,11 @@ function ClassroomRow() {
   );
 }
 
-/** Só aparece para o dono do painel pessoal (a API responde 404 para qualquer outra conta). */
-/** Só existe para quem ligou os memes. */
-function AlbumTile() {
-  const vibe = useVibe();
-  const { vistas } = useAlbum();
-  if (!memesOn(vibe)) return null;
-  return <Tile to="/figurinhas" icon="style" label="Álbum de figurinhas" sub={`${vistas.length} de ${Object.keys(MEMES).length} na coleção`} />;
-}
-
+/** O que o supaco fez por você no Classroom; acende quando algo pede a sua atenção. */
 function PessoalTile() {
-  const { data } = usePessoalProbe();
-  if (!data) return null;
-  const pending = 'pending' in data ? data.pending.length : 0;
-  return <Tile to="/atividades" icon="assignment" label="Atividades" sub={pending ? `${pending} pendentes no Classroom` : 'O que o supaco fez por você'} />;
+  // Mesma fonte do trilho (que acende o ponto em "Você"), para o card e o ponto concordarem
+  const { data } = usePessoal();
+  const pending = isData(data) ? data.pending.length : 0;
+  const atencao = isData(data) && (!monitorHealth(data).ok || data.pending.some((t) => askOf(t)));
+  return <Tile to="/atividades" icon="assignment" label="Atividades" sub={pending ? `${pending} pendentes no Classroom` : 'O que o supaco fez por você'} alert={atencao} />;
 }
